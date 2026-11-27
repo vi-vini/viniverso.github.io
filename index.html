@@ -265,7 +265,7 @@ section h2.gt{color:var(--ink);-webkit-text-stroke:0;font:800 clamp(28px,7.5vw,6
 <p class="vhint" id="vhint" hidden>Arraste para girar. Dois dedos: pince para aproximar, arraste para mover.</p>
 <p class="vinfo" id="vinfo"></p>
 <div class="vtools"><button id="vrot" type="button" aria-pressed="true">Girar sozinho</button><button id="vrt" type="button" aria-pressed="false" hidden>Ray tracing</button><button id="vup" type="button" aria-pressed="true" hidden>Upscaling</button><button id="vwire" type="button" aria-pressed="false">Ver malha</button><button id="vnorm" type="button" aria-pressed="false">Ver normais</button><button id="vps1" type="button" aria-pressed="false">Tremor PS1</button><button id="vpecas" type="button" hidden>Ver peças</button><button id="vmontar" type="button" hidden>Montar de novo</button><button id="vextra" type="button" aria-pressed="true" hidden>Ocultar bracinhos</button><button id="vtexbtn" type="button" aria-pressed="false" aria-controls="vtexpanel" hidden>Modificar textura</button><button id="vreset" type="button">Centralizar</button></div>
-<aside class="vtex" id="vtexpanel" aria-label="Modificar textura" hidden><header><b>Modificar textura</b><button type="button" id="vtexfechar" aria-label="Fechar o menu">Fechar</button></header><div class="vtx-lista" id="vtexlista"></div><div class="vtx-acoes"><button type="button" id="vtexzerar">Restaurar</button><button type="button" id="vtexcopiar">Copiar valores</button></div><p class="vtx-msg" id="vtexmsg" role="status"></p></aside>
+<aside class="vtex" id="vtexpanel" aria-label="Modificar textura" hidden><header><b>Modificar textura</b><button type="button" id="vtexfechar" aria-label="Fechar o menu">Fechar</button></header><div class="vtx-lista" id="vtexlista"></div><div class="vtx-acoes"><button type="button" id="vtexsalvar">Salvar modificações</button><button type="button" id="vtexzerar">Restaurar</button><button type="button" id="vtexcopiar">Copiar valores</button></div><p class="vtx-msg" id="vtexmsg" role="status"></p></aside>
 </main>
 
 <main id="imerso" hidden aria-label="Visualização imersiva">
@@ -744,7 +744,7 @@ function txLimpa(){txSrc.forEach(e=>{e.mats.forEach(m=>{m.map=e.src});if(e.rt)e.
 function txPrepara(root,cfg){txLimpa();const por=new Map();
  root.traverse(o=>{if(!o.isMesh)return;(Array.isArray(o.material)?o.material:[o.material]).forEach(m=>{const t=m.map;if(!t||!t.image)return;let e=por.get(t);if(!e){e={src:t,mats:new Set(),rt:null};por.set(t,e)}e.mats.add(m)})});
  txSrc=[...por.values()];btnTex.hidden=!txSrc.length;if(!txSrc.length)txFecha();
- txChave="texmod:"+(cfg.titulo||"");let salvo=null;try{salvo=JSON.parse(localStorage.getItem(txChave)||"null")}catch(e){}
+ txChave="texmod:"+(cfg.titulo||"");txId=(cfg.titulo||"modelo").normalize("NFD").replace(/[^\w]+/g,"-").toLowerCase();let salvo=null;try{salvo=JSON.parse(localStorage.getItem(txChave)||"null")}catch(e){}
  const base=Object.assign({},cfg.textura||{},salvo||{});TXM.forEach(([k])=>TXV[k]=+base[k]||0);txUI();txAplica()}
 const btnTex=$("#vtexbtn"),txPainel=$("#vtexpanel"),txLista=$("#vtexlista"),txMsg=$("#vtexmsg");
 TXM.forEach(([k,nome,dica,min,max])=>{const l=document.createElement("label"),sp=document.createElement("span"),nm=document.createElement("span"),out=document.createElement("output"),sm=document.createElement("small"),r=document.createElement("input");
@@ -760,6 +760,11 @@ addEventListener("resize",()=>{if(!txPainel.hidden)txVista()});
 function txFecha(){txPainel.hidden=true;btnTex.setAttribute("aria-pressed","false");txVista()}
 btnTex.onclick=()=>{const abre=txPainel.hidden;txPainel.hidden=!abre;btnTex.setAttribute("aria-pressed",String(abre));txMsg.textContent=abre?"Dois cliques num controle volta ele a zero.":"";txVista()};
 $("#vtexfechar").onclick=txFecha;
+// "Salvar modificações": guarda neste navegador e, quando a página oferece (artefato), num banco que o Claude lê para virar padrão do modelo
+let txId="";
+$("#vtexsalvar").onclick=async()=>{const v={};TXM.forEach(([k])=>{if(TXV[k])v[k]=TXV[k]});try{localStorage.setItem(txChave,JSON.stringify(TXV))}catch(e){}
+ if(typeof window.vtexSalvarRemoto!=="function"){txMsg.textContent="Modificações salvas neste navegador.";return}
+ txMsg.textContent="Salvando…";try{await window.vtexSalvarRemoto(txId,v);txMsg.textContent="Modificações salvas. O Claude já pode deixá-las como padrão do site."}catch(e){txMsg.textContent="Salvas só neste navegador: o banco não respondeu. Use \u201cCopiar valores\u201d e cole na conversa."}};
 $("#vtexzerar").onclick=()=>{TXM.forEach(([k])=>TXV[k]=0);txUI();try{localStorage.removeItem(txChave)}catch(e){}txAplica();txSincRT();txMsg.textContent="Textura original restaurada."};
 $("#vtexcopiar").onclick=()=>{const v={};TXM.forEach(([k])=>{if(TXV[k])v[k]=TXV[k]});const t="textura:"+JSON.stringify(v);
  const ok=()=>{txMsg.textContent="Valores copiados. Cole na conversa para eu deixar como padrão."},sel=()=>{txMsg.textContent=t};
