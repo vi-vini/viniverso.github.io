@@ -934,8 +934,8 @@ let seq=0,fx=null;   // fx: efeitos animados do modelo (fogo, fumaça, luz próp
 async function show(cfg){const meu=++seq;
 clear();mont=null;if(vp){vp=null;controls.enabled=true;btnPecas.textContent="Ver peças"}
 const leve=weak&&!!cfg.leve;if(RT)RT.ready=false;
-const lmN=cfg.luzMat&&!leve?Object.keys(cfg.luzMat):[];   // a versão leve não tem os materiais à parte (ex.: a cabeça em alta do Leviathan)
-const [gltf,lz,...lzM]=await Promise.all([loader.loadAsync(leve?cfg.leve:cfg.glb),cfg.luz?carregaLuz(THREE,cfg,leve):null,...lmN.map(n=>carregaLuzMat(THREE,cfg.luzMat[n]))]);
+const ios2=IOS&&!leve&&!!cfg.glbIOS;const lmN=cfg.luzMat&&!leve&&!ios2?Object.keys(cfg.luzMat):[];   // a versão leve não tem os materiais à parte (ex.: a cabeça em alta do Leviathan)
+const [gltf,lz,...lzM]=await Promise.all([loader.loadAsync(leve?cfg.leve:ios2?cfg.glbIOS:cfg.glb),cfg.luz?carregaLuz(THREE,cfg,leve):null,...lmN.map(n=>carregaLuzMat(THREE,cfg.luzMat[n]))]);
 if(meu!==seq)return;   // outra peça foi aberta enquanto esta carregava
 clear();
 const root=gltf.scene,box=new THREE.Box3().setFromObject(root),sz=box.getSize(new THREE.Vector3()),c=box.getCenter(new THREE.Vector3());
@@ -1066,8 +1066,8 @@ const loader=new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
 function clear(){imx=null;if(ifx){ifx.dispose();ifx=null}if(!holder)return;scene.remove(holder);holder.traverse(o=>{if(o.isMesh){o.geometry.dispose();(Array.isArray(o.material)?o.material:[o.material]).forEach(m=>{for(const k in m){if(m[k]&&m[k].isTexture)m[k].dispose()}m.dispose()})}});holder=null}
 let iseq=0,ifx=null,imx=null;
 async function show(cfg){
- const meu=++iseq;clear();const leve=weak&&!!cfg.leve;const lmN=cfg.luzMat&&!leve?Object.keys(cfg.luzMat):[];   // a versão leve não tem os materiais à parte (ex.: a cabeça em alta do Leviathan)
-const [gltf,lz,...lzM]=await Promise.all([loader.loadAsync(leve?cfg.leve:cfg.glb),cfg.luz?carregaLuz(THREE,cfg,leve):null,...lmN.map(n=>carregaLuzMat(THREE,cfg.luzMat[n]))]);
+ const meu=++iseq;clear();const leve=weak&&!!cfg.leve;const ios2=IOS&&!leve&&!!cfg.glbIOS;const lmN=cfg.luzMat&&!leve&&!ios2?Object.keys(cfg.luzMat):[];   // a versão leve não tem os materiais à parte (ex.: a cabeça em alta do Leviathan)
+const [gltf,lz,...lzM]=await Promise.all([loader.loadAsync(leve?cfg.leve:ios2?cfg.glbIOS:cfg.glb),cfg.luz?carregaLuz(THREE,cfg,leve):null,...lmN.map(n=>carregaLuzMat(THREE,cfg.luzMat[n]))]);
  if(meu!==iseq)return;clear();
  const root=gltf.scene,box=new THREE.Box3().setFromObject(root),sz=box.getSize(new THREE.Vector3()),c=box.getCenter(new THREE.Vector3());
  root.position.sub(c);
