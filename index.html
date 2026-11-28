@@ -147,6 +147,15 @@ a.add{display:inline-block;text-decoration:none}
 .vtex button{border:2px solid var(--ink);background:var(--dark);color:var(--ink);padding:8px 12px;font:700 14px var(--wide);font-stretch:112%;border-radius:0;cursor:pointer}
 .vtex button:hover{background:var(--ink);color:var(--dark)}
 .vtex .vtx-msg{font-size:12px;min-height:1.2em;margin:8px 0 0;opacity:.85}
+.vtex h3{font:800 15px var(--wide);font-stretch:112%;margin:14px 0 4px;text-transform:uppercase;letter-spacing:.04em}
+.vtex .vtx-linha{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:6px 0}
+.vtex button[aria-pressed="true"]{background:var(--sun);color:var(--dark)}
+.vtex input[type=color]{width:44px;height:34px;border:2px solid var(--ink);background:none;padding:0}
+.vtex .vpal{display:flex;gap:6px;flex-wrap:wrap}.vtex .vpal button{width:26px;height:26px;padding:0;border:2px solid var(--ink)}
+.vtex .vpal button[aria-pressed="true"]{outline:3px solid var(--sun);outline-offset:1px}
+.vtex label.vchk{display:flex;gap:8px;align-items:center;font-size:14px;font-weight:700;border-bottom:0;padding:4px 0}
+.vtex label.vchk input{width:18px;height:18px;accent-color:var(--sun)}
+#viewer.pintando #stage{cursor:crosshair}
 @media (max-width:560px){.vtex{top:auto;left:0;width:auto;height:min(48vh,440px);border-left:0;border-top:2px solid var(--ink);padding-top:12px;padding-left:max(16px,env(safe-area-inset-left,0px))}.vtex header{margin-bottom:4px}.vtex label{padding:6px 0}.vtex label small{display:none}}
 .vinfo{position:absolute;left:0;right:0;bottom:calc(66px + env(safe-area-inset-bottom,0px));margin:0;text-align:center;font-size:13px;font-variant-numeric:tabular-nums;pointer-events:none}
 .vhint{position:absolute;left:0;right:0;bottom:calc(88px + env(safe-area-inset-bottom,0px));margin:0;text-align:center;font-size:13px;pointer-events:none}
@@ -264,8 +273,26 @@ section h2.gt{color:var(--ink);-webkit-text-stroke:0;font:800 clamp(28px,7.5vw,6
 <div class="vstatus" id="vstatus" role="status" aria-live="polite" hidden></div>
 <p class="vhint" id="vhint" hidden>Arraste para girar. Dois dedos: pince para aproximar, arraste para mover.</p>
 <p class="vinfo" id="vinfo"></p>
-<div class="vtools"><button id="vrot" type="button" aria-pressed="true">Girar sozinho</button><button id="vrt" type="button" aria-pressed="false" hidden>Ray tracing</button><button id="vup" type="button" aria-pressed="true" hidden>Upscaling</button><button id="vwire" type="button" aria-pressed="false">Ver malha</button><button id="vnorm" type="button" aria-pressed="false">Ver normais</button><button id="vps1" type="button" aria-pressed="false">Tremor PS1</button><button id="vpecas" type="button" hidden>Ver peças</button><button id="vmontar" type="button" hidden>Montar de novo</button><button id="vextra" type="button" aria-pressed="true" hidden>Ocultar bracinhos</button><button id="vtexbtn" type="button" aria-pressed="false" aria-controls="vtexpanel" hidden>Modificar textura</button><button id="vreset" type="button">Centralizar</button></div>
+<div class="vtools"><button id="vrot" type="button" aria-pressed="true">Girar sozinho</button><button id="vrt" type="button" aria-pressed="false" hidden>Ray tracing</button><button id="vup" type="button" aria-pressed="true" hidden>Upscaling</button><button id="vwire" type="button" aria-pressed="false">Ver malha</button><button id="vnorm" type="button" aria-pressed="false">Ver normais</button><button id="vps1" type="button" aria-pressed="false">Tremor PS1</button><button id="vpecas" type="button" hidden>Ver peças</button><button id="vmontar" type="button" hidden>Montar de novo</button><button id="vextra" type="button" aria-pressed="true" hidden>Ocultar bracinhos</button><button id="vpintbtn" type="button" aria-pressed="false" aria-controls="vpintpanel" hidden>Pintura</button><button id="vtexbtn" type="button" aria-pressed="false" aria-controls="vtexpanel" hidden>Modificar textura</button><button id="vreset" type="button">Centralizar</button></div>
 <aside class="vtex" id="vtexpanel" aria-label="Modificar textura" hidden><header><b>Modificar textura</b><button type="button" id="vtexfechar" aria-label="Fechar o menu">Fechar</button></header><div class="vtx-lista" id="vtexlista"></div><div class="vtx-acoes"><button type="button" id="vtexsalvar">Salvar modificações</button><button type="button" id="vtexzerar">Restaurar</button><button type="button" id="vtexcopiar">Copiar valores</button></div><p class="vtx-msg" id="vtexmsg" role="status"></p></aside>
+<aside class="vtex" id="vpintpanel" aria-label="Pintura" hidden><header><b>Pintura</b><button type="button" id="vpfechar" aria-label="Fechar o menu">Fechar</button></header>
+<div class="vtx-lista">
+<div class="vtx-linha"><button type="button" id="vpPint" aria-pressed="false">Pintar</button><button type="button" id="vpBor" aria-pressed="false">Borracha</button><button type="button" id="vpDes" disabled>Desfazer</button></div>
+<p class="vtx-msg" style="margin:0 0 6px">Com uma ferramenta ligada, um dedo (ou o botão esquerdo) pinta; dois dedos (ou o botão direito) giram.</p>
+<div class="vtx-linha"><input type="color" id="vpCor" value="#b3261e" aria-label="Cor do pincel"><div class="vpal" id="vpPal"></div></div>
+<label><span><span>Tamanho</span><output id="vpoTam"></output></span><input type="range" id="vpTam" min="0.2" max="20" step="0.1" value="3"></label>
+<label><span><span>Dureza</span><output id="vpoDur"></output></span><input type="range" id="vpDur" min="0" max="1" step="0.01" value="0.6"></label>
+<label><span><span>Opacidade</span><output id="vpoOpa"></output></span><input type="range" id="vpOpa" min="0.02" max="1" step="0.01" value="0.5"></label>
+<h3>Máscara de cavidade</h3>
+<label class="vchk"><input type="checkbox" id="vmUsa"> Usar máscara ao pintar</label>
+<label class="vchk"><input type="checkbox" id="vmVer"> Mostrar máscara</label>
+<div class="vtx-linha"><button type="button" id="vmInv" aria-pressed="false">Inverter máscara</button><button type="button" id="vmEnche">Preencher máscara com a cor</button></div>
+<label><span><span>Intensidade</span><output id="vmoGan"></output></span><small>Força da cavidade detectada.</small><input type="range" id="vmGan" min="0" max="4" step="0.05" value="1.5"></label>
+<label><span><span>Escala</span><output id="vmoEsc"></output></span><small>Fina (vincos da escultura) até ampla (dobras grandes).</small><input type="range" id="vmEsc" min="0" max="1" step="0.01" value="0.3"></label>
+<label><span><span>Limiar</span><output id="vmoLim"></output></span><small>A partir de quanto a área entra na máscara.</small><input type="range" id="vmLim" min="0" max="1" step="0.01" value="0.35"></label>
+<label><span><span>Suavidade</span><output id="vmoSua"></output></span><small>Borda dura ou degradê.</small><input type="range" id="vmSua" min="0.01" max="0.5" step="0.01" value="0.15"></label>
+</div>
+<div class="vtx-acoes"><button type="button" id="vpSalva">Salvar</button><button type="button" id="vpLimpa">Limpar pintura</button></div><p class="vtx-msg" id="vpmsg" role="status"></p></aside>
 </main>
 
 <main id="imerso" hidden aria-label="Visualização imersiva">
@@ -346,7 +373,7 @@ const MODELS={
  montagem:{passo:.60,dur:1.15,alcance:.30,altura:.21,incremento:.018,
   ordem:["pe-clara","BOLA-PE","saia","pernbola-a","BOLA-TRONCO","tronco","BOLA-BRACO1","braco-direito","BOLA-BRACO","mao-esquerda"],
   nomes:{"pe-clara":"pé e base","BOLA-PE":"encaixe do pé","saia":"saia e pernas","pernbola-a":"encaixe da perna","BOLA-TRONCO":"encaixe do tronco","tronco":"tronco e cocar","BOLA-BRACO1":"encaixe do braço 1","braco-direito":"braço direito","BOLA-BRACO":"encaixe do braço 2","mao-esquerda":"braço esquerdo e arco"}}},
-"leviathan":{titulo:"Leviathan",sub:"8 peças de impressão · pintura do ZBrush",zoom:.86,glb:"modelos/leviathan-pbr.glb.wasm",leve:"modelos/leviathan-pbr-1k.glb.wasm",pos:true,tom:"aces",sombra:true,luzChaveBake:.55,bloom:[.25,.3,1.3],
+"leviathan":{titulo:"Leviathan",pintura:true,textura:{exp:-27,lum:-40,alt:-60,som:64,con:-32,bri:-21,pp:30,sat:-12,vib:4,cal:13,ton:2,nit:100,def:100},sub:"8 peças de impressão · pintura do ZBrush",zoom:.86,glb:"modelos/leviathan-pbr.glb.wasm",leve:"modelos/leviathan-pbr-1k.glb.wasm",pos:true,tom:"aces",sombra:true,luzChaveBake:.55,bloom:[.25,.3,1.3],
  luz:{mapa:"modelos/leviathan-pbr-luz.jpg",mapaLeve:"modelos/leviathan-pbr-1k-luz.jpg",curva:"modelos/leviathan-pbr-curva.jpg",curvaLeve:"modelos/leviathan-pbr-1k-curva.jpg",reflexo:"modelos/leviathan-pbr-reflexo.jpg",reflexoLeve:"modelos/leviathan-pbr-1k-reflexo.jpg",max:2.2339,rmax:0.4000,mapaSolo:"modelos/leviathan-pbr-luz-solo.jpg",mapaSoloLeve:"modelos/leviathan-pbr-1k-luz-solo.jpg",curvaSolo:"modelos/leviathan-pbr-curva-solo.jpg",curvaSoloLeve:"modelos/leviathan-pbr-1k-curva-solo.jpg",reflexoSolo:"modelos/leviathan-pbr-reflexo-solo.jpg",reflexoSoloLeve:"modelos/leviathan-pbr-1k-reflexo-solo.jpg",maxSolo:2.2583,rmaxSolo:0.4468,
   chao:"modelos/leviathan-pbr-chao.jpg",cx:0.0000,cz:0.0000,raio:4.2},
  montagem:{passo:.6,dur:1.15,ordem:["base","pe-direito","perna-esquerda","torso","garra-caranguejo-direita","braco-esquerdo","peixe-espada-esquerdo","cabeca-tentaculos"],
@@ -480,6 +507,13 @@ function vestir(THREE,root,nome){root.traverse(o=>{if(!o.isMesh)return;const src
 async function carregaLuz(THREE,cfg,leve){const tl=new THREE.TextureLoader(),L=cfg.luz,v=n=>leve&&L[n+"Leve"]||L[n];
  const so=!!L.mapaSolo,[mp,cv,rf,ch,mpS,cvS,rfS]=await Promise.all([tl.loadAsync(v("mapa")),tl.loadAsync(v("curva")),tl.loadAsync(v("reflexo")),tl.loadAsync(L.chao),so?tl.loadAsync(v("mapaSolo")):null,so?tl.loadAsync(v("curvaSolo")):null,so?tl.loadAsync(v("reflexoSolo")):null]);
  for(const t of [mp,cv,rf,mpS,cvS,rfS])if(t){t.flipY=false;t.anisotropy=4}mp.colorSpace=rf.colorSpace=THREE.SRGBColorSpace;if(so)mpS.colorSpace=rfS.colorSpace=THREE.SRGBColorSpace;return{mp,cv,rf,ch,mpS,cvS,rfS}}
+// luz pré-calculada de um material à parte (cfg.luzMat[nome do material]): mesma forma de cfg.luz, sem o chão
+async function carregaLuzMat(THREE,L){const tl=new THREE.TextureLoader(),so=!!L.mapaSolo;
+ const [mp,cv,rf,mpS,cvS,rfS]=await Promise.all([tl.loadAsync(L.mapa),tl.loadAsync(L.curva),tl.loadAsync(L.reflexo),so?tl.loadAsync(L.mapaSolo):null,so?tl.loadAsync(L.curvaSolo):null,so?tl.loadAsync(L.reflexoSolo):null]);
+ for(const t of [mp,cv,rf,mpS,cvS,rfS])if(t){t.flipY=false;t.anisotropy=4}mp.colorSpace=rf.colorSpace=THREE.SRGBColorSpace;if(so)mpS.colorSpace=rfS.colorSpace=THREE.SRGBColorSpace;return{mp,cv,rf,mpS,cvS,rfS}}
+// aplica a luz pré-calculada certa em cada material (o geral ou o de cfg.luzMat)
+function luzTodos(THREE,root,cfg,lz,lmN,lzM,k=1){root.traverse(o=>{if(!o.isMesh||!o.material.aoMap)return;const j=lmN.indexOf(o.material.name);
+ j>=0?comLuz(THREE,o.material,lzM[j],Object.assign({},cfg.luz,cfg.luzMat[o.material.name]),k):comLuz(THREE,o.material,lz,cfg.luz,k)})}
 function decalChao(THREE,ch,L){const m=new THREE.Mesh(new THREE.PlaneGeometry(2*L.raio,2*L.raio),new THREE.MeshBasicMaterial({color:0,alphaMap:ch,transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2}));
  m.rotation.x=-Math.PI/2;m.position.set(L.cx,.004,L.cz);m.renderOrder=1;m.userData.decal=true;return m}
 // materiais com nome: a escultura impressa em PLA cor cobre
@@ -758,7 +792,7 @@ function txUI(){txLista.querySelectorAll("input").forEach(r=>{r.value=TXV[r.data
 function txVista(){const W=canvas.clientWidth,H=canvas.clientHeight;if(!txPainel.hidden&&innerWidth<=560&&W&&H)camera.setViewOffset(W,H,0,txPainel.offsetHeight/2,W,H);else camera.clearViewOffset();camera.updateProjectionMatrix();request()}
 addEventListener("resize",()=>{if(!txPainel.hidden)txVista()});
 function txFecha(){txPainel.hidden=true;btnTex.setAttribute("aria-pressed","false");txVista()}
-btnTex.onclick=()=>{const abre=txPainel.hidden;txPainel.hidden=!abre;btnTex.setAttribute("aria-pressed",String(abre));txMsg.textContent=abre?"Dois cliques num controle volta ele a zero.":"";txVista()};
+btnTex.onclick=()=>{const abre=txPainel.hidden;if(abre&&!pintPainel.hidden)pintFecha();txPainel.hidden=!abre;btnTex.setAttribute("aria-pressed",String(abre));txMsg.textContent=abre?"Dois cliques num controle volta ele a zero.":"";txVista()};
 $("#vtexfechar").onclick=txFecha;
 // "Salvar modificações": guarda neste navegador e, quando a página oferece (artefato), num banco que o Claude lê para virar padrão do modelo
 let txId="";
@@ -770,12 +804,138 @@ $("#vtexcopiar").onclick=()=>{const v={};TXM.forEach(([k])=>{if(TXV[k])v[k]=TXV[
  const ok=()=>{txMsg.textContent="Valores copiados. Cole na conversa para eu deixar como padrão."},sel=()=>{txMsg.textContent=t};
  try{navigator.clipboard.writeText(t).then(ok,sel)}catch(e){sel()}};
 
-function clear(){txLimpa();mixer=null;if(fx){fx.dispose();fx=null}if(!holder)return;holder.traverse(o=>{if(o.userData.matOrig){(Array.isArray(o.material)?o.material:[o.material]).forEach(n=>n.dispose());o.material=o.userData.matOrig;delete o.userData.matOrig}});scene.remove(holder);holder.traverse(o=>{if(o.isMesh){o.geometry.dispose();(Array.isArray(o.material)?o.material:[o.material]).forEach(m=>{for(const k in m){if(m[k]&&m[k].isTexture)m[k].dispose()}m.dispose()})}});holder=null;mats=[]}
+// ================= Pintura (do editor "Câmera do Leviathan"): tinta desenhada direto na textura, no espaço UV =================
+// Cada material com textura de cor vira um grupo com sua própria textura de pintura (o Leviathan tem o corpo e a cabeça em alta).
+// O pincel rasteriza a malha no UV e cada texel recebe tinta pela distância 3D ao ponto do pincel: sem costuras entre ilhas.
+// Máscara de cavidade: vincos tirados do mapa de normais (divergência) somados às dobras do AO; pode ser invertida e usada ao pintar.
+const PT={grupos:[],on:false,modo:null,hist:[],cfg:null,id:"",inv:false,bvh:null,ptr:null,ult:null,mudou:false};
+const VSP=`varying vec3 vP;varying vec3 vN;varying vec2 vU;
+void main(){vec4 w=modelMatrix*vec4(position,1.);vP=w.xyz;vN=normalize(mat3(modelMatrix)*normal);vU=uv;gl_Position=vec4(uv*2.-1.,0.,1.);}`;
+const FSP=`uniform vec3 cen,cor,camPos;uniform float raio,dur,opa,borracha,usaM,invM;uniform sampler2D masc;varying vec3 vP;varying vec3 vN;varying vec2 vU;
+void main(){float d=distance(vP,cen)/raio;if(d>1.)discard;
+ if(dot(normalize(vN),normalize(camPos-vP))<-.05)discard;
+ float a=(1.-smoothstep(dur*.98,1.,d))*opa;
+ if(usaM>.5){float m=texture2D(masc,vU).r;a*=invM>.5?1.-m:m;}
+ if(a<.002)discard;gl_FragColor=borracha>.5?vec4(0.,0.,0.,a):vec4(cor,a);}`;
+const QV="varying vec2 u;void main(){u=uv;gl_Position=vec4(position.xy,0.,1.);}";
+let PQ=null;   // quadro de tela cheia para cópia, dilatação, máscara e preenchimento
+function ptQuad(){if(PQ)return PQ;const cena=new THREE.Scene(),q=new THREE.Mesh(new THREE.PlaneGeometry(2,2));q.frustumCulled=false;cena.add(q);
+ const copia=new THREE.ShaderMaterial({uniforms:{src:{value:null}},vertexShader:QV,fragmentShader:"uniform sampler2D src;varying vec2 u;void main(){gl_FragColor=texture2D(src,u);}",depthTest:false,depthWrite:false});
+ const dil=new THREE.ShaderMaterial({uniforms:{src:{value:null},ilha:{value:null},px:{value:0}},vertexShader:QV,depthTest:false,depthWrite:false,
+  fragmentShader:`uniform sampler2D src,ilha;uniform float px;varying vec2 u;void main(){vec4 c=texture2D(src,u);if(texture2D(ilha,u).r>.5||c.a>0.){gl_FragColor=c;return;}
+  vec4 b=vec4(0.);for(int i=-2;i<=2;i++)for(int j=-2;j<=2;j++){vec4 t=texture2D(src,u+vec2(i,j)*px);if(texture2D(ilha,u+vec2(i,j)*px).r>.5&&t.a>b.a)b=t;}gl_FragColor=b;}`});
+ const masc=new THREE.ShaderMaterial({uniforms:{nrm:{value:null},ao:{value:null},ilha:{value:null},px:{value:0},gan:{value:1.5},esc:{value:.3},lim:{value:.35},sua:{value:.15},temN:{value:1},temA:{value:1}},vertexShader:QV,depthTest:false,depthWrite:false,
+  fragmentShader:`uniform sampler2D nrm,ao,ilha;uniform float px,gan,esc,lim,sua,temN,temA;varying vec2 u;
+float nx(vec2 o){return texture2D(nrm,u+o).x*2.-1.;}float ny(vec2 o){return texture2D(nrm,u+o).y*2.-1.;}
+void main(){if(texture2D(ilha,u).r<.5){gl_FragColor=vec4(0.,0.,0.,1.);return;}
+ float r=mix(1.,6.,esc)*px,c=0.;
+ if(temN>.5){float dv=(nx(vec2(r,0.))-nx(vec2(-r,0.)))+(ny(vec2(0.,-r))-ny(vec2(0.,r)));
+  float dv2=(nx(vec2(r*2.,0.))-nx(vec2(-r*2.,0.)))+(ny(vec2(0.,-r*2.))-ny(vec2(0.,r*2.)));c=max(0.,-(dv+.5*dv2))*1.6;}
+ float a=temA>.5?1.-texture2D(ao,u).r:0.;
+ float m=mix(c,a*1.4,esc)*gan;m=smoothstep(lim-sua,lim+sua,m);gl_FragColor=vec4(m,m,m,1.);}`});
+ const enche=new THREE.ShaderMaterial({uniforms:{masc:{value:null},ilha:{value:null},cor:{value:new THREE.Color()},opa:{value:.5},invM:{value:0},borracha:{value:0}},vertexShader:QV,depthTest:false,depthWrite:false,transparent:true,
+  blending:THREE.CustomBlending,blendSrc:THREE.SrcAlphaFactor,blendDst:THREE.OneMinusSrcAlphaFactor,blendSrcAlpha:THREE.OneFactor,blendDstAlpha:THREE.OneMinusSrcAlphaFactor,
+  fragmentShader:`uniform sampler2D masc,ilha;uniform vec3 cor;uniform float opa,invM;varying vec2 u;void main(){float m=texture2D(masc,u).r;m=invM>.5?1.-m:m;float a=m*opa*step(.5,texture2D(ilha,u).r);if(a<.002)discard;gl_FragColor=vec4(cor,a);}`});
+ PQ={cena,q,copia,dil,masc,enche,cam:new THREE.Camera()};return PQ}
+function ptRT(n){return new THREE.WebGLRenderTarget(n,n,{minFilter:THREE.LinearFilter,magFilter:THREE.LinearFilter,generateMipmaps:false,depthBuffer:false,colorSpace:THREE.NoColorSpace})}
+function ptPasse(mat,dst,limpa){const Q=ptQuad(),prev=renderer.getRenderTarget(),ac=renderer.autoClear;Q.q.material=mat;renderer.autoClear=!!limpa;renderer.setRenderTarget(dst);if(limpa){renderer.setClearColor(0,0);renderer.clear()}renderer.render(Q.cena,Q.cam);renderer.setRenderTarget(prev);renderer.autoClear=ac}
+function ptBlit(tex,dst){const Q=ptQuad();Q.copia.uniforms.src.value=tex;ptPasse(Q.copia,dst,true)}
+function ptLimpa(){PT.grupos.forEach(g=>{["rt","tmp","ilha","cav"].forEach(k=>g[k]&&g[k].dispose())});PT.hist.forEach(h=>h.forEach(r=>r.dispose()));PT.grupos=[];PT.hist=[];btnPint.hidden=true;pintFecha()}
+function ptPrepara(root,cfg){ptLimpa();PT.cfg=cfg;if(!cfg.pintura)return;PT.id=txId;
+ const por=new Map(),base=IOS||weak?2048:4096;
+ root.traverse(o=>{if(!o.isMesh||o.isSkinnedMesh||!o.geometry.attributes.uv)return;const m=o.material;if(Array.isArray(m)||!m.map)return;let g=por.get(m);if(!g){g={m,meshes:[]};por.set(m,g)}g.meshes.push(o)});
+ PT.grupos=[...por.values()];PT.grupos.forEach((g,i)=>{g.n=i===0?base:2048;g.chave=(g.m.name||("g"+i)).replace(/[^\w-]+/g,"-");
+  g.rt=ptRT(g.n);g.tmp=ptRT(g.n);g.ilha=ptRT(g.n);g.cav=ptRT(g.n);
+  const U={pintura:{value:g.rt.texture},temPintura:{value:1},mascara:{value:g.cav.texture},verMasc:{value:0},invMasc:{value:0}};g.U=U;
+  const antes=g.m.onBeforeCompile,chave=g.m.customProgramCacheKey();
+  g.m.onBeforeCompile=(sh,r)=>{if(antes)antes.call(g.m,sh,r);Object.assign(sh.uniforms,U);
+   sh.fragmentShader=sh.fragmentShader.replace("#include <common>","#include <common>\nuniform sampler2D pintura,mascara;uniform float temPintura,verMasc,invMasc;")
+    .replace("#include <map_fragment>",`#include <map_fragment>
+#ifdef USE_MAP
+{vec4 pc=texture2D(pintura,vMapUv);diffuseColor.rgb=mix(diffuseColor.rgb,pc.rgb,pc.a*temPintura);
+ if(verMasc>.5){float mk=texture2D(mascara,vMapUv).r;mk=invMasc>.5?1.-mk:mk;diffuseColor.rgb=mix(diffuseColor.rgb*.3,vec3(1.,.35,.12),mk);}}
+#endif`)};
+  g.m.customProgramCacheKey=()=>chave+"|pint";g.m.needsUpdate=true;
+  // cena do pincel: a malha desdobrada no UV
+  g.cena=new THREE.Scene();g.stamp=g.meshes.map(o=>{const s=new THREE.Mesh(o.geometry,null);s.matrixAutoUpdate=false;s.frustumCulled=false;g.cena.add(s);return{s,o}});
+  // ilhas UV (para a dilatação e a máscara)
+  const mi=new THREE.ShaderMaterial({vertexShader:VSP,fragmentShader:"void main(){gl_FragColor=vec4(1.);}",side:THREE.DoubleSide,depthTest:false,depthWrite:false});
+  ptRender(g,mi,g.ilha,true);mi.dispose();
+  const prev=renderer.getRenderTarget();renderer.setRenderTarget(g.rt);renderer.setClearColor(0,0);renderer.clear();renderer.setRenderTarget(prev)});
+ PT.U={cen:{value:new THREE.Vector3()},cor:{value:new THREE.Color()},camPos:{value:new THREE.Vector3()},raio:{value:.03},dur:{value:.6},opa:{value:.5},borracha:{value:0},usaM:{value:0},invM:{value:0},masc:{value:null}};
+ const bl={side:THREE.DoubleSide,depthTest:false,depthWrite:false,transparent:true,blending:THREE.CustomBlending};
+ PT.matT=new THREE.ShaderMaterial(Object.assign({uniforms:PT.U,vertexShader:VSP,fragmentShader:FSP,blendSrc:THREE.SrcAlphaFactor,blendDst:THREE.OneMinusSrcAlphaFactor,blendSrcAlpha:THREE.OneFactor,blendDstAlpha:THREE.OneMinusSrcAlphaFactor},bl));
+ PT.matB=new THREE.ShaderMaterial(Object.assign({uniforms:PT.U,vertexShader:VSP,fragmentShader:FSP,blendSrc:THREE.ZeroFactor,blendDst:THREE.OneMinusSrcAlphaFactor,blendSrcAlpha:THREE.ZeroFactor,blendDstAlpha:THREE.OneMinusSrcAlphaFactor},bl));
+ btnPint.hidden=!PT.grupos.length;ptMascara();pintUI();ptCarrega()}
+function ptRender(g,mat,dst,limpa){g.stamp.forEach(({s,o})=>{o.updateWorldMatrix(true,false);s.matrix.copy(o.matrixWorld);s.matrixWorld.copy(o.matrixWorld);s.material=mat});
+ const prev=renderer.getRenderTarget(),ac=renderer.autoClear;renderer.autoClear=false;renderer.setRenderTarget(dst);if(limpa){renderer.setClearColor(0,0);renderer.clear()}renderer.render(g.cena,ptQuad().cam);renderer.setRenderTarget(prev);renderer.autoClear=ac}
+function ptMascara(){const Q=ptQuad(),U=Q.masc.uniforms;U.gan.value=+$("#vmGan").value;U.esc.value=+$("#vmEsc").value;U.lim.value=+$("#vmLim").value;U.sua.value=+$("#vmSua").value;
+ PT.grupos.forEach(g=>{U.nrm.value=g.m.normalMap;U.temN.value=g.m.normalMap?1:0;U.ao.value=g.m.aoMap;U.temA.value=g.m.aoMap?1:0;U.ilha.value=g.ilha.texture;U.px.value=1/(g.m.normalMap&&g.m.normalMap.image?g.m.normalMap.image.width:g.n);ptPasse(Q.masc,g.cav,true);
+  g.U.invMasc.value=PT.inv?1:0;g.U.verMasc.value=$("#vmVer").checked?1:0});request()}
+function ptGuarda(){const MAX=IOS||weak?3:4;let h=PT.hist.length>=MAX?PT.hist.shift():PT.grupos.map(g=>ptRT(g.n));PT.grupos.forEach((g,i)=>ptBlit(g.rt.texture,h[i]));PT.hist.push(h);$("#vpDes").disabled=false}
+function ptDesfaz(){const h=PT.hist.pop();if(!h)return;PT.grupos.forEach((g,i)=>{ptBlit(h[i].texture,g.rt);h[i].dispose()});$("#vpDes").disabled=!PT.hist.length;ptMudou();request()}
+function ptDilata(){const Q=ptQuad();PT.grupos.forEach(g=>{Q.dil.uniforms.src.value=g.rt.texture;Q.dil.uniforms.ilha.value=g.ilha.texture;Q.dil.uniforms.px.value=1/g.n;ptPasse(Q.dil,g.tmp,true);const t=g.rt;g.rt=g.tmp;g.tmp=t;g.U.pintura.value=g.rt.texture})}
+function ptRaio(){return dims.length()*(+$("#vpTam").value)/100}
+function ptPincela(p){const U=PT.U,b=PT.modo==="borracha";U.cen.value.copy(p);U.raio.value=ptRaio();U.dur.value=+$("#vpDur").value;U.opa.value=+$("#vpOpa").value;U.cor.value.set($("#vpCor").value);U.camPos.value.copy(camera.position);U.borracha.value=b?1:0;
+ U.usaM.value=$("#vmUsa").checked?1:0;U.invM.value=PT.inv?1:0;PT.grupos.forEach(g=>{U.masc.value=g.cav.texture;ptRender(g,b?PT.matB:PT.matT,g.rt,false)})}
+const ptRC=new THREE.Raycaster(),ptN=new THREE.Vector2();
+function ptAcerto(e){const r=canvas.getBoundingClientRect();ptN.set((e.clientX-r.left)/r.width*2-1,-(e.clientY-r.top)/r.height*2+1);ptRC.setFromCamera(ptN,camera);ptRC.firstHitOnly=true;
+ const alvos=[];PT.grupos.forEach(g=>g.meshes.forEach(o=>{if(o.visible)alvos.push(o)}));return ptRC.intersectObjects(alvos,false)[0]||null}
+const ptCursor=new THREE.Mesh(new THREE.RingGeometry(.94,1,48),new THREE.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:.85,depthTest:false,side:THREE.DoubleSide,toneMapped:false}));ptCursor.renderOrder=9;ptCursor.visible=false;scene.add(ptCursor);
+function ptMostraCursor(h){if(!h){if(ptCursor.visible){ptCursor.visible=false;request()}return}const n=h.face.normal.clone().transformDirection(h.object.matrixWorld);ptCursor.position.copy(h.point).addScaledVector(n,.002);ptCursor.lookAt(h.point.clone().add(n));ptCursor.scale.setScalar(ptRaio());ptCursor.visible=true;ptCursor.material.color.set(PT.modo==="borracha"?"#ffffff":$("#vpCor").value);request()}
+async function ptBVH(){if(PT.bvh)return;try{const B=await import("three-mesh-bvh");PT.grupos.forEach(g=>g.meshes.forEach(o=>{o.geometry.computeBoundsTree=B.computeBoundsTree;o.geometry.computeBoundsTree();o.raycast=B.acceleratedRaycast}));PT.bvh=true}catch(e){PT.bvh=false}}
+function ptModo(m){PT.modo=PT.modo===m?null:m;$("#vpPint").setAttribute("aria-pressed",String(PT.modo==="pintar"));$("#vpBor").setAttribute("aria-pressed",String(PT.modo==="borracha"));host.classList.toggle("pintando",!!PT.modo);
+ controls.mouseButtons={LEFT:PT.modo?null:THREE.MOUSE.ROTATE,MIDDLE:THREE.MOUSE.DOLLY,RIGHT:PT.modo?THREE.MOUSE.ROTATE:THREE.MOUSE.PAN};controls.touches={ONE:PT.modo?null:THREE.TOUCH.ROTATE,TWO:PT.modo?THREE.TOUCH.DOLLY_ROTATE:THREE.TOUCH.DOLLY_PAN};
+ if(PT.modo){if(controls.autoRotate)setRot(false);ptBVH()}else ptMostraCursor(null)}
+const ptToques=new Set();canvas.addEventListener("pointerup",e=>ptToques.delete(e.pointerId));canvas.addEventListener("pointercancel",e=>ptToques.delete(e.pointerId));
+canvas.addEventListener("pointerdown",e=>{ptToques.add(e.pointerId);if(!PT.modo)return;if(ptToques.size>1){if(PT.ptr!=null){const i=PT.ptr;PT.ptr=null;ptDesfaz();PT.ult=null}return}   // segundo dedo: vira giro, e o toque do primeiro sai
+ if(e.button!==0||!PT.grupos.length||(mont&&mont.ativo)||vp)return;const h=ptAcerto(e);if(!h)return;e.preventDefault();PT.ptr=e.pointerId;try{canvas.setPointerCapture(PT.ptr)}catch(_){}ptGuarda();ptPincela(h.point);PT.ult=h.point.clone();request()},true);
+canvas.addEventListener("pointermove",e=>{if(!PT.modo)return;const h=ptAcerto(e);ptMostraCursor(h);if(e.pointerId!==PT.ptr||!h)return;
+ const passo=ptRaio()*.3,d=h.point.distanceTo(PT.ult);if(d<passo)return;const n=Math.min(40,Math.ceil(d/passo));for(let i=1;i<=n;i++)ptPincela(PT.ult.clone().lerp(h.point,i/n));PT.ult=h.point.clone();request()});
+const ptFim=e=>{if(e.pointerId!==PT.ptr)return;PT.ptr=null;ptDilata();ptMudou();request()};canvas.addEventListener("pointerup",ptFim);canvas.addEventListener("pointercancel",ptFim);
+canvas.addEventListener("pointerleave",()=>ptMostraCursor(null));
+const btnPint=$("#vpintbtn"),pintPainel=$("#vpintpanel"),pMsg=$("#vpmsg");
+["#b3261e","#e0552b","#1b1f24","#f2ede2","#c9922e","#2f5d8a","#3f7a4a","#7a3b8f"].forEach(c=>{const b=document.createElement("button");b.type="button";b.style.background=c;b.title=c;b.setAttribute("aria-label","cor "+c);b.onclick=()=>{$("#vpCor").value=c;pintUI()};$("#vpPal").append(b)});
+function pintUI(){$("#vpoTam").textContent=(+$("#vpTam").value).toFixed(1)+"%";$("#vpoDur").textContent=(+$("#vpDur").value).toFixed(2);$("#vpoOpa").textContent=Math.round(+$("#vpOpa").value*100)+"%";
+ [...$("#vpPal").children].forEach(b=>b.setAttribute("aria-pressed",String(b.title===$("#vpCor").value)));
+ $("#vmoGan").textContent=(+$("#vmGan").value).toFixed(2);$("#vmoEsc").textContent=Math.round(+$("#vmEsc").value*100)+"%";$("#vmoLim").textContent=(+$("#vmLim").value).toFixed(2);$("#vmoSua").textContent=(+$("#vmSua").value).toFixed(2);$("#vmInv").setAttribute("aria-pressed",String(PT.inv))}
+["#vpCor","#vpTam","#vpDur","#vpOpa"].forEach(k=>$(k).addEventListener("input",pintUI));
+let ptAgM=0;["#vmGan","#vmEsc","#vmLim","#vmSua"].forEach(k=>$(k).addEventListener("input",()=>{pintUI();if(!ptAgM)ptAgM=requestAnimationFrame(()=>{ptAgM=0;ptMascara()});PT.mudou=true}));
+$("#vmVer").onchange=()=>{ptMascara()};
+$("#vmInv").onclick=()=>{PT.inv=!PT.inv;pintUI();ptMascara();PT.mudou=true;pMsg.textContent=PT.inv?"Máscara invertida: agora vale o que está fora das cavidades.":"Máscara normal: vale o que está nas cavidades."};
+$("#vmEnche").onclick=()=>{if(!PT.grupos.length)return;ptGuarda();const Q=ptQuad(),U=Q.enche.uniforms;U.cor.value.set($("#vpCor").value);U.opa.value=+$("#vpOpa").value;U.invM.value=PT.inv?1:0;
+ PT.grupos.forEach(g=>{U.masc.value=g.cav.texture;U.ilha.value=g.ilha.texture;ptPasse(Q.enche,g.rt,false)});ptDilata();ptMudou();request();pMsg.textContent="Máscara preenchida com a cor e a opacidade do pincel. “Desfazer” volta."};
+$("#vpPint").onclick=()=>ptModo("pintar");$("#vpBor").onclick=()=>ptModo("borracha");$("#vpDes").onclick=ptDesfaz;
+$("#vpLimpa").onclick=()=>{if(!PT.grupos.length)return;ptGuarda();PT.grupos.forEach(g=>{const prev=renderer.getRenderTarget();renderer.setRenderTarget(g.rt);renderer.setClearColor(0,0);renderer.clear();renderer.setRenderTarget(prev)});ptMudou();request();pMsg.textContent="Pintura limpa. “Desfazer” traz de volta."};
+function pintFecha(){pintPainel.hidden=true;btnPint.setAttribute("aria-pressed","false");if(PT.modo)ptModo(PT.modo);txVista()}
+btnPint.onclick=()=>{const abre=pintPainel.hidden;if(abre&&!txPainel.hidden)txFecha();pintPainel.hidden=!abre;btnPint.setAttribute("aria-pressed",String(abre));if(!abre&&PT.modo)ptModo(PT.modo);txVista2()};
+$("#vpfechar").onclick=pintFecha;
+function txVista2(){const W=canvas.clientWidth,H=canvas.clientHeight,aberto=!pintPainel.hidden?pintPainel:!txPainel.hidden?txPainel:null;if(aberto&&innerWidth<=560&&W&&H)camera.setViewOffset(W,H,0,aberto.offsetHeight/2,W,H);else camera.clearViewOffset();camera.updateProjectionMatrix();request()}
+function ptMudou(){PT.mudou=true;$("#vpSalva").textContent="Salvar •"}
+// salvar: a pintura de cada grupo vai como PNG para os arquivos do artefato; a máscara, como valores no banco
+async function ptCaps(){const c=window.claude;if(!c||!c.use)return null;const [db,as]=await Promise.all([c.use("db"),c.use("assets")]);return db&&as?{db,as}:null}
+function ptCanvas(g){const n=g.n,buf=new Uint8Array(n*n*4);renderer.readRenderTargetPixels(g.rt,0,0,n,n,buf);const c=document.createElement("canvas");c.width=c.height=n;c.getContext("2d").putImageData(new ImageData(new Uint8ClampedArray(buf.buffer),n,n),0,0);return c}
+$("#vpSalva").onclick=async()=>{const C=await ptCaps();const v={gan:+$("#vmGan").value,esc:+$("#vmEsc").value,lim:+$("#vmLim").value,sua:+$("#vmSua").value,inv:PT.inv,usa:$("#vmUsa").checked};
+ try{localStorage.setItem("pintmask:"+PT.id,JSON.stringify(v))}catch(e){}
+ if(!C){pMsg.textContent="Aqui não dá para guardar a pintura; os valores da máscara ficaram neste navegador.";return}
+ $("#vpSalva").disabled=true;pMsg.textContent="Salvando…";
+ try{for(const g of PT.grupos){const blob=await new Promise(r=>ptCanvas(g).toBlob(r,"image/png"));const a=await C.as.upload(blob);const ref=C.db.doc("pintura/"+PT.id+"-"+g.chave);
+   let old=null;try{const d=await ref.get();old=d&&d.data&&d.data()}catch(e){}await ref.set({asset:a.id,url:a.url,px:g.n,salvoEm:new Date().toISOString()});if(old&&old.asset&&old.asset!==a.id){try{await C.as.delete(old.asset)}catch(e){}}}
+  await C.db.doc("mascara/"+PT.id).set(Object.assign({salvoEm:new Date().toISOString()},v));PT.mudou=false;$("#vpSalva").textContent="Salvar";pMsg.textContent="Pintura e máscara salvas."}
+ catch(e){pMsg.textContent="Não foi possível salvar ("+(e.code||e.message)+")."}$("#vpSalva").disabled=false};
+async function ptCarrega(){let v=null;try{v=JSON.parse(localStorage.getItem("pintmask:"+PT.id)||"null")}catch(e){}const C=await ptCaps().catch(()=>null);
+ if(C){try{const d=await C.db.doc("mascara/"+PT.id).get();const x=d&&d.data&&d.data();if(x)v=x}catch(e){}
+  for(const g of PT.grupos){try{const d=await C.db.doc("pintura/"+PT.id+"-"+g.chave).get();const x=d&&d.data&&d.data();if(!x||!x.url)continue;
+   const t=await new THREE.TextureLoader().loadAsync(x.url);t.flipY=false;t.colorSpace=THREE.NoColorSpace;t.needsUpdate=true;ptBlit(t,g.rt);t.dispose();pMsg.textContent="Pintura salva carregada."}catch(e){}}}
+ if(v){$("#vmGan").value=v.gan??1.5;$("#vmEsc").value=v.esc??.3;$("#vmLim").value=v.lim??.35;$("#vmSua").value=v.sua??.15;PT.inv=!!v.inv;$("#vmUsa").checked=!!v.usa;pintUI();ptMascara()}
+ $("#vpSalva").hidden=!C&&false;request()}
+function clear(){txLimpa();ptLimpa();mixer=null;if(fx){fx.dispose();fx=null}if(!holder)return;holder.traverse(o=>{if(o.userData.matOrig){(Array.isArray(o.material)?o.material:[o.material]).forEach(n=>n.dispose());o.material=o.userData.matOrig;delete o.userData.matOrig}});scene.remove(holder);holder.traverse(o=>{if(o.isMesh){o.geometry.dispose();(Array.isArray(o.material)?o.material:[o.material]).forEach(m=>{for(const k in m){if(m[k]&&m[k].isTexture)m[k].dispose()}m.dispose()})}});holder=null;mats=[]}
 let seq=0,fx=null;   // fx: efeitos animados do modelo (fogo, fumaça, luz própria), carregados de cfg.efeitos
 async function show(cfg){const meu=++seq;
 clear();mont=null;if(vp){vp=null;controls.enabled=true;btnPecas.textContent="Ver peças"}
 const leve=weak&&!!cfg.leve;if(RT)RT.ready=false;
-const [gltf,lz]=await Promise.all([loader.loadAsync(leve?cfg.leve:cfg.glb),cfg.luz?carregaLuz(THREE,cfg,leve):null]);
+const lmN=cfg.luzMat&&!leve?Object.keys(cfg.luzMat):[];   // a versão leve não tem os materiais à parte (ex.: a cabeça em alta do Leviathan)
+const [gltf,lz,...lzM]=await Promise.all([loader.loadAsync(leve?cfg.leve:cfg.glb),cfg.luz?carregaLuz(THREE,cfg,leve):null,...lmN.map(n=>carregaLuzMat(THREE,cfg.luzMat[n]))]);
 if(meu!==seq)return;   // outra peça foi aberta enquanto esta carregava
 clear();
 const root=gltf.scene,box=new THREE.Box3().setFromObject(root),sz=box.getSize(new THREE.Vector3()),c=box.getCenter(new THREE.Vector3());
@@ -783,7 +943,7 @@ root.position.sub(c);
 if(cfg.material)vestir(THREE,root,cfg.material);
 else if(IOS)root.traverse(o=>{if(o.isMesh&&o.material.metalnessMap)o.material.metalness=.35});   // no iPhone não há mapa de ambiente: metal puro ficaria preto
 luzCfg=!!lz;decal=null;
-if(lz){root.traverse(o=>{if(o.isMesh&&o.material.aoMap)comLuz(THREE,o.material,lz,cfg.luz)});decal=decalChao(THREE,lz.ch,cfg.luz);gltf.scene.add(decal)}
+if(lz){luzTodos(THREE,root,cfg,lz,lmN,lzM);decal=decalChao(THREE,lz.ch,cfg.luz);gltf.scene.add(decal)}
 if(cfg.rt)root.traverse(o=>{if(o.isMesh)o.geometry=floatGeo(THREE,o.geometry)});   // o traçador de raios precisa de posições em ponto flutuante (o meshopt quantiza)
 const k=1/Math.max(sz.x,sz.y,sz.z),h=new THREE.Group();h.add(root);h.scale.setScalar(k);h.position.y=sz.y*k/2;
 tris=0;const set=new Set();
@@ -799,7 +959,7 @@ mixer=cfg.idle?idleLiga(THREE,root,gltf.animations,h):null;
 mont=cfg.montagem?montPrepara(root,cfg.montagem):null;btnMont.hidden=btnPecas.hidden=!mont;
 extraCfg=cfg.alternar||null;extraObj=extraCfg?root.getObjectByName(extraCfg.peca):null;extraOff=false;btnExtra.hidden=!extraObj;extraUI();
 {const bb=new THREE.Box3().setFromObject(h,true);PS.uMinY.value=bb.min.y;PS.uMaxY.value=Math.max(bb.max.y,bb.min.y+1e-3)}
-mats.forEach(ps1Patch);fade.on=false;PS.uFade.value=1;
+mats.forEach(ps1Patch);ptPrepara(root,cfg);fade.on=false;PS.uFade.value=1;
 renderer.toneMapping=cfg.tom==="aces"?THREE.ACESFilmicToneMapping:THREE.NeutralToneMapping;
 // sombra real da luz principal: o modelo faz sombra nele mesmo (placas, capa, machados)
 key.castShadow=!!cfg.sombra;if(cfg.sombra){if(luzCfg){key.visible=true;key.intensity=cfg.luzChaveBake??.5}   // com luz pré-calculada a chave fica fraca: serve para a sombra real e um recorte de luz direta
@@ -906,12 +1066,13 @@ const loader=new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
 function clear(){imx=null;if(ifx){ifx.dispose();ifx=null}if(!holder)return;scene.remove(holder);holder.traverse(o=>{if(o.isMesh){o.geometry.dispose();(Array.isArray(o.material)?o.material:[o.material]).forEach(m=>{for(const k in m){if(m[k]&&m[k].isTexture)m[k].dispose()}m.dispose()})}});holder=null}
 let iseq=0,ifx=null,imx=null;
 async function show(cfg){
- const meu=++iseq;clear();const leve=weak&&!!cfg.leve;const [gltf,lz]=await Promise.all([loader.loadAsync(leve?cfg.leve:cfg.glb),cfg.luz?carregaLuz(THREE,cfg,leve):null]);
+ const meu=++iseq;clear();const leve=weak&&!!cfg.leve;const lmN=cfg.luzMat&&!leve?Object.keys(cfg.luzMat):[];   // a versão leve não tem os materiais à parte (ex.: a cabeça em alta do Leviathan)
+const [gltf,lz,...lzM]=await Promise.all([loader.loadAsync(leve?cfg.leve:cfg.glb),cfg.luz?carregaLuz(THREE,cfg,leve):null,...lmN.map(n=>carregaLuzMat(THREE,cfg.luzMat[n]))]);
  if(meu!==iseq)return;clear();
  const root=gltf.scene,box=new THREE.Box3().setFromObject(root),sz=box.getSize(new THREE.Vector3()),c=box.getCenter(new THREE.Vector3());
  root.position.sub(c);
  if(cfg.material)vestir(THREE,root,cfg.material);
- if(lz)root.traverse(o=>{if(o.isMesh&&o.material.aoMap)comLuz(THREE,o.material,lz,cfg.luz,1.6)});
+ if(lz)luzTodos(THREE,root,cfg,lz,lmN,lzM,1.6);
  const H=cfg.escalaImersa||2.4,k=H/Math.max(sz.x,sz.y,sz.z),wid=Math.max(sz.x,sz.z)*k,dist=cfg.distImersa||Math.max(3,H*1.35,wid*2),plH=.08;
  const h=new THREE.Group();h.add(root);h.scale.setScalar(k);h.position.set(0,plH+sz.y*k/2,-dist);holder=h;scene.add(h);
  const foot=Math.max(sz.x,sz.z)*k;const pr=Math.min(foot*1.3+.2,dist*1.5);plinth.scale.set(pr,1,pr);plinth.position.set(0,.04,-dist);
