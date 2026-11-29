@@ -58,6 +58,13 @@ nav.top a::before{content:"✶ ";font-weight:400}
 .btn:hover{background:var(--sun);color:var(--dark)}
 .btn.alt{background:transparent;color:var(--ink)}
 
+/* visualizador: controles somem sozinhos e voltam por um botão discreto */
+#viewer .vbar,#viewer .vtools,#viewer .vinfo,#viewer .vhint{transition:opacity .7s ease}
+#viewer.ocioso .vbar,#viewer.ocioso .vtools,#viewer.ocioso .vinfo,#viewer.ocioso .vhint{opacity:0;pointer-events:none}
+#vmostra{position:absolute;right:max(12px,env(safe-area-inset-right,0px));top:calc(12px + env(safe-area-inset-top,0px));z-index:6;min-width:44px;min-height:44px;padding:0 12px;background:transparent;border:1px solid color-mix(in srgb,var(--ink) 40%,transparent);color:color-mix(in srgb,var(--ink) 75%,transparent);font:700 18px/1 var(--wide);border-radius:0;cursor:pointer;opacity:.45;transition:opacity .4s}
+#vmostra:hover,#vmostra:focus-visible{opacity:1}
+#viewer:not(.ocioso) #vmostra{opacity:.3}
+#viewer:not(.ocioso) #vmostra:hover{opacity:1}
 section{border-top:2px solid var(--ink);padding-block:34px 44px}
 section h2{margin:0 0 6px;font:300 clamp(46px,14vw,112px)/.92 var(--wide);font-stretch:125%;color:transparent;-webkit-text-stroke:1.5px var(--ink);letter-spacing:-.02em}
 .lead{max-width:60ch;margin:6px 0 22px;font-size:16px}
@@ -537,6 +544,19 @@ function status(msg,retry){const el=$("#vstatus");el.hidden=!msg;el.replaceChild
 async function init(){
 const [THREE,{OrbitControls},{RoomEnvironment},{GLTFLoader},{MeshoptDecoder}]=await Promise.all([import("three"),import("three/addons/controls/OrbitControls.js"),import("three/addons/environments/RoomEnvironment.js"),import("three/addons/loaders/GLTFLoader.js"),import("three/addons/libs/meshopt_decoder.module.js")]);
 const canvas=$("#stage"),host=$("#viewer");
+/* interface do visualizador: some após 4 s sem uso; o botão discreto (canto superior direito) traz de volta */
+{const btn=document.createElement("button");btn.id="vmostra";btn.type="button";btn.textContent="···";btn.setAttribute("aria-label","Mostrar controles");host.append(btn);
+ let t=0;const aberto=()=>!$("#vtexpanel").hidden||!$("#vpintpanel").hidden;
+ const esconde=()=>{clearTimeout(t);host.classList.add("ocioso");btn.setAttribute("aria-label","Mostrar controles")};
+ const agenda=()=>{clearTimeout(t);t=setTimeout(()=>{if(!aberto())esconde()},4000)};
+ const mostra=()=>{host.classList.remove("ocioso");btn.setAttribute("aria-label","Ocultar controles");agenda()};
+ btn.addEventListener("click",()=>{if(host.classList.contains("ocioso"))mostra();else esconde()});
+ host.addEventListener("pointerdown",e=>{if(host.classList.contains("ocioso")&&e.target===canvas)return;agenda()});
+ host.addEventListener("pointermove",e=>{if(host.classList.contains("ocioso")&&e.target===canvas)return;agenda()});
+ host.addEventListener("keydown",()=>{if(!host.classList.contains("ocioso"))agenda()});
+ new MutationObserver(()=>{if(!host.hidden)mostra();else{clearTimeout(t);host.classList.remove("ocioso")}}).observe(host,{attributes:true,attributeFilter:["hidden"]});
+ if(!host.hidden)mostra();
+}
 let renderer;
 try{renderer=new THREE.WebGLRenderer({canvas,antialias:!IOS,alpha:!IOS,powerPreference:IOS?"default":"high-performance"})}catch(e){throw new Error("webgl")}
 const weak=(navigator.hardwareConcurrency||4)<=4||(navigator.deviceMemory||4)<=2;
