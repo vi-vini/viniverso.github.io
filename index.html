@@ -385,7 +385,7 @@ const MODELS={
 "felipe-clara":{titulo:"Felipe e Clara Camarão",sub:"As Cartas · capa do TCC · PLA cor cobre",glb:"modelos/felipe-clara-pbr.glb.wasm",leve:"modelos/felipe-clara-pbr-1k.glb.wasm",
  luz:{mapa:"modelos/felipe-clara-pbr-luz.jpg",mapaLeve:"modelos/felipe-clara-pbr-1k-luz.jpg",curva:"modelos/felipe-clara-pbr-curva.jpg",curvaLeve:"modelos/felipe-clara-pbr-1k-curva.jpg",reflexo:"modelos/felipe-clara-pbr-reflexo.jpg",reflexoLeve:"modelos/felipe-clara-pbr-1k-reflexo.jpg",max:2.1882,rmax:0.1856,chao:"modelos/felipe-clara-pbr-chao.jpg",cx:-0.0864,cz:-0.0231,raio:4.2},
  material:"pla-cobre",rt:true,escalaImersa:1.9},
-"fury":{titulo:"The Fury",sub:"Personagem para jogos · PBR 4K · fogo e fumaça em tempo real",zoom:.86,glb:"modelos/fury-pbr.glb.wasm",leve:"modelos/fury-pbr-1k.glb.wasm",efeitos:"modelos/fury-efeitos.js",rtExtra:true,pos:true,tom:"aces",sombra:true,peloExtra:true,escalaImersa:3.4,distImersa:1.7,idle:true,camera:{az:0,el:3,zoom:1,mira:.5},
+"fury":{titulo:"The Fury",sub:"Personagem para jogos · PBR 4K · fogo e fumaça em tempo real",zoom:.86,glb:"modelos/fury-pbr.glb.wasm",leve:"modelos/fury-pbr-1k.glb.wasm",efeitos:"modelos/fury-efeitos.js",rtExtra:true,pos:true,tom:"aces",sombra:true,peloExtra:true,jiggle:true,escalaImersa:3.4,distImersa:1.7,idle:true,camera:{az:0,el:3,zoom:1,mira:.5},
  alternar:{peca:"bracos-demonio",rotulo:"bracinhos"},montagem:{grupos:true,passo:.55,dur:1.1,alcance:.36,altura:.24,incremento:.02,ordem:["pernas","tanga","capa","cinto","peitoral","braco-direito","braco-esquerdo","machados","bracos-demonio","capacete"],
   nomes:{"pernas":"pernas e cascos","tanga":"tanga","capa":"capa e cauda","cinto":"cinto e abdômen","peitoral":"peitoral e ombreiras","braco-direito":"braço direito","braco-esquerdo":"braço esquerdo","machados":"machados","bracos-demonio":"braços demoníacos","capacete":"capacete em chamas"}}},
 "cubo-teste":{titulo:"Cubo de teste",sub:"Duplo virtual de demonstração",glb:"modelos/cubo-teste.glb.wasm"}
@@ -697,12 +697,12 @@ if(mont&&mont.ativo){mont.t+=dt;if(mont.t>=mont.fim)montFim();else{montPose(mont
 if(extraObj&&extraOff&&!vp)extraObj.visible=false;
 if(fade.on){fade.t+=dt;const x=Math.min(1,fade.t/FADE_DUR);PS.uFade.value=eo(x);if(x>=1){fade.on=false;fadeDefine(false)}request()}
 if(mixer&&!(mont&&mont.ativo)&&!usaRT())mixer.update(dt);   // com ray tracing a pose fica parada (o traçador usa a pose do momento em que ligou)
-if(fx)fx.tick(dt,t/1000);
+if(fx)fx.tick(dt,t/1000);jigTick(dt,t/1000);
 if(usaRT()){RT.pt.renderSample();if(fx&&fx.grupo&&fx.grupo.visible){   // fogo e fumaça por cima, cortados pela profundidade do modelo
  const ac=renderer.autoClear,bg=scene.background;renderer.autoClear=false;renderer.clearDepth();fx.grupo.visible=false;scene.background=null;scene.overrideMaterial=PROF;renderer.render(scene,camera);scene.overrideMaterial=null;scene.background=bg;fx.grupo.visible=true;renderer.render(fx.grupo,camera);renderer.autoClear=ac}mais=RT.pt.samples<MAXS;if(((t/400)|0)!==((lastT/400)|0))info()}else if(usaPos()){if(POS.ao)POS.ao.enabled=PS.uJit.value<.5&&!(posCfg&&posCfg.ao===false);POS.comp.render(dt)}else renderer.render(scene,camera);   // com o tremor PS1 a oclusão sai (a passada dela não treme junto)
 // qualidade adaptativa: se o aparelho passar de ~30 ms por quadro, reduz a resolução
 if(lastT&&t-lastT<250&&!usaRT()){if(t-lastT>34){if(++slow>=24&&pr>1){pr=Math.max(1,pr-.5);renderer.setPixelRatio(pr);size();info();slow=0}}else slow=Math.max(0,slow-1)}
-lastT=t;if(controls.autoRotate||mais||(mont&&mont.ativo)||vp||fx)request()}
+lastT=t;if(controls.autoRotate||mais||(mont&&mont.ativo)||vp||fx||JS.on)request()}
 // o arraste com dois dedos não deixa o modelo sair da tela: o alvo fica preso numa caixa em volta dele
 const _pmin=new THREE.Vector3(),_pmax=new THREE.Vector3();
 controls.addEventListener("change",()=>{if(!vp&&holder){_pmin.set(dims.x*.4,dims.y*.45,dims.x*.4);_pmax.copy(tgt).add(_pmin);_pmin.subVectors(tgt,_pmin);const a=controls.target.clone();controls.target.clamp(_pmin,_pmax);camera.position.add(controls.target.clone().sub(a))}if(usaRT())RT.pt.updateCamera();request()});
@@ -929,7 +929,55 @@ async function ptCarrega(){let v=null;try{v=JSON.parse(localStorage.getItem("pin
    const t=await new THREE.TextureLoader().loadAsync(x.url);t.flipY=false;t.colorSpace=THREE.NoColorSpace;t.needsUpdate=true;ptBlit(t,g.rt);t.dispose();pMsg.textContent="Pintura salva carregada."}catch(e){}}}
  if(v){$("#vmGan").value=v.gan??1.5;$("#vmEsc").value=v.esc??.3;$("#vmLim").value=v.lim??.35;$("#vmSua").value=v.sua??.15;PT.inv=!!v.inv;$("#vmUsa").checked=!!v.usa;pintUI();ptMascara()}
  $("#vpSalva").hidden=!C&&false;request()}
-function clear(){txLimpa();ptLimpa();mixer=null;if(fx){fx.dispose();fx=null}if(!holder)return;holder.traverse(o=>{if(o.userData.matOrig){(Array.isArray(o.material)?o.material:[o.material]).forEach(n=>n.dispose());o.material=o.userData.matOrig;delete o.userData.matOrig}});scene.remove(holder);holder.traverse(o=>{if(o.isMesh){o.geometry.dispose();(Array.isArray(o.material)?o.material:[o.material]).forEach(m=>{for(const k in m){if(m[k]&&m[k].isTexture)m[k].dispose()}m.dispose()})}});holder=null;mats=[]}
+// ===== jiggle das cartas de pelo (cfg.jiggle): só o material "pelo"/"hair" balança, com a raiz presa e a ponta solta =====
+// peso por vértice: em cada carta, a raiz é o vértice mais perto do corpo; o peso cresce até a ponta.
+// movimento: vento leve (ondas pelo espaço) + mola que atrasa as pontas quando o modelo é girado (como se fosse um giro de mesa).
+const JIG={uJigT:{value:0},uJigA:{value:0},uJigF:{value:25},uJigC:{value:new THREE.Vector3()},uJigYaw:{value:0},uJigPit:{value:0},uJigR:{value:new THREE.Vector3(1,0,0)},uJigMax:{value:.03}};
+const JS={on:false,az:0,pol:0,sAz:0,vAz:0,sPol:0,vPol:0,az0:null};
+const ehPelo=m=>m&&(m.name==="pelo"||m.name==="hair");
+function jigPesos(root){const corpo=[],pelos=[];const v=new THREE.Vector3();root.updateMatrixWorld(true);
+ root.traverse(o=>{if(!o.isMesh||o.userData.decal)return;(ehPelo(o.material)?pelos:corpo).push(o)});if(!pelos.length)return 0;
+ const C=.04,G=new Map(),ch=(x,y,z)=>((Math.floor(x/C)+512)*1048576+(Math.floor(y/C)+512)*1024+(Math.floor(z/C)+512));
+ for(const o of corpo){const p=o.geometry.attributes.position;for(let i=0;i<p.count;i+=2){v.fromBufferAttribute(p,i).applyMatrix4(o.matrixWorld);const k=ch(v.x,v.y,v.z);let a=G.get(k);if(!a)G.set(k,a=[]);a.push(v.x,v.y,v.z)}}
+ let comp=[];
+ for(const o of pelos){const g=o.geometry,p=g.attributes.position,n=p.count,W=new Float32Array(n),P=new Float32Array(n*3),D=new Float32Array(n);
+  for(let i=0;i<n;i++){v.fromBufferAttribute(p,i).applyMatrix4(o.matrixWorld);P[i*3]=v.x;P[i*3+1]=v.y;P[i*3+2]=v.z;
+   let best=1e9;const cx=Math.floor(v.x/C),cy=Math.floor(v.y/C),cz=Math.floor(v.z/C);
+   for(let a=-1;a<=1;a++)for(let b=-1;b<=1;b++)for(let c=-1;c<=1;c++){const L=G.get((cx+a+512)*1048576+(cy+b+512)*1024+(cz+c+512));if(!L)continue;
+    for(let j=0;j<L.length;j+=3){const dx=L[j]-v.x,dy=L[j+1]-v.y,dz=L[j+2]-v.z,d=dx*dx+dy*dy+dz*dz;if(d<best)best=d}}
+   D[i]=best}
+  // cartas = componentes ligados pelos triângulos
+  const pai=new Int32Array(n);for(let i=0;i<n;i++)pai[i]=i;const acha=i=>{while(pai[i]!==i){pai[i]=pai[pai[i]];i=pai[i]}return i};
+  const I=g.index?g.index.array:null;if(I)for(let t=0;t<I.length;t+=3){const a=acha(I[t]),b=acha(I[t+1]),c=acha(I[t+2]);pai[b]=a;pai[acha(c)]=a}
+  const raiz=new Map();for(let i=0;i<n;i++){const r=acha(i),q=raiz.get(r);
+   // raiz: o vértice mais perto do corpo; se nenhum achou corpo por perto, o mais alto
+   const sc=D[i]<1e8?D[i]:1e8-P[i*3+1];if(q===undefined||sc<q.s)raiz.set(r,{s:sc,i})}
+  const mx=new Map();for(let i=0;i<n;i++){const r=acha(i),k=raiz.get(r).i,d=Math.hypot(P[i*3]-P[k*3],P[i*3+1]-P[k*3+1],P[i*3+2]-P[k*3+2]);W[i]=d;mx.set(r,Math.max(mx.get(r)||0,d))}
+  for(let i=0;i<n;i++){const m=mx.get(acha(i));W[i]=m>0?W[i]/m:0;comp.push(m)}
+  g.setAttribute("jigW",new THREE.BufferAttribute(W,1))}
+ comp.sort((a,b)=>a-b);return comp[comp.length>>1]||0}
+function jigPatch(m){if(m.userData.jig)return;m.userData.jig=true;const antes=m.onBeforeCompile,chave=m.customProgramCacheKey();
+ m.onBeforeCompile=(sh,r)=>{if(antes)antes.call(m,sh,r);Object.assign(sh.uniforms,JIG);
+  sh.vertexShader=sh.vertexShader.replace("#include <common>","#include <common>\nattribute float jigW;\nuniform float uJigT,uJigA,uJigF,uJigYaw,uJigPit,uJigMax;uniform vec3 uJigC,uJigR;")
+   .replace("#include <project_vertex>",`{float jw=jigW*jigW;vec3 jp=(modelMatrix*vec4(transformed,1.0)).xyz,jr=jp-uJigC,jq=jp*uJigF;
+ vec3 jd=uJigA*vec3(sin(uJigT*1.9+jq.y*1.3+jq.z),.35*sin(uJigT*1.4+jq.x+jq.z*1.2),sin(uJigT*2.3+jq.x*1.1+jq.y));
+ jd+=uJigYaw*vec3(jr.z,0.,-jr.x)+uJigPit*cross(uJigR,jr);float jl=length(jd);if(jl>uJigMax)jd*=uJigMax/jl;
+ transformed+=inverse(mat3(modelMatrix))*(jw*jd);}
+#include <project_vertex>`)};
+ m.customProgramCacheKey=()=>chave+"|jig";m.needsUpdate=true}
+function jigPrepara(root,cfg,h){JS.on=false;JIG.uJigA.value=0;JIG.uJigYaw.value=JIG.uJigPit.value=0;if(!cfg.jiggle)return;
+ const L=jigPesos(root);if(!L)return;const ms=new Set();root.traverse(o=>{if(o.isMesh&&ehPelo(o.material))ms.add(o.material)});ms.forEach(jigPatch);
+ const J=cfg.jiggle===true?{}:cfg.jiggle;JIG.uJigA.value=L*(J.vento??.2);JIG.uJigMax.value=L*(J.max??.5);JIG.uJigF.value=(J.onda??1.8)/L;
+ new THREE.Box3().setFromObject(h,true).getCenter(JIG.uJigC.value);JS.on=true;JS.az0=null}
+function jigTick(dt,t){if(!JS.on)return;JIG.uJigT.value=t;
+ const az=controls.getAzimuthalAngle(),pol=controls.getPolarAngle();
+ if(JS.az0===null){JS.az0=az;JS.az=az;JS.sAz=az;JS.vAz=0;JS.pol=JS.sPol=pol;JS.vPol=0}
+ let d=az-JS.az0;d-=Math.round(d/(2*Math.PI))*2*Math.PI;JS.az+=d;JS.az0=az;JS.pol=pol;   // azimute sem o salto de ±π
+ const K=40,Cm=3.8,h=Math.min(dt,1/30);
+ for(let n=0;n<2;n++){const a1=K*(JS.az-JS.sAz)-Cm*JS.vAz;JS.vAz+=a1*h/2;JS.sAz+=JS.vAz*h/2;const a2=K*(JS.pol-JS.sPol)-Cm*JS.vPol;JS.vPol+=a2*h/2;JS.sPol+=JS.vPol*h/2}
+ const cl=x=>Math.max(-.6,Math.min(.6,x));JIG.uJigYaw.value=cl(JS.az-JS.sAz);JIG.uJigPit.value=cl(JS.pol-JS.sPol);
+ JIG.uJigR.value.setFromMatrixColumn(camera.matrixWorld,0)}
+function clear(){txLimpa();ptLimpa();JS.on=false;mixer=null;if(fx){fx.dispose();fx=null}if(!holder)return;holder.traverse(o=>{if(o.userData.matOrig){(Array.isArray(o.material)?o.material:[o.material]).forEach(n=>n.dispose());o.material=o.userData.matOrig;delete o.userData.matOrig}});scene.remove(holder);holder.traverse(o=>{if(o.isMesh){o.geometry.dispose();(Array.isArray(o.material)?o.material:[o.material]).forEach(m=>{for(const k in m){if(m[k]&&m[k].isTexture)m[k].dispose()}m.dispose()})}});holder=null;mats=[]}
 let seq=0,fx=null;   // fx: efeitos animados do modelo (fogo, fumaça, luz própria), carregados de cfg.efeitos
 async function show(cfg){const meu=++seq;
 clear();mont=null;if(vp){vp=null;controls.enabled=true;btnPecas.textContent="Ver peças"}
@@ -959,7 +1007,7 @@ mixer=cfg.idle?idleLiga(THREE,root,gltf.animations,h):null;
 mont=cfg.montagem?montPrepara(root,cfg.montagem):null;btnMont.hidden=btnPecas.hidden=!mont;
 extraCfg=cfg.alternar||null;extraObj=extraCfg?root.getObjectByName(extraCfg.peca):null;extraOff=false;btnExtra.hidden=!extraObj;extraUI();
 {const bb=new THREE.Box3().setFromObject(h,true);PS.uMinY.value=bb.min.y;PS.uMaxY.value=Math.max(bb.max.y,bb.min.y+1e-3)}
-mats.forEach(ps1Patch);ptPrepara(root,cfg);fade.on=false;PS.uFade.value=1;
+jigPrepara(root,cfg,h);mats.forEach(ps1Patch);ptPrepara(root,cfg);fade.on=false;PS.uFade.value=1;
 renderer.toneMapping=cfg.tom==="aces"?THREE.ACESFilmicToneMapping:THREE.NeutralToneMapping;
 // sombra real da luz principal: o modelo faz sombra nele mesmo (placas, capa, machados)
 key.castShadow=!!cfg.sombra;if(cfg.sombra){if(luzCfg){key.visible=true;key.intensity=cfg.luzChaveBake??.5}   // com luz pré-calculada a chave fica fraca: serve para a sombra real e um recorte de luz direta
