@@ -1,4 +1,4 @@
-<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval' 'wasm-unsafe-eval' https://cdn.jsdelivr.net/npm/three@0.170.0/ https://cdn.jsdelivr.net/npm/three-mesh-bvh@0.8.3/ https://cdn.jsdelivr.net/npm/three-gpu-pathtracer@0.0.23/; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self' data: blob: https://cdn.jsdelivr.net/npm/three@0.170.0/ https://cdn.jsdelivr.net/npm/three-mesh-bvh@0.8.3/ https://cdn.jsdelivr.net/npm/three-gpu-pathtracer@0.0.23/; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'none'; frame-src 'none'"><meta name="referrer" content="strict-origin-when-cross-origin"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
 <title>Vinícius Fernandes</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/","three/examples/jsm/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/","three-mesh-bvh":"https://cdn.jsdelivr.net/npm/three-mesh-bvh@0.8.3/build/index.module.js","three-gpu-pathtracer":"https://cdn.jsdelivr.net/npm/three-gpu-pathtracer@0.0.23/build/index.module.js"}}</script>
@@ -133,6 +133,30 @@ a.add{display:inline-block;text-decoration:none}
 .vtools button{border:2px solid var(--ink);background:var(--dark);color:var(--ink);padding:9px 14px;font:700 14px var(--wide);font-stretch:112%;border-radius:0}
 .vtools button[aria-pressed="true"]{background:var(--sun);color:var(--dark)}
 .vtools button:hover{background:var(--ink);color:var(--dark)}
+/* "Modificar textura": menu lateral com ajustes de foto aplicados na textura de cor */
+.vtex{position:absolute;top:0;right:0;bottom:0;z-index:3;width:min(340px,88vw);display:flex;flex-direction:column;background:var(--dark);border-left:2px solid var(--ink);padding:calc(14px + env(safe-area-inset-top,0px)) max(16px,env(safe-area-inset-right,0px)) calc(14px + env(safe-area-inset-bottom,0px)) 16px;box-sizing:border-box}
+.vtex header{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:10px}
+.vtex header b{font:800 20px/1.1 var(--wide);font-stretch:112%}
+.vtex .vtx-lista{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding-right:4px}
+.vtex label{display:block;padding:8px 0;border-bottom:1px solid color-mix(in srgb,var(--ink) 22%,transparent)}
+.vtex label span{display:flex;justify-content:space-between;gap:8px;font-size:14px;font-weight:700}
+.vtex label output{font-variant-numeric:tabular-nums;font-weight:400;min-width:3ch;text-align:right}
+.vtex label small{display:block;font-size:12px;opacity:.75;margin:2px 0 4px}
+.vtex input[type=range]{width:100%;accent-color:var(--sun);margin:2px 0 0}
+.vtex .vtx-acoes{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+.vtex button{border:2px solid var(--ink);background:var(--dark);color:var(--ink);padding:8px 12px;font:700 14px var(--wide);font-stretch:112%;border-radius:0;cursor:pointer}
+.vtex button:hover{background:var(--ink);color:var(--dark)}
+.vtex .vtx-msg{font-size:12px;min-height:1.2em;margin:8px 0 0;opacity:.85}
+.vtex h3{font:800 15px var(--wide);font-stretch:112%;margin:14px 0 4px;text-transform:uppercase;letter-spacing:.04em}
+.vtex .vtx-linha{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:6px 0}
+.vtex button[aria-pressed="true"]{background:var(--sun);color:var(--dark)}
+.vtex input[type=color]{width:44px;height:34px;border:2px solid var(--ink);background:none;padding:0}
+.vtex .vpal{display:flex;gap:6px;flex-wrap:wrap}.vtex .vpal button{width:26px;height:26px;padding:0;border:2px solid var(--ink)}
+.vtex .vpal button[aria-pressed="true"]{outline:3px solid var(--sun);outline-offset:1px}
+.vtex label.vchk{display:flex;gap:8px;align-items:center;font-size:14px;font-weight:700;border-bottom:0;padding:4px 0}
+.vtex label.vchk input{width:18px;height:18px;accent-color:var(--sun)}
+#viewer.pintando #stage{cursor:crosshair}
+@media (max-width:560px){.vtex{top:auto;left:0;width:auto;height:min(48vh,440px);border-left:0;border-top:2px solid var(--ink);padding-top:12px;padding-left:max(16px,env(safe-area-inset-left,0px))}.vtex header{margin-bottom:4px}.vtex label{padding:6px 0}.vtex label small{display:none}}
 .vinfo{position:absolute;left:0;right:0;bottom:calc(66px + env(safe-area-inset-bottom,0px));margin:0;text-align:center;font-size:13px;font-variant-numeric:tabular-nums;pointer-events:none}
 .vhint{position:absolute;left:0;right:0;bottom:calc(88px + env(safe-area-inset-bottom,0px));margin:0;text-align:center;font-size:13px;pointer-events:none}
 @media (max-width:560px){#viewer.vrt-on .vinfo{bottom:calc(114px + env(safe-area-inset-bottom,0px))}#viewer.vrt-on .vhint{bottom:calc(136px + env(safe-area-inset-bottom,0px))}}
@@ -244,12 +268,31 @@ section h2.gt{color:var(--ink);-webkit-text-stroke:0;font:800 clamp(28px,7.5vw,6
 </aside>
 
 <main id="viewer" hidden aria-label="Visualizador 3D">
-<canvas id="stage" tabindex="0" aria-label="Modelo 3D. Arraste para girar e use dois dedos para aproximar."></canvas>
+<canvas id="stage" tabindex="0" aria-label="Modelo 3D. Arraste para girar. Com dois dedos, pince para aproximar ou arraste para mover."></canvas>
 <div class="vbar"><a class="vback" href="#loja">← Loja</a><div class="vtitle"><b id="vt"></b><span id="vs"></span></div></div>
 <div class="vstatus" id="vstatus" role="status" aria-live="polite" hidden></div>
-<p class="vhint" id="vhint" hidden>Arraste para girar. Use dois dedos para aproximar.</p>
+<p class="vhint" id="vhint" hidden>Arraste para girar. Dois dedos: pince para aproximar, arraste para mover.</p>
 <p class="vinfo" id="vinfo"></p>
-<div class="vtools"><button id="vrot" type="button" aria-pressed="true">Girar sozinho</button><button id="vrt" type="button" aria-pressed="false" hidden>Ray tracing</button><button id="vwire" type="button" aria-pressed="false">Ver malha</button><button id="vpecas" type="button" hidden>Ver peças</button><button id="vmontar" type="button" hidden>Montar de novo</button><button id="vextra" type="button" aria-pressed="true" hidden>Ocultar bracinhos</button><button id="vreset" type="button">Centralizar</button></div>
+<div class="vtools"><button id="vrot" type="button" aria-pressed="true">Girar sozinho</button><button id="vrt" type="button" aria-pressed="false" hidden>Ray tracing</button><button id="vup" type="button" aria-pressed="true" hidden>Upscaling</button><button id="vwire" type="button" aria-pressed="false">Ver malha</button><button id="vnorm" type="button" aria-pressed="false">Ver normais</button><button id="vps1" type="button" aria-pressed="false">Tremor PS1</button><button id="vpecas" type="button" hidden>Ver peças</button><button id="vmontar" type="button" hidden>Montar de novo</button><button id="vextra" type="button" aria-pressed="true" hidden>Ocultar bracinhos</button><button id="vpintbtn" type="button" aria-pressed="false" aria-controls="vpintpanel" hidden>Pintura</button><button id="vtexbtn" type="button" aria-pressed="false" aria-controls="vtexpanel" hidden>Modificar textura</button><button id="vreset" type="button">Centralizar</button></div>
+<aside class="vtex" id="vtexpanel" aria-label="Modificar textura" hidden><header><b>Modificar textura</b><button type="button" id="vtexfechar" aria-label="Fechar o menu">Fechar</button></header><div class="vtx-lista" id="vtexlista"></div><div class="vtx-acoes"><button type="button" id="vtexsalvar">Salvar modificações</button><button type="button" id="vtexzerar">Restaurar</button><button type="button" id="vtexcopiar">Copiar valores</button></div><p class="vtx-msg" id="vtexmsg" role="status"></p></aside>
+<aside class="vtex" id="vpintpanel" aria-label="Pintura" hidden><header><b>Pintura</b><button type="button" id="vpfechar" aria-label="Fechar o menu">Fechar</button></header>
+<div class="vtx-lista">
+<div class="vtx-linha"><button type="button" id="vpPint" aria-pressed="false">Pintar</button><button type="button" id="vpBor" aria-pressed="false">Borracha</button><button type="button" id="vpDes" disabled>Desfazer</button></div>
+<p class="vtx-msg" style="margin:0 0 6px">Com uma ferramenta ligada, um dedo (ou o botão esquerdo) pinta; dois dedos (ou o botão direito) giram.</p>
+<div class="vtx-linha"><input type="color" id="vpCor" value="#b3261e" aria-label="Cor do pincel"><div class="vpal" id="vpPal"></div></div>
+<label><span><span>Tamanho</span><output id="vpoTam"></output></span><input type="range" id="vpTam" min="0.2" max="20" step="0.1" value="3"></label>
+<label><span><span>Dureza</span><output id="vpoDur"></output></span><input type="range" id="vpDur" min="0" max="1" step="0.01" value="0.6"></label>
+<label><span><span>Opacidade</span><output id="vpoOpa"></output></span><input type="range" id="vpOpa" min="0.02" max="1" step="0.01" value="0.5"></label>
+<h3>Máscara de cavidade</h3>
+<label class="vchk"><input type="checkbox" id="vmUsa"> Usar máscara ao pintar</label>
+<label class="vchk"><input type="checkbox" id="vmVer"> Mostrar máscara</label>
+<div class="vtx-linha"><button type="button" id="vmInv" aria-pressed="false">Inverter máscara</button><button type="button" id="vmEnche">Preencher máscara com a cor</button></div>
+<label><span><span>Intensidade</span><output id="vmoGan"></output></span><small>Força da cavidade detectada.</small><input type="range" id="vmGan" min="0" max="4" step="0.05" value="1.5"></label>
+<label><span><span>Escala</span><output id="vmoEsc"></output></span><small>Fina (vincos da escultura) até ampla (dobras grandes).</small><input type="range" id="vmEsc" min="0" max="1" step="0.01" value="0.3"></label>
+<label><span><span>Limiar</span><output id="vmoLim"></output></span><small>A partir de quanto a área entra na máscara.</small><input type="range" id="vmLim" min="0" max="1" step="0.01" value="0.35"></label>
+<label><span><span>Suavidade</span><output id="vmoSua"></output></span><small>Borda dura ou degradê.</small><input type="range" id="vmSua" min="0.01" max="0.5" step="0.01" value="0.15"></label>
+</div>
+<div class="vtx-acoes"><button type="button" id="vpSalva">Salvar</button><button type="button" id="vpLimpa">Limpar pintura</button></div><p class="vtx-msg" id="vpmsg" role="status"></p></aside>
 </main>
 
 <main id="imerso" hidden aria-label="Visualização imersiva">
@@ -281,6 +324,7 @@ section h2.gt{color:var(--ink);-webkit-text-stroke:0;font:800 clamp(28px,7.5vw,6
 <p class="lead">Um QR code por modelo, para colar ao lado da escultura impressa. Ele abre o visualizador 3D no celular. Se o endereço do site mudar, troque abaixo e os códigos se atualizam.</p>
 <label for="base">Endereço do site</label>
 <input id="base" type="url" inputmode="url" autocomplete="off" spellcheck="false">
+<p id="qraviso" class="lead" role="alert" style="color:#b00020;font-weight:600" hidden></p>
 <div class="qrgrid" id="qrlist"></div>
 </div></section>
 
@@ -292,6 +336,7 @@ const WA="5584998204677";
 const PRODUCTS=[
 {id:"fury-3d",t:"The Fury, personagem AAA para jogos",k:"Modelos 3D",m:"fury",fotos:[{src:"img/fury.jpg",rotulo:"Render no Unreal"},{src:"img/fury-frente.jpg",rotulo:"Frente · visualizador"},{src:"img/fury-lateral.jpg",rotulo:"Lateral · visualizador"},{src:"img/fury-costas.jpg",rotulo:"Costas · visualizador"},{src:"img/fury-capacete.jpg",rotulo:"Capacete · fogo em tempo real"}],p:300,img:"img/fury.jpg",d:"Personagem de jogo otimizado, finalizado no Unreal Engine 5: armadura com braços diabólicos e pelos em cards, 8 conjuntos de texturas PBR 4K pintados no Substance Painter. No visualizador, fogo e fumaça saem do capacete em tempo real. Arquivo digital."},
 {id:"clara-print",t:"Clara Camarão, escultura impressa",k:"Esculturas impressas",m:"clara-camarao",fotos:[{src:"img/clara-camarao.webp",rotulo:"Impressa"},{src:"img/clara-camarao-frente.jpg",rotulo:"Frente · modelo digital"},{src:"img/clara-camarao-lateral.jpg",rotulo:"Lateral · modelo digital"},{src:"img/clara-camarao-costas.jpg",rotulo:"Costas · modelo digital"}],p:null,img:"img/clara-camarao.webp",d:"Escultura de Clara Camarão impressa em PLA vermelho acetinado. Sob encomenda."},
+{id:"escultura-cav",t:"Escultura anatômica",k:"Modelos 3D",m:"escultura-cav",fotos:[{src:"img/escultura-cav-frente.jpg",rotulo:"Frente · modelo digital"},{src:"img/escultura-cav-lateral.jpg",rotulo:"Lateral · modelo digital"},{src:"img/escultura-cav-costas.jpg",rotulo:"Costas · modelo digital"}],p:null,img:"img/escultura-cav-frente.jpg",d:"Figura esculpida e pintada digitalmente no ZBrush."},
 {id:"felipe-clara",t:"Felipe e Clara Camarão, escultura impressa",k:"Esculturas impressas",m:"felipe-clara",fotos:[{src:"img/felipe-clara.jpg",rotulo:"Frente"},{src:"img/felipe-clara-lateral.jpg",rotulo:"Lateral"},{src:"img/felipe-clara-costas.jpg",rotulo:"Costas"}],p:null,img:"img/felipe-clara.jpg",d:"As Cartas, capa do TCC Quatro momentos da vida de Felipe Camarão. PLA cor cobre, impressa sob encomenda."},
 {id:"leviathan",t:"Leviathan, modelo 3D",k:"Modelos 3D",m:"leviathan",video:"video/leviathan-giro.mp4",fotos:[{src:"img/leviathan-frente.jpg",rotulo:"Frente"},{src:"img/leviathan-lateral.jpg",rotulo:"Lateral"},{src:"img/leviathan-costas.jpg",rotulo:"Costas"}],p:300,img:"img/leviathan.jpg",d:"Modelo feito no Maya. Arquivo digital."},
 {id:"felipe-print",t:"Felipe Camarão, escultura impressa",k:"Esculturas impressas",m:"felipe-camarao",fotos:[{src:"img/camaraoprint.jpg",rotulo:"Impressa"},{src:"img/felipe-camarao.jpg",rotulo:"Frente"},{src:"img/felipe-camarao-lateral.jpg",rotulo:"Lateral"},{src:"img/felipe-camarao-costas.jpg",rotulo:"Costas"}],p:180,img:"img/camaraoprint.jpg",d:"PLA, 25×10×10 cm. Impressa sob encomenda."},
@@ -306,7 +351,9 @@ const PRODUCTS=[
 ];
 const $=s=>document.querySelector(s),brl=v=>"R$ "+v.toLocaleString("pt-BR");
 let cart={},filter="Tudo";
-try{cart=JSON.parse(localStorage.getItem("cart")||"{}")}catch(e){}
+// o carrinho salvo vem do navegador: aceita só itens do catálogo e quantidades inteiras (1 a 99); o resto é descartado
+function carrinhoValido(c){const o={};if(c&&typeof c==="object"&&!Array.isArray(c))for(const [k,v] of Object.entries(c)){const n=Math.floor(Number(v));if(n>=1&&PRODUCTS.some(p=>p.id===k))o[k]=Math.min(n,99)}return o}
+try{cart=carrinhoValido(JSON.parse(localStorage.getItem("cart")||"{}"))}catch(e){cart={}}
 const save=()=>{try{localStorage.setItem("cart",JSON.stringify(cart))}catch(e){}};
 function tabs(){const ks=["Tudo",...new Set(PRODUCTS.map(p=>p.k))];$("#tabs").innerHTML=ks.map(k=>`<button aria-pressed="${k===filter}" data-k="${k}">${k}</button>`).join("")}
 function grid(){$("#grid").innerHTML=PRODUCTS.filter(p=>filter==="Tudo"||p.k===filter).map(p=>`<article class="item"><a class="thumb" href="#galeria-${p.id}" aria-label="Ver fotos de ${p.t}"><img src="${p.img}" alt="${p.t}" loading="lazy"></a><div><small>${p.k}</small><h3>${p.t}</h3><p>${p.d}</p></div><div class="buy"><span class="price">${p.p?brl(p.p):"Sob consulta"}</span><span class="btns">${p.m?`<a class="add view" href="#modelo-${p.m}">Ver em 3D</a><a class="add view" href="#imerso-${p.m}">Ver Imerso</a>`:""}<button class="add" data-id="${p.id}">${p.p?"Adicionar":"Pedir orçamento"}</button></span></div></article>`).join("")}
@@ -316,21 +363,22 @@ $("#total").textContent=brl(ids.reduce((a,i)=>a+(PRODUCTS.find(x=>x.id===i).p||0
 function drawer(o){const d=$("#drawer");d.classList.toggle("open",o);d.setAttribute("aria-hidden",!o)}
 document.addEventListener("click",e=>{const t=e.target;
 if(t.dataset.k){filter=t.dataset.k;tabs();grid()}
-if(t.dataset.id){cart[t.dataset.id]=(cart[t.dataset.id]||0)+1;render();drawer(true)}
+if(t.dataset.id){cart[t.dataset.id]=Math.min(99,(cart[t.dataset.id]||0)+1);render();drawer(true)}
 if(t.dataset.rm){delete cart[t.dataset.rm];render()}});
 $("#open").onclick=()=>drawer(true);$("#close").onclick=()=>drawer(false);
 $("#send").onclick=()=>{const ids=Object.keys(cart);if(!ids.length){$("#items").innerHTML="<p><b>Adicione ao menos um item ao carrinho.</b></p>";return}
 const lines=ids.map(i=>{const p=PRODUCTS.find(x=>x.id===i);return `• ${cart[i]}× ${p.t} (${p.p?brl(p.p*cart[i]):"sob consulta"})`});
 const msg=`Olá, Vinícius! Sou ${$("#who").value||"(nome)"} e quero fazer este pedido:\n${lines.join("\n")}\nTotal: ${$("#total").textContent}`;
-window.open(`https://wa.me/${WA}?text=${encodeURIComponent(msg)}`,"_blank")};
-$("#msg").onsubmit=e=>{e.preventDefault();window.open(`https://wa.me/${WA}?text=${encodeURIComponent("Olá, Vinícius! Sou "+$("#nm").value+". "+$("#tx").value)}`,"_blank")};
+window.open(`https://wa.me/${WA}?text=${encodeURIComponent(msg)}`,"_blank","noopener")};
+$("#msg").onsubmit=e=>{e.preventDefault();window.open(`https://wa.me/${WA}?text=${encodeURIComponent("Olá, Vinícius! Sou "+$("#nm").value+". "+$("#tx").value)}`,"_blank","noopener")};
 /* MODELS: um item por modelo 3D. glb = arquivo .glb publicado junto da página. Aqui ele leva o sufixo .wasm só porque a hospedagem de artefatos não serve .glb; num domínio próprio use .glb puro. Prefira arquivos comprimidos com meshopt. */
 const MODELS={
+"escultura-cav":{titulo:"Escultura anatômica",sub:"Modelo digital · polipintura do ZBrush",zoom:.86,glb:"modelos/escultura-cav.glb.wasm",leve:"modelos/escultura-cav-leve.glb.wasm",rt:true,pos:true,tom:"aces",sombra:true,bloom:[.15,.3,1.6],escalaImersa:1.95,camera:{az:-14,el:8,zoom:.86,mira:.50}},
 "clara-camarao":{titulo:"Clara Camarão",sub:"10 peças de impressão · PLA vermelho acetinado",glb:"modelos/clara-camarao.glb",material:"pla-vermelho",rt:true,escalaImersa:1.9,
  montagem:{passo:.60,dur:1.15,alcance:.30,altura:.21,incremento:.018,
   ordem:["pe-clara","BOLA-PE","saia","pernbola-a","BOLA-TRONCO","tronco","BOLA-BRACO1","braco-direito","BOLA-BRACO","mao-esquerda"],
   nomes:{"pe-clara":"pé e base","BOLA-PE":"encaixe do pé","saia":"saia e pernas","pernbola-a":"encaixe da perna","BOLA-TRONCO":"encaixe do tronco","tronco":"tronco e cocar","BOLA-BRACO1":"encaixe do braço 1","braco-direito":"braço direito","BOLA-BRACO":"encaixe do braço 2","mao-esquerda":"braço esquerdo e arco"}}},
-"leviathan":{titulo:"Leviathan",sub:"8 peças de impressão · cores do render",zoom:.86,glb:"modelos/leviathan-pbr.glb.wasm",leve:"modelos/leviathan-pbr-1k.glb.wasm",
+"leviathan":{titulo:"Leviathan",pintura:true,textura:{exp:-27,lum:-40,alt:-60,som:64,con:-32,bri:-21,pp:30,sat:-12,vib:4,cal:13,ton:2,nit:100,def:100},sub:"8 peças de impressão · pintura do ZBrush",zoom:.86,glb:"modelos/leviathan-pbr.glb.wasm",leve:"modelos/leviathan-pbr-1k.glb.wasm",pos:true,tom:"aces",sombra:true,luzChaveBake:.55,bloom:[.25,.3,1.3],
  luz:{mapa:"modelos/leviathan-pbr-luz.jpg",mapaLeve:"modelos/leviathan-pbr-1k-luz.jpg",curva:"modelos/leviathan-pbr-curva.jpg",curvaLeve:"modelos/leviathan-pbr-1k-curva.jpg",reflexo:"modelos/leviathan-pbr-reflexo.jpg",reflexoLeve:"modelos/leviathan-pbr-1k-reflexo.jpg",max:2.2339,rmax:0.4000,mapaSolo:"modelos/leviathan-pbr-luz-solo.jpg",mapaSoloLeve:"modelos/leviathan-pbr-1k-luz-solo.jpg",curvaSolo:"modelos/leviathan-pbr-curva-solo.jpg",curvaSoloLeve:"modelos/leviathan-pbr-1k-curva-solo.jpg",reflexoSolo:"modelos/leviathan-pbr-reflexo-solo.jpg",reflexoSoloLeve:"modelos/leviathan-pbr-1k-reflexo-solo.jpg",maxSolo:2.2583,rmaxSolo:0.4468,
   chao:"modelos/leviathan-pbr-chao.jpg",cx:0.0000,cz:0.0000,raio:4.2},
  montagem:{passo:.6,dur:1.15,ordem:["base","pe-direito","perna-esquerda","torso","garra-caranguejo-direita","braco-esquerdo","peixe-espada-esquerdo","cabeca-tentaculos"],
@@ -342,7 +390,7 @@ const MODELS={
 "felipe-clara":{titulo:"Felipe e Clara Camarão",sub:"As Cartas · capa do TCC · PLA cor cobre",glb:"modelos/felipe-clara-pbr.glb.wasm",leve:"modelos/felipe-clara-pbr-1k.glb.wasm",
  luz:{mapa:"modelos/felipe-clara-pbr-luz.jpg",mapaLeve:"modelos/felipe-clara-pbr-1k-luz.jpg",curva:"modelos/felipe-clara-pbr-curva.jpg",curvaLeve:"modelos/felipe-clara-pbr-1k-curva.jpg",reflexo:"modelos/felipe-clara-pbr-reflexo.jpg",reflexoLeve:"modelos/felipe-clara-pbr-1k-reflexo.jpg",max:2.1882,rmax:0.1856,chao:"modelos/felipe-clara-pbr-chao.jpg",cx:-0.0864,cz:-0.0231,raio:4.2},
  material:"pla-cobre",rt:true,escalaImersa:1.9},
-"fury":{titulo:"The Fury",sub:"Personagem para jogos · PBR 4K · fogo e fumaça em tempo real",zoom:.86,glb:"modelos/fury-pbr.glb.wasm",leve:"modelos/fury-pbr-1k.glb.wasm",efeitos:"modelos/fury-efeitos.js",escalaImersa:3.4,distImersa:1.7,idle:true,camera:{az:0,el:3,zoom:1,mira:.5},
+"fury":{titulo:"The Fury",sub:"Personagem para jogos · PBR 4K · fogo e fumaça em tempo real",zoom:.86,glb:"modelos/fury-pbr.glb.wasm",leve:"modelos/fury-pbr-1k.glb.wasm",efeitos:"modelos/fury-efeitos.js",rtExtra:true,pos:true,tom:"aces",sombra:true,peloExtra:true,jiggle:true,escalaImersa:3.4,distImersa:1.7,idle:true,camera:{az:0,el:3,zoom:1,mira:.5},
  alternar:{peca:"bracos-demonio",rotulo:"bracinhos"},montagem:{grupos:true,passo:.55,dur:1.1,alcance:.36,altura:.24,incremento:.02,ordem:["pernas","tanga","capa","cinto","peitoral","braco-direito","braco-esquerdo","machados","bracos-demonio","capacete"],
   nomes:{"pernas":"pernas e cascos","tanga":"tanga","capa":"capa e cauda","cinto":"cinto e abdômen","peitoral":"peitoral e ombreiras","braco-direito":"braço direito","braco-esquerdo":"braço esquerdo","machados":"machados","bracos-demonio":"braços demoníacos","capacete":"capacete em chamas"}}},
 "cubo-teste":{titulo:"Cubo de teste",sub:"Duplo virtual de demonstração",glb:"modelos/cubo-teste.glb.wasm"}
@@ -372,23 +420,26 @@ const GPV=["video/gameplay-1.mp4","video/gameplay-2.mp4"];let gpi=-1;
 function gpLoad(i,play){const v=$("#gpv");if(gpi!==i){gpi=i;v.src=GPV[i]}$("#gp1").className=i===0?"btn":"btn alt";$("#gp2").className=i===1?"btn":"btn alt";if(play)v.play().catch(()=>{})}
 function gpPause(){const v=document.querySelector("#gpv");if(v)v.pause()}
 function gpInit(){const v=$("#gpv");if(!v.dataset.ok){v.dataset.ok=1;$("#gp1").onclick=()=>gpLoad(0,true);$("#gp2").onclick=()=>gpLoad(1,true);v.addEventListener("ended",()=>{if(gpi===0)gpLoad(1,true)})}if(gpi<0)gpLoad(0,false)}
+const modeloDe=id=>Object.prototype.hasOwnProperty.call(MODELS,id)?MODELS[id]:undefined;
 function route(){
-const h=decodeURIComponent(location.hash.slice(1));
+let h="";try{h=decodeURIComponent(location.hash.slice(1))}catch(e){}   // hash malformado (ex.: %E0%A4%A) vira a página inicial
 const isM=h.startsWith("modelo-"),isI=h.startsWith("imerso-"),isQ=h==="qr-codes",isG=h.startsWith("galeria-"),isP=h==="gameplay";
 $("#site").hidden=isM||isI||isQ||isG||isP;$("#gameplay").hidden=!isP;if(!isP)gpPause();$("#viewer").hidden=!isM;$("#imerso").hidden=!isI;$("#qrview").hidden=!isQ;$("#galeria").hidden=!isG;if(!isG){const vv=document.querySelector("#gal video");if(vv)vv.pause()}
 if(isP){if(window.visualizador3d)window.visualizador3d.close();if(window.imersivo)window.imersivo.close();gpInit();window.scrollTo(0,0)}
-else if(isM){const id=h.slice(7);if(window.imersivo)window.imersivo.close();if(window.visualizador3d)window.visualizador3d.open(id,MODELS[id])}
-else if(isI){const id=h.slice(7);if(window.visualizador3d)window.visualizador3d.close();if(window.imersivo)window.imersivo.open(id,MODELS[id])}
+else if(isM){const id=h.slice(7);if(window.imersivo)window.imersivo.close();if(window.visualizador3d)window.visualizador3d.open(id,modeloDe(id))}
+else if(isI){const id=h.slice(7);if(window.visualizador3d)window.visualizador3d.close();if(window.imersivo)window.imersivo.open(id,modeloDe(id))}
 else{if(window.visualizador3d)window.visualizador3d.close();if(window.imersivo)window.imersivo.close();
  if(isQ)renderQR();
  else if(isG){ensureSite();renderGallery(h.slice(8));window.scrollTo(0,0)}
  else{ensureSite();const el=h&&document.getElementById(h);if(el)el.scrollIntoView();else window.scrollTo(0,0)}}}
 addEventListener("hashchange",route);
 let qrLoad=null;
-function loadQR(){return qrLoad||(qrLoad=new Promise((ok,no)=>{if(window.qrcode)return ok();const e=document.createElement("script");e.src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js";e.onload=ok;e.onerror=no;document.head.append(e)}))}
+function loadQR(){return qrLoad||(qrLoad=new Promise((ok,no)=>{if(window.qrcode)return ok();const e=document.createElement("script");e.src="vendor/qrcode-generator-1.4.4/qrcode.js";e.integrity="sha384-8FWZA6BGMXhsfO+BLtrJK0We6gg5o1JyO8xQm6peWDEUs17ACA5ziE/NIAkl9z2k";e.onload=ok;e.onerror=no;document.head.append(e)}))}
 function renderQR(){
 const inp=$("#base");if(!inp.value){let v="";try{v=localStorage.getItem("siteUrl")||""}catch(e){}inp.value=v||SITE_URL;inp.oninput=renderQR}
-const base=inp.value.trim().split("#")[0];try{localStorage.setItem("siteUrl",base)}catch(e){}
+const av=$("#qraviso");let base=inp.value.trim().split("#")[0],u=null;try{u=new URL(base)}catch(e){}
+if(!u||u.protocol!=="https:"){base=SITE_URL;av.textContent="Endereço inválido (use https://). Os códigos abaixo usam o endereço padrão do site.";av.hidden=false}
+else{const fora=u.origin!==new URL(SITE_URL).origin;av.textContent=fora?"Atenção: estes QR codes apontam para outro domínio ("+u.host+"). Confira antes de imprimir.":"";av.hidden=!fora;try{localStorage.setItem("siteUrl",base)}catch(e){}}
 loadQR().then(()=>{const box=$("#qrlist");box.innerHTML="";
  Object.entries(MODELS).forEach(([id,m])=>{const url=base+"#modelo-"+id;const q=qrcode(0,"M");q.addData(url);q.make();
   const c=document.createElement("div");c.className="qrcard";
@@ -464,6 +515,13 @@ function vestir(THREE,root,nome){root.traverse(o=>{if(!o.isMesh)return;const src
 async function carregaLuz(THREE,cfg,leve){const tl=new THREE.TextureLoader(),L=cfg.luz,v=n=>leve&&L[n+"Leve"]||L[n];
  const so=!!L.mapaSolo,[mp,cv,rf,ch,mpS,cvS,rfS]=await Promise.all([tl.loadAsync(v("mapa")),tl.loadAsync(v("curva")),tl.loadAsync(v("reflexo")),tl.loadAsync(L.chao),so?tl.loadAsync(v("mapaSolo")):null,so?tl.loadAsync(v("curvaSolo")):null,so?tl.loadAsync(v("reflexoSolo")):null]);
  for(const t of [mp,cv,rf,mpS,cvS,rfS])if(t){t.flipY=false;t.anisotropy=4}mp.colorSpace=rf.colorSpace=THREE.SRGBColorSpace;if(so)mpS.colorSpace=rfS.colorSpace=THREE.SRGBColorSpace;return{mp,cv,rf,ch,mpS,cvS,rfS}}
+// luz pré-calculada de um material à parte (cfg.luzMat[nome do material]): mesma forma de cfg.luz, sem o chão
+async function carregaLuzMat(THREE,L){const tl=new THREE.TextureLoader(),so=!!L.mapaSolo;
+ const [mp,cv,rf,mpS,cvS,rfS]=await Promise.all([tl.loadAsync(L.mapa),tl.loadAsync(L.curva),tl.loadAsync(L.reflexo),so?tl.loadAsync(L.mapaSolo):null,so?tl.loadAsync(L.curvaSolo):null,so?tl.loadAsync(L.reflexoSolo):null]);
+ for(const t of [mp,cv,rf,mpS,cvS,rfS])if(t){t.flipY=false;t.anisotropy=4}mp.colorSpace=rf.colorSpace=THREE.SRGBColorSpace;if(so)mpS.colorSpace=rfS.colorSpace=THREE.SRGBColorSpace;return{mp,cv,rf,mpS,cvS,rfS}}
+// aplica a luz pré-calculada certa em cada material (o geral ou o de cfg.luzMat)
+function luzTodos(THREE,root,cfg,lz,lmN,lzM,k=1){root.traverse(o=>{if(!o.isMesh||!o.material.aoMap)return;const j=lmN.indexOf(o.material.name);
+ j>=0?comLuz(THREE,o.material,lzM[j],Object.assign({},cfg.luz,cfg.luzMat[o.material.name]),k):comLuz(THREE,o.material,lz,cfg.luz,k)})}
 function decalChao(THREE,ch,L){const m=new THREE.Mesh(new THREE.PlaneGeometry(2*L.raio,2*L.raio),new THREE.MeshBasicMaterial({color:0,alphaMap:ch,transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2}));
  m.rotation.x=-Math.PI/2;m.position.set(L.cx,.004,L.cz);m.renderOrder=1;m.userData.decal=true;return m}
 // materiais com nome: a escultura impressa em PLA cor cobre
@@ -484,14 +542,15 @@ try{renderer=new THREE.WebGLRenderer({canvas,antialias:!IOS,alpha:!IOS,powerPref
 const weak=(navigator.hardwareConcurrency||4)<=4||(navigator.deviceMemory||4)<=2;
 let pr=Math.min(window.devicePixelRatio||1,IOS?2:weak?1.5:2);
 renderer.setPixelRatio(pr);renderer.setClearColor(IOS?0x1a0505:0x000000,IOS?1:0);
-renderer.toneMapping=THREE.NeutralToneMapping;
+renderer.toneMapping=THREE.NeutralToneMapping;renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
 const scene=new THREE.Scene();
 let roomEnv=null;if(IOS){scene.add(new THREE.HemisphereLight(0xfff1e6,0x3a1410,1.6));const f=new THREE.DirectionalLight(0xffffff,.8);f.position.set(-2,1.5,3);scene.add(f)}else{const pm=new THREE.PMREMGenerator(renderer),room=new RoomEnvironment();
 roomEnv=pm.fromScene(room,.04).texture;scene.environment=roomEnv;scene.environmentIntensity=.7;room.dispose();pm.dispose();}
 const key=new THREE.DirectionalLight(0xffffff,.9);key.position.set(2,3,2);scene.add(key);
 const camera=new THREE.PerspectiveCamera(35,1,.01,100);
 const controls=new OrbitControls(camera,canvas);
-controls.enableDamping=true;controls.dampingFactor=.09;controls.enablePan=false;controls.rotateSpeed=.85;controls.autoRotateSpeed=2.2;
+controls.enableDamping=true;controls.dampingFactor=.09;controls.enablePan=true;controls.screenSpacePanning=true;controls.panSpeed=.9;controls.touches={ONE:THREE.TOUCH.ROTATE,TWO:THREE.TOUCH.DOLLY_PAN};   // dois dedos: pinça aproxima, arrastar sem pinçar move a câmera na vertical e na horizontal
+controls.rotateSpeed=.85;controls.autoRotateSpeed=2.2;
 const calm=matchMedia("(prefers-reduced-motion: reduce)").matches;
 controls.autoRotate=!calm;
 const btnRot=$("#vrot"),btnWire=$("#vwire"),btnReset=$("#vreset");
@@ -504,21 +563,63 @@ const shadow=new THREE.Mesh(new THREE.PlaneGeometry(1,1),new THREE.MeshBasicMate
 shadow.rotation.x=-Math.PI/2;shadow.position.y=.002;scene.add(shadow);
 let raf=0,lastT=0,slow=0,holder=null,mats=[],tris=0,radius=1,tgt=new THREE.Vector3(),wire=false,dims=new THREE.Vector3(1,1,1),zoomCfg=0,camCfg=null,mixer=null;
 // ray tracing (three-gpu-pathtracer): só é baixado quando um modelo pede. Enquanto a câmera se move, mostra a versão rápida.
-let RT=null,rtCfg=false,rtOn=false,EST=null,luzCfg=false,decal=null;const btnRT=$("#vrt"),MAXS=weak?160:600,DN=weak?48:96;
+const PROF=new THREE.MeshBasicMaterial({colorWrite:false});
+// pós-processamento dos modelos com cfg.pos: cena em HDR com MSAA, oclusão de ambiente (GTAO, só no computador),
+// bloom (começa em meia resolução) e saída com tom filmic. Fica fora em malha, normais e ray tracing.
+let POS=null,posOn=false,posCfg=null;const PELOS=[];
+// renderizador por software (SwiftShader): não desenha em alvo HDR com MSAA, então fica sem
+const SOFT=(()=>{try{const gl=renderer.getContext(),e=gl.getExtension("WEBGL_debug_renderer_info");return /swiftshader|llvmpipe|software/i.test(e?gl.getParameter(e.UNMASKED_RENDERER_WEBGL):"")}catch(_){return false}})();
+async function posPrepara(){if(POS)return POS;const fino=!IOS&&!weak;
+ const [{EffectComposer},{RenderPass},{UnrealBloomPass},{OutputPass},GT]=await Promise.all([import("three/addons/postprocessing/EffectComposer.js"),import("three/addons/postprocessing/RenderPass.js"),import("three/addons/postprocessing/UnrealBloomPass.js"),import("three/addons/postprocessing/OutputPass.js"),fino?import("three/addons/postprocessing/GTAOPass.js"):null]);
+ const sz=renderer.getSize(new THREE.Vector2());
+ const comp=new EffectComposer(renderer,new THREE.WebGLRenderTarget(sz.x*pr,sz.y*pr,{type:THREE.HalfFloatType,samples:IOS||SOFT?0:Math.min(4,renderer.capabilities.maxSamples||0)}));
+ comp.setPixelRatio(pr);comp.setSize(sz.x,sz.y);comp.addPass(new RenderPass(scene,camera));
+ let ao=null;if(GT){ao=new GT.GTAOPass(scene,camera,sz.x*pr,sz.y*pr);ao.blendIntensity=.8;ao.updateGtaoMaterial({radius:.035,distanceExponent:2,thickness:1,scale:1,samples:12});
+  // a passada de normais da oclusão não deve ver fogo, fumaça, a sombra falsa nem as cartas de pelo (sairiam como placas)
+  const r0=ao.render.bind(ao);ao.render=(...a)=>{const esc=[fx&&fx.grupo,shadow,...PELOS].filter(Boolean),vis=esc.map(o=>o.visible);esc.forEach(o=>o.visible=false);r0(...a);esc.forEach((o,i)=>o.visible=vis[i])};
+  comp.addPass(ao)}
+ const bloom=new UnrealBloomPass(new THREE.Vector2(sz.x,sz.y),.8,.35,.72);comp.addPass(bloom);comp.addPass(new OutputPass());
+ POS={comp,bloom,ao};return POS}
+const usaPos=()=>posOn&&POS&&!wire&&!norm;let ENVPT=null,RT=null,rtCfg=false,rtExtra=false,rtUp=true,rtOn=false,EST=null,luzCfg=false,decal=null;const btnRT=$("#vrt"),MAXS=weak?160:600,DN=weak?48:96;
 async function rtSetup(){if(RT)return RT;const PT=await import("three-gpu-pathtracer");const pt=new PT.WebGLPathTracer(renderer);
  pt.tiles.set(weak?3:2,weak?3:2);pt.minSamples=weak?2:3;pt.renderDelay=120;pt.fadeDuration=350;pt.bounces=weak?3:4;pt.filterGlossyFactor=.5;
  pt.textureSize.set(weak?1024:2048,weak?1024:2048);
  // remove o ruído das primeiras amostras com um filtro que preserva bordas; some aos poucos conforme as amostras acumulam
- const dn=new PT.DenoiseMaterial({map:null,transparent:true,premultipliedAlpha:renderer.getContextAttributes().premultipliedAlpha});
- pt.renderToCanvasCallback=(target,r,quad)=>{const ac=r.autoClear;r.autoClear=false;const n=pt.samples;
-  if(n<DN){const q=quad.material;dn.map=target.texture;dn.opacity=q.opacity;dn.blending=q.blending;dn.uniforms.sigma.value=Math.max(.6,3.2*(1-n/DN));dn.uniforms.kSigma.value=1.4;dn.uniforms.threshold.value=.12;quad.material=dn;quad.render(r);quad.material=q}
-  else quad.render(r);r.autoClear=ac};
+ const pa=renderer.getContextAttributes().premultipliedAlpha;
+ const dn=new PT.DenoiseMaterial({map:null,transparent:true,premultipliedAlpha:pa});
+ // upscaling: o traçador roda em 1/4 dos pixels; a imagem sobe para a tela com interpolação e um filtro de nitidez
+ // adaptativo (cada pixel fica preso entre o mínimo e o máximo dos vizinhos, sem halo). Não é DLSS: o navegador não
+ // tem acesso aos núcleos de IA da placa, então a reconstrução é feita por shader.
+ const dnRT=new PT.DenoiseMaterial({map:null,transparent:false,premultipliedAlpha:false}),tmp=new THREE.WebGLRenderTarget(1,1,{type:THREE.HalfFloatType});
+ const nit=new THREE.ShaderMaterial({uniforms:{map:{value:null},texel:{value:new THREE.Vector2(1,1)},forca:{value:.55},opacity:{value:1}},transparent:true,premultipliedAlpha:pa,depthTest:false,depthWrite:false,
+  vertexShader:"varying vec2 vUv;void main(){vUv=uv;gl_Position=vec4(position.xy,0.,1.);}",
+  fragmentShader:`uniform sampler2D map;uniform vec2 texel;uniform float forca,opacity;varying vec2 vUv;
+void main(){vec4 c=texture2D(map,vUv);vec3 a=texture2D(map,vUv-vec2(0.,texel.y)).rgb,b=texture2D(map,vUv-vec2(texel.x,0.)).rgb,d=texture2D(map,vUv+vec2(texel.x,0.)).rgb,e=texture2D(map,vUv+vec2(0.,texel.y)).rgb;
+vec3 mn=min(c.rgb,min(min(a,b),min(d,e))),mx=max(c.rgb,max(max(a,b),max(d,e)));
+gl_FragColor=vec4(clamp(c.rgb+forca*(4.*c.rgb-a-b-d-e),mn,mx),c.a*opacity);
+#include <tonemapping_fragment>
+#include <colorspace_fragment>
+#include <premultiplied_alpha_fragment>
+}`});
+ const dnAjusta=(m,n)=>{m.uniforms.sigma.value=n<DN?Math.max(.6,3.2*(1-n/DN)):.55;m.uniforms.kSigma.value=1.4;m.uniforms.threshold.value=.12};
+ pt.renderToCanvasCallback=(target,r,quad)=>{const ac=r.autoClear;r.autoClear=false;const n=pt.samples,q=quad.material;
+  if(rtUp){if(tmp.width!==target.width||tmp.height!==target.height)tmp.setSize(target.width,target.height);
+   const rt0=r.getRenderTarget();dnRT.map=target.texture;dnRT.opacity=1;dnRT.blending=THREE.NoBlending;dnAjusta(dnRT,n);r.setRenderTarget(tmp);quad.material=dnRT;quad.render(r);r.setRenderTarget(rt0);
+   nit.uniforms.forca.value=.55*Math.min(1,n/DN);nit.uniforms.map.value=tmp.texture;nit.uniforms.texel.value.set(1/tmp.width,1/tmp.height);nit.uniforms.opacity.value=q.opacity;nit.blending=q.blending;quad.material=nit;quad.render(r)}
+  else if(n<DN){dn.map=target.texture;dn.opacity=q.opacity;dn.blending=q.blending;dnAjusta(dn,n);quad.material=dn;quad.render(r)}
+  else quad.render(r);
+  quad.material=q;r.autoClear=ac};
  RT={pt,ready:false};return RT}
 function estudioLiga(){if(!EST){const floor=new THREE.Mesh(new THREE.CircleGeometry(40,96),new THREE.MeshStandardMaterial({color:0x2a0a08,roughness:.74,metalness:0}));floor.rotation.x=-Math.PI/2;scene.add(floor);EST={env:estudio(THREE),bg:fundo(THREE),floor}}
  scene.environment=EST.env;scene.environmentIntensity=1.3;scene.background=EST.bg;renderer.toneMappingExposure=1.2;key.visible=false;shadow.visible=false;EST.floor.visible=true}
 async function rtLiga(){const R=await rtSetup();if(!rtOn||!rtCfg)return;R.ready=false;info();await new Promise(r=>setTimeout(r,60));if(!rtOn||!rtCfg)return;
- R.pt.renderScale=Math.min(1,(weak?1:1.5)/pr);if(decal)decal.visible=false;const fm=EST&&EST.floor.material;if(fm)fm.roughness=.82;R.pt.setScene(scene,camera);if(fm)fm.roughness=.74;if(decal)decal.visible=true;R.ready=true;R.pt.updateCamera();info();request()}
-const usaRT=()=>rtCfg&&rtOn&&!wire&&RT&&RT.ready;
+ R.pt.renderScale=rtEscala();if(rtExtra&&holder)holder.traverse(o=>{if(o.isMesh&&!(o.geometry.attributes.position.array instanceof Float32Array))o.geometry=floatGeo(THREE,o.geometry)});
+ const fg=fx&&fx.grupo,fv=fg&&fg.visible;if(fg)fg.visible=false;if(decal)decal.visible=false;const fm=EST&&EST.floor.material;if(fm)fm.roughness=.82;const env0=scene.environment;if(env0&&!(env0.image&&env0.image.data)){ENVPT=ENVPT||estudio(THREE);scene.environment=ENVPT}   // o traçador só aceita ambiente equiretangular com dados (o PMREM da sala não serve)
+ R.pt.setScene(scene,camera);scene.environment=env0;if(fm)fm.roughness=.74;if(decal)decal.visible=true;if(fg)fg.visible=fv;R.ready=true;R.pt.updateCamera();info();request()}
+const usaRT=()=>rtCfg&&rtOn&&!wire&&!norm&&RT&&RT.ready;
+const btnUp=$("#vup"),rtEscala=()=>Math.min(1,(weak?1:1.5)/pr)*(rtUp?.5:1);
+function rtUI(){btnUp.hidden=!(rtCfg&&rtOn);btnUp.setAttribute("aria-pressed",String(rtUp))}
+btnUp.onclick=()=>{rtUp=!rtUp;rtUI();if(RT&&RT.ready){RT.pt.renderScale=rtEscala();RT.pt.reset()}info();request()};
 // montagem animada das peças de impressão: cada peça entra voando, girando em torno do próprio centro, na ordem de encaixe
 let mont=null;const btnMont=$("#vmontar");
 // botão de mostrar/ocultar uma peça opcional do modelo (no Fury, os 18 bracinhos demoníacos)
@@ -552,19 +653,46 @@ function montPose(m){let feito=0,atual=null;
   _v.copy(p.p0).sub(p.c).applyQuaternion(_q).multiplyScalar(f).add(p.c);p.o.position.copy(_v).addScaledVector(p.off,1-eoBack(x));
   const U=luzU(p.o);if(U)U.luzMix.value=m.ativo?Math.min(1,Math.max(0,(x-.82)/.18)):1}
  if(decal)decal.material.opacity=Math.min(1,feito/m.pcs.length);m.feito=feito;m.atual=atual}
-function montInicia(){if(!mont)return;if(rtOn){rtOn=false;btnRT.setAttribute("aria-pressed","false");if(RT)RT.ready=false}mont.t=0;mont.ativo=true;montPose(mont);info();request()}
+// "Montar de novo": o modelo surge do chão em fade in pontilhado (dither, como no PS1);
+// "Tremor PS1": os vértices encaixam numa grade de baixa resolução, o tremido de quadro do PS1
+const PS={uFade:{value:1},uJit:{value:0},uSnap:{value:new THREE.Vector2(130,90)},uMinY:{value:0},uMaxY:{value:1}};
+let fade={t:0,on:false};const FADE_DUR=1.8;
+function ps1Patch(m){
+ const antes=m.onBeforeCompile,chaveAntes=m.customProgramCacheKey();
+ m.onBeforeCompile=(sh,r)=>{if(antes)antes.call(m,sh,r);Object.assign(sh.uniforms,PS);
+  sh.vertexShader=sh.vertexShader.replace("#include <common>","#include <common>\nvarying float vPsY;\nuniform vec2 uSnap;\nuniform float uJit;")
+   .replace("#include <project_vertex>",`#include <project_vertex>
+vPsY=(modelMatrix*vec4(transformed,1.0)).y;
+{vec2 psN=gl_Position.xy/gl_Position.w;vec2 psQ=floor(psN*uSnap*0.5+0.5)/(uSnap*0.5);gl_Position.xy=mix(gl_Position.xy,psQ*gl_Position.w,uJit);}`);
+  sh.fragmentShader=sh.fragmentShader.replace("#include <common>",`#include <common>
+varying float vPsY;
+uniform float uFade,uMinY,uMaxY;
+float psB2(vec2 a){a=floor(a);return fract(a.x*0.5+a.y*a.y*0.75);}
+float psB4(vec2 a){return psB2(0.5*a)*0.25+psB2(a);}`).replace("#include <opaque_fragment>","#include <opaque_fragment>\n  // pixel inválido (NaN/infinito, ex.: anisotropia do pelo com tangente degenerada) vira preto; sem isso o bloom o espalha em quadrados\n  if(any(isnan(gl_FragColor))||any(isinf(gl_FragColor)))gl_FragColor=vec4(0.,0.,0.,gl_FragColor.a==gl_FragColor.a?gl_FragColor.a:1.);gl_FragColor.rgb=min(gl_FragColor.rgb,vec3(48.));")
+   .replace("void main() {","void main() {\n#ifdef PS_FADE\n {float h=(vPsY-uMinY)/(uMaxY-uMinY);if(h>uFade*1.3-0.3+(psB4(gl_FragCoord.xy)-0.5)*0.12)discard;}\n#endif");
+ };
+ m.customProgramCacheKey=()=>chaveAntes+"|ps1";m.needsUpdate=true}
+// o discard só entra no shader durante o fade: um discard sempre presente desliga o teste de profundidade antecipado
+function fadeDefine(on){for(const m of mats){m.defines=m.defines||{};if(on)m.defines.PS_FADE="";else delete m.defines.PS_FADE;m.needsUpdate=true;const n=normDe.get(m);if(n){n.defines=Object.assign({},m.defines);n.needsUpdate=true}}}
+// camada extra de pelo (computador): cópias das cartas deslocadas pela normal e com os fios trocados, mais densidade e volume
+function peloCamada(root){const novos=[];root.traverse(o=>{const m=o.material;if(o.isMesh&&m&&(m.name==="pelo"||m.name==="hair"))novos.push(o)});
+ for(const o of novos){PELOS.push(o);for(const [d,u] of [[.012,.5],[.024,.25]]){const c=o.clone(),m=o.material,n=m.clone();n.userData=m.userData;const pre=m.onBeforeCompile;
+  n.onBeforeCompile=(sh,r)=>{pre.call(n,sh,r);sh.vertexShader=sh.vertexShader.replace("#include <begin_vertex>","#include <begin_vertex>\ntransformed+=objectNormal*"+d.toFixed(3)+";").replace("#include <uv_vertex>","#include <uv_vertex>\n#ifdef USE_MAP\nvMapUv.x+="+u.toFixed(2)+";\n#endif\n#ifdef USE_ALPHAMAP\nvAlphaMapUv.x+="+u.toFixed(2)+";\n#endif")};
+  n.customProgramCacheKey=()=>m.customProgramCacheKey()+"|camada"+d;c.material=n;c.castShadow=false;o.parent.add(c);PELOS.push(c);mats.push(n)}}}
+function montInicia(){if(!mont)return;if(rtOn){rtOn=false;btnRT.setAttribute("aria-pressed","false");if(RT)RT.ready=false;rtUI()}fade.t=0;fade.on=true;fadeDefine(true);PS.uFade.value=0;request()}
 function montFim(){if(!mont)return;mont.t=mont.fim;mont.ativo=false;montPose(mont);info()}
+const btnPs1=$("#vps1");btnPs1.onclick=()=>{const on=PS.uJit.value<.5;PS.uJit.value=on?1:0;btnPs1.setAttribute("aria-pressed",String(on));request()};
 let vp=null;const btnPecas=$("#vpecas"),_c=new THREE.Vector3();
 function vpMostra(i){mont.pcs.forEach((p,k)=>{p.o.visible=k===i;const U=luzU(p.o);if(U)U.luzMix.value=k===i?0:1});
  const o=mont.pcs[i].o;o.updateWorldMatrix(true,true);let sp;if(temPele(o))sp=caixaPeca(o).applyMatrix4(o.parent.matrixWorld).getBoundingSphere(new THREE.Sphere());else if(o.geometry){o.geometry.computeBoundingSphere();sp=o.geometry.boundingSphere.clone().applyMatrix4(o.matrixWorld)}else sp=new THREE.Box3().setFromObject(o).getBoundingSphere(new THREE.Sphere());vp.c.copy(sp.center);vp.r=sp.radius;vp.i=i;info()}
 function vpCam(){const a=vp.a0+2*Math.PI*((vp.t%vp.dur)/vp.dur),e=.3,v=THREE.MathUtils.degToRad(camera.fov),hf=2*Math.atan(Math.tan(v/2)*camera.aspect),d=vp.r/Math.sin(Math.min(v,hf)/2)*1.02;
  camera.position.set(vp.c.x+Math.sin(a)*Math.cos(e)*d,vp.c.y+Math.sin(e)*d,vp.c.z+Math.cos(a)*Math.cos(e)*d);camera.lookAt(vp.c);controls.target.copy(vp.c)}
 function vpSai(){if(!vp)return;vp=null;controls.enabled=true;btnPecas.textContent="Ver peças";if(decal)decal.visible=true;if(mont)mont.pcs.forEach(p=>{p.o.visible=true;const U=luzU(p.o);if(U)U.luzMix.value=1});frameCam()}
-function pecasInicia(){if(!mont)return;if(rtOn){rtOn=false;btnRT.setAttribute("aria-pressed","false");if(RT)RT.ready=false}montFim();
+function pecasInicia(){if(!mont)return;if(rtOn){rtOn=false;btnRT.setAttribute("aria-pressed","false");if(RT)RT.ready=false;rtUI()}montFim();
  vp={t:0,i:-1,n:mont.pcs.length,dur:4,a0:-.7,c:new THREE.Vector3(),r:1};controls.enabled=false;btnPecas.textContent="Pular";if(decal)decal.visible=false;vpMostra(0);vpCam();request()}
 const loader=new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
-function info(){$("#vinfo").textContent=!holder?"":vp&&vp.i>=0?`Peça ${vp.i+1} de ${vp.n}: ${mont.pcs[vp.i].nome}`:mont&&mont.ativo?`Montando: ${(mont.atual||mont.pcs[0]).nome} · peça ${mont.pcs.indexOf(mont.atual||mont.pcs[0])+1} de ${mont.pcs.length}`:rtCfg&&rtOn&&!wire?(RT&&RT.ready?`Ray tracing · ${nf(RT.pt.samples|0)} amostras · ${nf(tris)} triângulos`:"Preparando o ray tracing…"):luzCfg?`Luz pré-calculada · ${nf(tris)} triângulos · ${pr}× de resolução`:`${nf(tris)} triângulos · ${renderer.capabilities.isWebGL2?"WebGL 2":"WebGL 1"} · ${pr}× de resolução`}
-function size(){const r=host.getBoundingClientRect();if(r.width<2||r.height<2)return;renderer.setSize(Math.round(r.width),Math.round(r.height),false);camera.aspect=r.width/r.height;camera.updateProjectionMatrix();request()}
+function info(){$("#vinfo").textContent=!holder?"":vp&&vp.i>=0?`Peça ${vp.i+1} de ${vp.n}: ${mont.pcs[vp.i].nome}`:mont&&mont.ativo?`Montando: ${(mont.atual||mont.pcs[0]).nome} · peça ${mont.pcs.indexOf(mont.atual||mont.pcs[0])+1} de ${mont.pcs.length}`:rtCfg&&rtOn&&!wire?(RT&&RT.ready?`Ray tracing · ${nf(RT.pt.samples|0)} amostras · denoiser${rtUp?" · upscaling":""} · ${nf(tris)} triângulos`:"Preparando o ray tracing…"):luzCfg?`Luz pré-calculada · ${nf(tris)} triângulos · ${pr}× de resolução`:`${nf(tris)} triângulos · ${renderer.capabilities.isWebGL2?"WebGL 2":"WebGL 1"} · ${pr}× de resolução`}
+function size(){const r=host.getBoundingClientRect();if(r.width<2||r.height<2)return;renderer.setSize(Math.round(r.width),Math.round(r.height),false);camera.aspect=r.width/r.height;camera.updateProjectionMatrix();if(POS){POS.comp.setPixelRatio(pr);POS.comp.setSize(Math.round(r.width),Math.round(r.height));if(POS.ao)POS.ao.setSize(Math.round(r.width*pr),Math.round(r.height*pr))}PS.uSnap.value.set(Math.max(40,Math.round(r.width/3)),Math.max(30,Math.round(r.height/3)));request()}
 function frameCam(){const v=THREE.MathUtils.degToRad(camera.fov),hf=2*Math.atan(Math.tan(v/2)*camera.aspect);
 const dist=camCfg?dims.y/2/Math.tan(v/2)/(camCfg.zoom||1)+dims.z/2   // camera: de frente, a altura do modelo enche a tela (a largura pode passar)
  :zoomCfg?Math.max(dims.y/2/Math.tan(v/2),dims.x/2/Math.tan(hf/2))/zoomCfg+dims.z/2:radius/Math.sin(Math.min(v,hf)/2)*1.3;   // zoom: enquadramento justo (só nos modelos que pedem)
@@ -575,29 +703,295 @@ function tick(t){raf=0;if(!active)return;const dt=Math.min(.1,(t-lastT)/1000||.0
 if(vp){vp.t+=dt;const i=Math.floor(vp.t/vp.dur);if(i>=vp.n){vpSai();montInicia()}else{if(i!==vp.i)vpMostra(i);vpCam()}}else controls.update(dt);let mais=false;
 if(mont&&mont.ativo){mont.t+=dt;if(mont.t>=mont.fim)montFim();else{montPose(mont);if(((t/250)|0)!==((lastT/250)|0))info()}}
 if(extraObj&&extraOff&&!vp)extraObj.visible=false;
-if(mixer&&!(mont&&mont.ativo))mixer.update(dt);
-if(fx)fx.tick(dt,t/1000);
-if(usaRT()){RT.pt.renderSample();mais=RT.pt.samples<MAXS;if(((t/400)|0)!==((lastT/400)|0))info()}else renderer.render(scene,camera);
+if(fade.on){fade.t+=dt;const x=Math.min(1,fade.t/FADE_DUR);PS.uFade.value=eo(x);if(x>=1){fade.on=false;fadeDefine(false)}request()}
+if(mixer&&!(mont&&mont.ativo)&&!usaRT())mixer.update(dt);   // com ray tracing a pose fica parada (o traçador usa a pose do momento em que ligou)
+if(fx)fx.tick(dt,t/1000);jigTick(dt,t/1000);
+if(usaRT()){RT.pt.renderSample();if(fx&&fx.grupo&&fx.grupo.visible){   // fogo e fumaça por cima, cortados pela profundidade do modelo
+ const ac=renderer.autoClear,bg=scene.background;renderer.autoClear=false;renderer.clearDepth();fx.grupo.visible=false;scene.background=null;scene.overrideMaterial=PROF;renderer.render(scene,camera);scene.overrideMaterial=null;scene.background=bg;fx.grupo.visible=true;renderer.render(fx.grupo,camera);renderer.autoClear=ac}mais=RT.pt.samples<MAXS;if(((t/400)|0)!==((lastT/400)|0))info()}else if(usaPos()){if(POS.ao)POS.ao.enabled=PS.uJit.value<.5&&!(posCfg&&posCfg.ao===false);POS.comp.render(dt)}else renderer.render(scene,camera);   // com o tremor PS1 a oclusão sai (a passada dela não treme junto)
 // qualidade adaptativa: se o aparelho passar de ~30 ms por quadro, reduz a resolução
 if(lastT&&t-lastT<250&&!usaRT()){if(t-lastT>34){if(++slow>=24&&pr>1){pr=Math.max(1,pr-.5);renderer.setPixelRatio(pr);size();info();slow=0}}else slow=Math.max(0,slow-1)}
-lastT=t;if(controls.autoRotate||mais||(mont&&mont.ativo)||vp||fx)request()}
-controls.addEventListener("change",()=>{if(usaRT())RT.pt.updateCamera();request()});
+lastT=t;if(controls.autoRotate||mais||(mont&&mont.ativo)||vp||fx||JS.on)request()}
+// o arraste com dois dedos não deixa o modelo sair da tela: o alvo fica preso numa caixa em volta dele
+const _pmin=new THREE.Vector3(),_pmax=new THREE.Vector3();
+controls.addEventListener("change",()=>{if(!vp&&holder){_pmin.set(dims.x*.4,dims.y*.45,dims.x*.4);_pmax.copy(tgt).add(_pmin);_pmin.subVectors(tgt,_pmin);const a=controls.target.clone();controls.target.clamp(_pmin,_pmax);camera.position.add(controls.target.clone().sub(a))}if(usaRT())RT.pt.updateCamera();request()});
 new ResizeObserver(size).observe(host);
 document.addEventListener("visibilitychange",()=>{if(!document.hidden)request()});
 canvas.addEventListener("webglcontextlost",e=>{e.preventDefault();status("O aparelho pausou o gráfico 3D. Volte para esta tela para continuar.")});
 canvas.addEventListener("webglcontextrestored",()=>{status("");request()});
 btnRot.onclick=()=>setRot(!controls.autoRotate);
-btnWire.onclick=()=>{wire=!wire;btnWire.setAttribute("aria-pressed",String(wire));mats.forEach(m=>{m.wireframe=wire});if(usaRT())RT.pt.reset();info();request()};
-btnRT.onclick=()=>{rtOn=!rtOn;btnRT.setAttribute("aria-pressed",String(rtOn));if(rtOn){vpSai();if(mont&&mont.ativo)montFim();if(controls.autoRotate)setRot(false);rtLiga()}else if(RT)RT.ready=false;info();request()};
+// "Ver normais": troca cada material por uma cópia que pinta a normal final (com o mapa de normais) em vez da luz;
+// a cópia herda recorte alfa, skin e os ajustes de shader do original, então pelo e bracinhos seguem certos
+let norm=false;const btnNorm=$("#vnorm"),normDe=new WeakMap();
+function paraNormal(m){let n=normDe.get(m);if(n)return n;
+if(m.isMeshStandardMaterial){n=m.clone();n.userData=m.userData;n.toneMapped=false;n.fog=false;const pre=m.onBeforeCompile;
+n.onBeforeCompile=(sh,r)=>{pre.call(n,sh,r);sh.fragmentShader=sh.fragmentShader.replace("#include <opaque_fragment>","gl_FragColor=vec4(normalize(normal)*.5+.5,diffuseColor.a);")};
+n.customProgramCacheKey=()=>m.customProgramCacheKey()+"|normais"}
+else n=new THREE.MeshNormalMaterial({side:m.side});
+n.wireframe=wire;normDe.set(m,n);return n}
+function normAplica(){if(!holder)return;holder.traverse(o=>{if(!o.isMesh||o.userData.decal)return;
+if(norm){if(!o.userData.matOrig)o.userData.matOrig=o.material;const a=o.userData.matOrig;o.material=Array.isArray(a)?a.map(paraNormal):paraNormal(a)}
+else if(o.userData.matOrig){o.material=o.userData.matOrig;delete o.userData.matOrig}});
+if(fx&&fx.ocultar)fx.ocultar(norm)}
+btnNorm.onclick=()=>{norm=!norm;btnNorm.setAttribute("aria-pressed",String(norm));normAplica();if(rtCfg&&RT&&RT.ready)RT.pt.reset();info();request()};
+btnWire.onclick=()=>{wire=!wire;btnWire.setAttribute("aria-pressed",String(wire));mats.forEach(m=>{m.wireframe=wire;const n=normDe.get(m);if(n)n.wireframe=wire});if(usaRT())RT.pt.reset();info();request()};
+btnRT.onclick=()=>{rtOn=!rtOn;btnRT.setAttribute("aria-pressed",String(rtOn));rtUI();if(rtOn){vpSai();if(mont&&mont.ativo)montFim();if(controls.autoRotate)setRot(false);rtLiga()}else if(RT)RT.ready=false;info();request()};
 btnReset.onclick=()=>frameCam();
 btnMont.onclick=()=>{vpSai();montInicia()};
 btnPecas.onclick=()=>{if(vp){vpSai();montInicia()}else pecasInicia()};
-function clear(){mixer=null;if(fx){fx.dispose();fx=null}if(!holder)return;scene.remove(holder);holder.traverse(o=>{if(o.isMesh){o.geometry.dispose();(Array.isArray(o.material)?o.material:[o.material]).forEach(m=>{for(const k in m){if(m[k]&&m[k].isTexture)m[k].dispose()}m.dispose()})}});holder=null;mats=[]}
+// "Modificar textura": ajustes de foto feitos na GPU sobre cada textura de cor (map). O original fica guardado;
+// o material passa a ler uma cópia processada (com mipmaps). Nada roda por quadro: só quando um controle muda.
+const TXM=[["exp","Exposição","Clareia ou escurece a imagem inteira.",-100,100],["lum","Luminosidade","Equilibra áreas claras e escuras, com efeito suave.",-100,100],
+["alt","Altas-luzes","Atua nas partes mais claras; reduzir recupera detalhe.",-100,100],["som","Sombras","Clareia ou escurece as regiões escuras.",-100,100],
+["con","Contraste","Diferença entre tons claros e escuros.",-100,100],["bri","Brilho","Claridade geral da imagem.",-100,100],
+["pp","Ponto preto","Profundidade dos pretos mais escuros.",-100,100],["sat","Saturação","Intensidade de todas as cores.",-100,100],
+["vib","Brilho da cor","Reforça as cores apagadas, sem exagerar.",-100,100],["cal","Calidez","Mais quente (amarelado) ou mais fria (azulada).",-100,100],
+["ton","Tonalidade","Puxa para o verde (−) ou para o roxo (+).",-100,100],["nit","Nitidez","Realça bordas e contornos.",0,100],
+["def","Definição","Detalhe e textura das superfícies.",-100,100],["ruido","Redução de ruído","Suaviza a granulação.",0,100]];
+const TXV={};TXM.forEach(([k])=>TXV[k]=0);let txSrc=[],txPass=null,txChave="",txAgenda=0;
+function txShader(){return new THREE.ShaderMaterial({depthTest:false,depthWrite:false,
+ uniforms:Object.assign({tSrc:{value:null},px:{value:new THREE.Vector2()}},...TXM.map(([k])=>({["u_"+k]:{value:0}}))),
+ vertexShader:"varying vec2 vUv;void main(){vUv=uv;gl_Position=vec4(position.xy,0.,1.);}",
+ fragmentShader:`varying vec2 vUv;uniform sampler2D tSrc;uniform vec2 px;uniform float ${TXM.map(([k])=>"u_"+k).join(",")};
+vec3 toS(vec3 l){l=max(l,0.);return mix(l*12.92,1.055*pow(l,vec3(1./2.4))-.055,step(.0031308,l));}
+vec3 toL(vec3 c){c=max(c,0.);return mix(c/12.92,pow((c+.055)/1.055,vec3(2.4)),step(.04045,c));}
+float Y(vec3 c){return dot(c,vec3(.2126,.7152,.0722));}
+vec3 tx(vec2 o){return toS(texture2D(tSrc,vUv+o*px).rgb);}
+void main(){vec4 s0=texture2D(tSrc,vUv);vec3 c=toS(s0.rgb);
+ if(u_ruido>0.){vec3 a=vec3(0.);float w=0.;for(int j=-2;j<=2;j++)for(int i=-2;i<=2;i++){vec3 q=tx(vec2(i,j));vec3 d=q-c;float k=exp(-float(i*i+j*j)/4.5)*exp(-dot(d,d)/.02);a+=q*k;w+=k;}c=mix(c,a/w,u_ruido);}
+ if(u_nit>0.){vec3 b=(4.*c+2.*(tx(vec2(1,0))+tx(vec2(-1,0))+tx(vec2(0,1))+tx(vec2(0,-1)))+tx(vec2(1,1))+tx(vec2(-1,1))+tx(vec2(1,-1))+tx(vec2(-1,-1)))/16.;c+=(c-b)*u_nit*2.;}
+ if(u_def!=0.){float yb=0.;for(int i=0;i<8;i++){float a=float(i)*.785398;vec2 d=vec2(cos(a),sin(a));yb+=Y(tx(d*5.))+Y(tx(d*11.));}yb/=16.;c+=(Y(c)-yb)*u_def*.9;}
+ vec3 l=toL(clamp(c,0.,1.))*exp2(u_exp*2.);c=toS(l);
+ float y=max(Y(c),1e-4),y2=pow(clamp(y,0.,1.),exp2(-u_lum*.8));c*=y2/y;y=Y(c);
+ c+=u_alt*.28*smoothstep(.45,1.,y)+u_som*.28*(1.-smoothstep(0.,.5,y));
+ c+=u_bri*.2;c=(c-.5)*exp2(u_con)+.5;
+ float bp=u_pp*.15;c=bp>=0.?(c-bp)/(1.-bp):c*(1.+bp)-bp;
+ c=mix(vec3(Y(c)),c,1.+u_sat);float st=max(c.r,max(c.g,c.b))-min(c.r,min(c.g,c.b));c=mix(vec3(Y(c)),c,1.+u_vib*(1.-clamp(st,0.,1.)));
+ c+=vec3(u_cal*.08+u_ton*.03,-u_ton*.06,-u_cal*.08+u_ton*.03);
+ gl_FragColor=vec4(toL(clamp(c,0.,1.)),s0.a);}`})}
+function txNeutro(){return TXM.every(([k])=>!TXV[k])}
+function txRoda(){txAgenda=0;if(!txSrc.length)return;
+ if(txNeutro()){txSrc.forEach(e=>{e.mats.forEach(m=>{if(m.map!==e.src){m.map=e.src}})});request();return}
+ if(!txPass){const sc=new THREE.Scene(),mat=txShader(),q=new THREE.Mesh(new THREE.PlaneGeometry(2,2),mat);q.frustumCulled=false;sc.add(q);txPass={sc,mat,cam:new THREE.Camera()}}
+ const U=txPass.mat.uniforms;TXM.forEach(([k])=>U["u_"+k].value=TXV[k]/(k==="exp"?100:100));
+ const prev=renderer.getRenderTarget(),ac=renderer.autoClear;renderer.autoClear=true;
+ for(const e of txSrc){const im=e.src.image,w=im.width||im.videoWidth,h=im.height||im.videoHeight;
+  if(!e.rt){e.rt=new THREE.WebGLRenderTarget(w,h,{type:THREE.UnsignedByteType,colorSpace:THREE.SRGBColorSpace,generateMipmaps:true,minFilter:THREE.LinearMipmapLinearFilter,magFilter:THREE.LinearFilter,depthBuffer:false});
+   const t=e.rt.texture;t.wrapS=e.src.wrapS;t.wrapT=e.src.wrapT;t.anisotropy=e.src.anisotropy;t.channel=e.src.channel;t.offset.copy(e.src.offset);t.repeat.copy(e.src.repeat);t.rotation=e.src.rotation;t.center.copy(e.src.center);t.matrixAutoUpdate=e.src.matrixAutoUpdate;t.matrix.copy(e.src.matrix)}
+  U.tSrc.value=e.src;U.px.value.set(1/w,1/h);renderer.setRenderTarget(e.rt);renderer.render(txPass.sc,txPass.cam);
+  e.mats.forEach(m=>{if(m.map!==e.rt.texture)m.map=e.rt.texture})}
+ renderer.setRenderTarget(prev);renderer.autoClear=ac;request()}
+function txAplica(){if(!txAgenda)txAgenda=requestAnimationFrame(txRoda)}
+function txSincRT(){if(usaRT()){RT.ready=false;rtLiga()}}
+function txLimpa(){txSrc.forEach(e=>{e.mats.forEach(m=>{m.map=e.src});if(e.rt)e.rt.dispose()});txSrc=[]}
+function txPrepara(root,cfg){txLimpa();const por=new Map();
+ root.traverse(o=>{if(!o.isMesh)return;(Array.isArray(o.material)?o.material:[o.material]).forEach(m=>{const t=m.map;if(!t||!t.image)return;let e=por.get(t);if(!e){e={src:t,mats:new Set(),rt:null};por.set(t,e)}e.mats.add(m)})});
+ txSrc=[...por.values()];btnTex.hidden=!txSrc.length;if(!txSrc.length)txFecha();
+ txChave="texmod:"+(cfg.titulo||"");txId=(cfg.titulo||"modelo").normalize("NFD").replace(/[^\w]+/g,"-").toLowerCase();let salvo=null;try{salvo=JSON.parse(localStorage.getItem(txChave)||"null")}catch(e){}
+ const base=Object.assign({},cfg.textura||{},salvo||{});TXM.forEach(([k])=>TXV[k]=+base[k]||0);txUI();txAplica()}
+const btnTex=$("#vtexbtn"),txPainel=$("#vtexpanel"),txLista=$("#vtexlista"),txMsg=$("#vtexmsg");
+TXM.forEach(([k,nome,dica,min,max])=>{const l=document.createElement("label"),sp=document.createElement("span"),nm=document.createElement("span"),out=document.createElement("output"),sm=document.createElement("small"),r=document.createElement("input");
+ nm.textContent=nome;sp.style.display="flex";sp.append(nm,out);sm.textContent=dica;r.type="range";r.min=min;r.max=max;r.step=1;r.value=0;r.dataset.k=k;out.textContent="0";
+ r.addEventListener("input",()=>{TXV[k]=+r.value;out.textContent=r.value;txAplica()});
+ r.addEventListener("change",()=>{try{localStorage.setItem(txChave,JSON.stringify(TXV))}catch(e){}txSincRT()});
+ r.addEventListener("dblclick",()=>{r.value=0;r.dispatchEvent(new Event("input"));r.dispatchEvent(new Event("change"))});
+ l.append(sp,sm,r);txLista.append(l)});
+function txUI(){txLista.querySelectorAll("input").forEach(r=>{r.value=TXV[r.dataset.k];r.previousElementSibling.previousElementSibling.lastChild.textContent=r.value})}
+// no celular o menu sobe de baixo: a vista desce o modelo para o centro da área livre acima dele
+function txVista(){const W=canvas.clientWidth,H=canvas.clientHeight;if(!txPainel.hidden&&innerWidth<=560&&W&&H)camera.setViewOffset(W,H,0,txPainel.offsetHeight/2,W,H);else camera.clearViewOffset();camera.updateProjectionMatrix();request()}
+addEventListener("resize",()=>{if(!txPainel.hidden)txVista()});
+function txFecha(){txPainel.hidden=true;btnTex.setAttribute("aria-pressed","false");txVista()}
+btnTex.onclick=()=>{const abre=txPainel.hidden;if(abre&&!pintPainel.hidden)pintFecha();txPainel.hidden=!abre;btnTex.setAttribute("aria-pressed",String(abre));txMsg.textContent=abre?"Dois cliques num controle volta ele a zero.":"";txVista()};
+$("#vtexfechar").onclick=txFecha;
+// "Salvar modificações": guarda neste navegador e, quando a página oferece (artefato), num banco que o Claude lê para virar padrão do modelo
+let txId="";
+$("#vtexsalvar").onclick=async()=>{const v={};TXM.forEach(([k])=>{if(TXV[k])v[k]=TXV[k]});try{localStorage.setItem(txChave,JSON.stringify(TXV))}catch(e){}
+ if(typeof window.vtexSalvarRemoto!=="function"){txMsg.textContent="Modificações salvas neste navegador.";return}
+ txMsg.textContent="Salvando…";try{await window.vtexSalvarRemoto(txId,v);txMsg.textContent="Modificações salvas. O Claude já pode deixá-las como padrão do site."}catch(e){txMsg.textContent="Salvas só neste navegador: o banco não respondeu. Use \u201cCopiar valores\u201d e cole na conversa."}};
+$("#vtexzerar").onclick=()=>{TXM.forEach(([k])=>TXV[k]=0);txUI();try{localStorage.removeItem(txChave)}catch(e){}txAplica();txSincRT();txMsg.textContent="Textura original restaurada."};
+$("#vtexcopiar").onclick=()=>{const v={};TXM.forEach(([k])=>{if(TXV[k])v[k]=TXV[k]});const t="textura:"+JSON.stringify(v);
+ const ok=()=>{txMsg.textContent="Valores copiados. Cole na conversa para eu deixar como padrão."},sel=()=>{txMsg.textContent=t};
+ try{navigator.clipboard.writeText(t).then(ok,sel)}catch(e){sel()}};
+
+// ================= Pintura (do editor "Câmera do Leviathan"): tinta desenhada direto na textura, no espaço UV =================
+// Cada material com textura de cor vira um grupo com sua própria textura de pintura (o Leviathan tem o corpo e a cabeça em alta).
+// O pincel rasteriza a malha no UV e cada texel recebe tinta pela distância 3D ao ponto do pincel: sem costuras entre ilhas.
+// Máscara de cavidade: vincos tirados do mapa de normais (divergência) somados às dobras do AO; pode ser invertida e usada ao pintar.
+const PT={grupos:[],on:false,modo:null,hist:[],cfg:null,id:"",inv:false,bvh:null,ptr:null,ult:null,mudou:false};
+const VSP=`varying vec3 vP;varying vec3 vN;varying vec2 vU;
+void main(){vec4 w=modelMatrix*vec4(position,1.);vP=w.xyz;vN=normalize(mat3(modelMatrix)*normal);vU=uv;gl_Position=vec4(uv*2.-1.,0.,1.);}`;
+const FSP=`uniform vec3 cen,cor,camPos;uniform float raio,dur,opa,borracha,usaM,invM;uniform sampler2D masc;varying vec3 vP;varying vec3 vN;varying vec2 vU;
+void main(){float d=distance(vP,cen)/raio;if(d>1.)discard;
+ if(dot(normalize(vN),normalize(camPos-vP))<-.05)discard;
+ float a=(1.-smoothstep(dur*.98,1.,d))*opa;
+ if(usaM>.5){float m=texture2D(masc,vU).r;a*=invM>.5?1.-m:m;}
+ if(a<.002)discard;gl_FragColor=borracha>.5?vec4(0.,0.,0.,a):vec4(cor,a);}`;
+const QV="varying vec2 u;void main(){u=uv;gl_Position=vec4(position.xy,0.,1.);}";
+let PQ=null;   // quadro de tela cheia para cópia, dilatação, máscara e preenchimento
+function ptQuad(){if(PQ)return PQ;const cena=new THREE.Scene(),q=new THREE.Mesh(new THREE.PlaneGeometry(2,2));q.frustumCulled=false;cena.add(q);
+ const copia=new THREE.ShaderMaterial({uniforms:{src:{value:null}},vertexShader:QV,fragmentShader:"uniform sampler2D src;varying vec2 u;void main(){gl_FragColor=texture2D(src,u);}",depthTest:false,depthWrite:false});
+ const dil=new THREE.ShaderMaterial({uniforms:{src:{value:null},ilha:{value:null},px:{value:0}},vertexShader:QV,depthTest:false,depthWrite:false,
+  fragmentShader:`uniform sampler2D src,ilha;uniform float px;varying vec2 u;void main(){vec4 c=texture2D(src,u);if(texture2D(ilha,u).r>.5||c.a>0.){gl_FragColor=c;return;}
+  vec4 b=vec4(0.);for(int i=-2;i<=2;i++)for(int j=-2;j<=2;j++){vec4 t=texture2D(src,u+vec2(i,j)*px);if(texture2D(ilha,u+vec2(i,j)*px).r>.5&&t.a>b.a)b=t;}gl_FragColor=b;}`});
+ const masc=new THREE.ShaderMaterial({uniforms:{nrm:{value:null},ao:{value:null},ilha:{value:null},px:{value:0},gan:{value:1.5},esc:{value:.3},lim:{value:.35},sua:{value:.15},temN:{value:1},temA:{value:1}},vertexShader:QV,depthTest:false,depthWrite:false,
+  fragmentShader:`uniform sampler2D nrm,ao,ilha;uniform float px,gan,esc,lim,sua,temN,temA;varying vec2 u;
+float nx(vec2 o){return texture2D(nrm,u+o).x*2.-1.;}float ny(vec2 o){return texture2D(nrm,u+o).y*2.-1.;}
+void main(){if(texture2D(ilha,u).r<.5){gl_FragColor=vec4(0.,0.,0.,1.);return;}
+ float r=mix(1.,6.,esc)*px,c=0.;
+ if(temN>.5){float dv=(nx(vec2(r,0.))-nx(vec2(-r,0.)))+(ny(vec2(0.,-r))-ny(vec2(0.,r)));
+  float dv2=(nx(vec2(r*2.,0.))-nx(vec2(-r*2.,0.)))+(ny(vec2(0.,-r*2.))-ny(vec2(0.,r*2.)));c=max(0.,-(dv+.5*dv2))*1.6;}
+ float a=temA>.5?1.-texture2D(ao,u).r:0.;
+ float m=mix(c,a*1.4,esc)*gan;m=smoothstep(lim-sua,lim+sua,m);gl_FragColor=vec4(m,m,m,1.);}`});
+ const enche=new THREE.ShaderMaterial({uniforms:{masc:{value:null},ilha:{value:null},cor:{value:new THREE.Color()},opa:{value:.5},invM:{value:0},borracha:{value:0}},vertexShader:QV,depthTest:false,depthWrite:false,transparent:true,
+  blending:THREE.CustomBlending,blendSrc:THREE.SrcAlphaFactor,blendDst:THREE.OneMinusSrcAlphaFactor,blendSrcAlpha:THREE.OneFactor,blendDstAlpha:THREE.OneMinusSrcAlphaFactor,
+  fragmentShader:`uniform sampler2D masc,ilha;uniform vec3 cor;uniform float opa,invM;varying vec2 u;void main(){float m=texture2D(masc,u).r;m=invM>.5?1.-m:m;float a=m*opa*step(.5,texture2D(ilha,u).r);if(a<.002)discard;gl_FragColor=vec4(cor,a);}`});
+ PQ={cena,q,copia,dil,masc,enche,cam:new THREE.Camera()};return PQ}
+function ptRT(n){return new THREE.WebGLRenderTarget(n,n,{minFilter:THREE.LinearFilter,magFilter:THREE.LinearFilter,generateMipmaps:false,depthBuffer:false,colorSpace:THREE.NoColorSpace})}
+function ptPasse(mat,dst,limpa){const Q=ptQuad(),prev=renderer.getRenderTarget(),ac=renderer.autoClear;Q.q.material=mat;renderer.autoClear=!!limpa;renderer.setRenderTarget(dst);if(limpa){renderer.setClearColor(0,0);renderer.clear()}renderer.render(Q.cena,Q.cam);renderer.setRenderTarget(prev);renderer.autoClear=ac}
+function ptBlit(tex,dst){const Q=ptQuad();Q.copia.uniforms.src.value=tex;ptPasse(Q.copia,dst,true)}
+function ptLimpa(){PT.grupos.forEach(g=>{["rt","tmp","ilha","cav"].forEach(k=>g[k]&&g[k].dispose())});PT.hist.forEach(h=>h.forEach(r=>r.dispose()));PT.grupos=[];PT.hist=[];btnPint.hidden=true;pintFecha()}
+function ptPrepara(root,cfg){ptLimpa();PT.cfg=cfg;if(!cfg.pintura)return;PT.id=txId;
+ const por=new Map(),base=IOS||weak?2048:4096;
+ root.traverse(o=>{if(!o.isMesh||o.isSkinnedMesh||!o.geometry.attributes.uv)return;const m=o.material;if(Array.isArray(m)||!m.map)return;let g=por.get(m);if(!g){g={m,meshes:[]};por.set(m,g)}g.meshes.push(o)});
+ PT.grupos=[...por.values()];PT.grupos.forEach((g,i)=>{g.n=i===0?base:2048;g.chave=(g.m.name||("g"+i)).replace(/[^\w-]+/g,"-");
+  g.rt=ptRT(g.n);g.tmp=ptRT(g.n);g.ilha=ptRT(g.n);g.cav=ptRT(g.n);
+  const U={pintura:{value:g.rt.texture},temPintura:{value:1},mascara:{value:g.cav.texture},verMasc:{value:0},invMasc:{value:0}};g.U=U;
+  const antes=g.m.onBeforeCompile,chave=g.m.customProgramCacheKey();
+  g.m.onBeforeCompile=(sh,r)=>{if(antes)antes.call(g.m,sh,r);Object.assign(sh.uniforms,U);
+   sh.fragmentShader=sh.fragmentShader.replace("#include <common>","#include <common>\nuniform sampler2D pintura,mascara;uniform float temPintura,verMasc,invMasc;")
+    .replace("#include <map_fragment>",`#include <map_fragment>
+#ifdef USE_MAP
+{vec4 pc=texture2D(pintura,vMapUv);diffuseColor.rgb=mix(diffuseColor.rgb,pc.rgb,pc.a*temPintura);
+ if(verMasc>.5){float mk=texture2D(mascara,vMapUv).r;mk=invMasc>.5?1.-mk:mk;diffuseColor.rgb=mix(diffuseColor.rgb*.3,vec3(1.,.35,.12),mk);}}
+#endif`)};
+  g.m.customProgramCacheKey=()=>chave+"|pint";g.m.needsUpdate=true;
+  // cena do pincel: a malha desdobrada no UV
+  g.cena=new THREE.Scene();g.stamp=g.meshes.map(o=>{const s=new THREE.Mesh(o.geometry,null);s.matrixAutoUpdate=false;s.frustumCulled=false;g.cena.add(s);return{s,o}});
+  // ilhas UV (para a dilatação e a máscara)
+  const mi=new THREE.ShaderMaterial({vertexShader:VSP,fragmentShader:"void main(){gl_FragColor=vec4(1.);}",side:THREE.DoubleSide,depthTest:false,depthWrite:false});
+  ptRender(g,mi,g.ilha,true);mi.dispose();
+  const prev=renderer.getRenderTarget();renderer.setRenderTarget(g.rt);renderer.setClearColor(0,0);renderer.clear();renderer.setRenderTarget(prev)});
+ PT.U={cen:{value:new THREE.Vector3()},cor:{value:new THREE.Color()},camPos:{value:new THREE.Vector3()},raio:{value:.03},dur:{value:.6},opa:{value:.5},borracha:{value:0},usaM:{value:0},invM:{value:0},masc:{value:null}};
+ const bl={side:THREE.DoubleSide,depthTest:false,depthWrite:false,transparent:true,blending:THREE.CustomBlending};
+ PT.matT=new THREE.ShaderMaterial(Object.assign({uniforms:PT.U,vertexShader:VSP,fragmentShader:FSP,blendSrc:THREE.SrcAlphaFactor,blendDst:THREE.OneMinusSrcAlphaFactor,blendSrcAlpha:THREE.OneFactor,blendDstAlpha:THREE.OneMinusSrcAlphaFactor},bl));
+ PT.matB=new THREE.ShaderMaterial(Object.assign({uniforms:PT.U,vertexShader:VSP,fragmentShader:FSP,blendSrc:THREE.ZeroFactor,blendDst:THREE.OneMinusSrcAlphaFactor,blendSrcAlpha:THREE.ZeroFactor,blendDstAlpha:THREE.OneMinusSrcAlphaFactor},bl));
+ btnPint.hidden=!PT.grupos.length;ptMascara();pintUI();ptCarrega()}
+function ptRender(g,mat,dst,limpa){g.stamp.forEach(({s,o})=>{o.updateWorldMatrix(true,false);s.matrix.copy(o.matrixWorld);s.matrixWorld.copy(o.matrixWorld);s.material=mat});
+ const prev=renderer.getRenderTarget(),ac=renderer.autoClear;renderer.autoClear=false;renderer.setRenderTarget(dst);if(limpa){renderer.setClearColor(0,0);renderer.clear()}renderer.render(g.cena,ptQuad().cam);renderer.setRenderTarget(prev);renderer.autoClear=ac}
+function ptMascara(){const Q=ptQuad(),U=Q.masc.uniforms;U.gan.value=+$("#vmGan").value;U.esc.value=+$("#vmEsc").value;U.lim.value=+$("#vmLim").value;U.sua.value=+$("#vmSua").value;
+ PT.grupos.forEach(g=>{U.nrm.value=g.m.normalMap;U.temN.value=g.m.normalMap?1:0;U.ao.value=g.m.aoMap;U.temA.value=g.m.aoMap?1:0;U.ilha.value=g.ilha.texture;U.px.value=1/(g.m.normalMap&&g.m.normalMap.image?g.m.normalMap.image.width:g.n);ptPasse(Q.masc,g.cav,true);
+  g.U.invMasc.value=PT.inv?1:0;g.U.verMasc.value=$("#vmVer").checked?1:0});request()}
+function ptGuarda(){const MAX=IOS||weak?3:4;let h=PT.hist.length>=MAX?PT.hist.shift():PT.grupos.map(g=>ptRT(g.n));PT.grupos.forEach((g,i)=>ptBlit(g.rt.texture,h[i]));PT.hist.push(h);$("#vpDes").disabled=false}
+function ptDesfaz(){const h=PT.hist.pop();if(!h)return;PT.grupos.forEach((g,i)=>{ptBlit(h[i].texture,g.rt);h[i].dispose()});$("#vpDes").disabled=!PT.hist.length;ptMudou();request()}
+function ptDilata(){const Q=ptQuad();PT.grupos.forEach(g=>{Q.dil.uniforms.src.value=g.rt.texture;Q.dil.uniforms.ilha.value=g.ilha.texture;Q.dil.uniforms.px.value=1/g.n;ptPasse(Q.dil,g.tmp,true);const t=g.rt;g.rt=g.tmp;g.tmp=t;g.U.pintura.value=g.rt.texture})}
+function ptRaio(){return dims.length()*(+$("#vpTam").value)/100}
+function ptPincela(p){const U=PT.U,b=PT.modo==="borracha";U.cen.value.copy(p);U.raio.value=ptRaio();U.dur.value=+$("#vpDur").value;U.opa.value=+$("#vpOpa").value;U.cor.value.set($("#vpCor").value);U.camPos.value.copy(camera.position);U.borracha.value=b?1:0;
+ U.usaM.value=$("#vmUsa").checked?1:0;U.invM.value=PT.inv?1:0;PT.grupos.forEach(g=>{U.masc.value=g.cav.texture;ptRender(g,b?PT.matB:PT.matT,g.rt,false)})}
+const ptRC=new THREE.Raycaster(),ptN=new THREE.Vector2();
+function ptAcerto(e){const r=canvas.getBoundingClientRect();ptN.set((e.clientX-r.left)/r.width*2-1,-(e.clientY-r.top)/r.height*2+1);ptRC.setFromCamera(ptN,camera);ptRC.firstHitOnly=true;
+ const alvos=[];PT.grupos.forEach(g=>g.meshes.forEach(o=>{if(o.visible)alvos.push(o)}));return ptRC.intersectObjects(alvos,false)[0]||null}
+const ptCursor=new THREE.Mesh(new THREE.RingGeometry(.94,1,48),new THREE.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:.85,depthTest:false,side:THREE.DoubleSide,toneMapped:false}));ptCursor.renderOrder=9;ptCursor.visible=false;scene.add(ptCursor);
+function ptMostraCursor(h){if(!h){if(ptCursor.visible){ptCursor.visible=false;request()}return}const n=h.face.normal.clone().transformDirection(h.object.matrixWorld);ptCursor.position.copy(h.point).addScaledVector(n,.002);ptCursor.lookAt(h.point.clone().add(n));ptCursor.scale.setScalar(ptRaio());ptCursor.visible=true;ptCursor.material.color.set(PT.modo==="borracha"?"#ffffff":$("#vpCor").value);request()}
+async function ptBVH(){if(PT.bvh)return;try{const B=await import("three-mesh-bvh");PT.grupos.forEach(g=>g.meshes.forEach(o=>{o.geometry.computeBoundsTree=B.computeBoundsTree;o.geometry.computeBoundsTree();o.raycast=B.acceleratedRaycast}));PT.bvh=true}catch(e){PT.bvh=false}}
+function ptModo(m){PT.modo=PT.modo===m?null:m;$("#vpPint").setAttribute("aria-pressed",String(PT.modo==="pintar"));$("#vpBor").setAttribute("aria-pressed",String(PT.modo==="borracha"));host.classList.toggle("pintando",!!PT.modo);
+ controls.mouseButtons={LEFT:PT.modo?null:THREE.MOUSE.ROTATE,MIDDLE:THREE.MOUSE.DOLLY,RIGHT:PT.modo?THREE.MOUSE.ROTATE:THREE.MOUSE.PAN};controls.touches={ONE:PT.modo?null:THREE.TOUCH.ROTATE,TWO:PT.modo?THREE.TOUCH.DOLLY_ROTATE:THREE.TOUCH.DOLLY_PAN};
+ if(PT.modo){if(controls.autoRotate)setRot(false);ptBVH()}else ptMostraCursor(null)}
+const ptToques=new Set();canvas.addEventListener("pointerup",e=>ptToques.delete(e.pointerId));canvas.addEventListener("pointercancel",e=>ptToques.delete(e.pointerId));
+canvas.addEventListener("pointerdown",e=>{ptToques.add(e.pointerId);if(!PT.modo)return;if(ptToques.size>1){if(PT.ptr!=null){const i=PT.ptr;PT.ptr=null;ptDesfaz();PT.ult=null}return}   // segundo dedo: vira giro, e o toque do primeiro sai
+ if(e.button!==0||!PT.grupos.length||(mont&&mont.ativo)||vp)return;const h=ptAcerto(e);if(!h)return;e.preventDefault();PT.ptr=e.pointerId;try{canvas.setPointerCapture(PT.ptr)}catch(_){}ptGuarda();ptPincela(h.point);PT.ult=h.point.clone();request()},true);
+canvas.addEventListener("pointermove",e=>{if(!PT.modo)return;const h=ptAcerto(e);ptMostraCursor(h);if(e.pointerId!==PT.ptr||!h)return;
+ const passo=ptRaio()*.3,d=h.point.distanceTo(PT.ult);if(d<passo)return;const n=Math.min(40,Math.ceil(d/passo));for(let i=1;i<=n;i++)ptPincela(PT.ult.clone().lerp(h.point,i/n));PT.ult=h.point.clone();request()});
+const ptFim=e=>{if(e.pointerId!==PT.ptr)return;PT.ptr=null;ptDilata();ptMudou();request()};canvas.addEventListener("pointerup",ptFim);canvas.addEventListener("pointercancel",ptFim);
+canvas.addEventListener("pointerleave",()=>ptMostraCursor(null));
+const btnPint=$("#vpintbtn"),pintPainel=$("#vpintpanel"),pMsg=$("#vpmsg");
+["#b3261e","#e0552b","#1b1f24","#f2ede2","#c9922e","#2f5d8a","#3f7a4a","#7a3b8f"].forEach(c=>{const b=document.createElement("button");b.type="button";b.style.background=c;b.title=c;b.setAttribute("aria-label","cor "+c);b.onclick=()=>{$("#vpCor").value=c;pintUI()};$("#vpPal").append(b)});
+function pintUI(){$("#vpoTam").textContent=(+$("#vpTam").value).toFixed(1)+"%";$("#vpoDur").textContent=(+$("#vpDur").value).toFixed(2);$("#vpoOpa").textContent=Math.round(+$("#vpOpa").value*100)+"%";
+ [...$("#vpPal").children].forEach(b=>b.setAttribute("aria-pressed",String(b.title===$("#vpCor").value)));
+ $("#vmoGan").textContent=(+$("#vmGan").value).toFixed(2);$("#vmoEsc").textContent=Math.round(+$("#vmEsc").value*100)+"%";$("#vmoLim").textContent=(+$("#vmLim").value).toFixed(2);$("#vmoSua").textContent=(+$("#vmSua").value).toFixed(2);$("#vmInv").setAttribute("aria-pressed",String(PT.inv))}
+["#vpCor","#vpTam","#vpDur","#vpOpa"].forEach(k=>$(k).addEventListener("input",pintUI));
+let ptAgM=0;["#vmGan","#vmEsc","#vmLim","#vmSua"].forEach(k=>$(k).addEventListener("input",()=>{pintUI();if(!ptAgM)ptAgM=requestAnimationFrame(()=>{ptAgM=0;ptMascara()});PT.mudou=true}));
+$("#vmVer").onchange=()=>{ptMascara()};
+$("#vmInv").onclick=()=>{PT.inv=!PT.inv;pintUI();ptMascara();PT.mudou=true;pMsg.textContent=PT.inv?"Máscara invertida: agora vale o que está fora das cavidades.":"Máscara normal: vale o que está nas cavidades."};
+$("#vmEnche").onclick=()=>{if(!PT.grupos.length)return;ptGuarda();const Q=ptQuad(),U=Q.enche.uniforms;U.cor.value.set($("#vpCor").value);U.opa.value=+$("#vpOpa").value;U.invM.value=PT.inv?1:0;
+ PT.grupos.forEach(g=>{U.masc.value=g.cav.texture;U.ilha.value=g.ilha.texture;ptPasse(Q.enche,g.rt,false)});ptDilata();ptMudou();request();pMsg.textContent="Máscara preenchida com a cor e a opacidade do pincel. “Desfazer” volta."};
+$("#vpPint").onclick=()=>ptModo("pintar");$("#vpBor").onclick=()=>ptModo("borracha");$("#vpDes").onclick=ptDesfaz;
+$("#vpLimpa").onclick=()=>{if(!PT.grupos.length)return;ptGuarda();PT.grupos.forEach(g=>{const prev=renderer.getRenderTarget();renderer.setRenderTarget(g.rt);renderer.setClearColor(0,0);renderer.clear();renderer.setRenderTarget(prev)});ptMudou();request();pMsg.textContent="Pintura limpa. “Desfazer” traz de volta."};
+function pintFecha(){pintPainel.hidden=true;btnPint.setAttribute("aria-pressed","false");if(PT.modo)ptModo(PT.modo);txVista()}
+btnPint.onclick=()=>{const abre=pintPainel.hidden;if(abre&&!txPainel.hidden)txFecha();pintPainel.hidden=!abre;btnPint.setAttribute("aria-pressed",String(abre));if(!abre&&PT.modo)ptModo(PT.modo);txVista2()};
+$("#vpfechar").onclick=pintFecha;
+function txVista2(){const W=canvas.clientWidth,H=canvas.clientHeight,aberto=!pintPainel.hidden?pintPainel:!txPainel.hidden?txPainel:null;if(aberto&&innerWidth<=560&&W&&H)camera.setViewOffset(W,H,0,aberto.offsetHeight/2,W,H);else camera.clearViewOffset();camera.updateProjectionMatrix();request()}
+function ptMudou(){PT.mudou=true;$("#vpSalva").textContent="Salvar •"}
+// salvar: a pintura de cada grupo vai como PNG para os arquivos do artefato; a máscara, como valores no banco
+async function ptCaps(){const c=window.claude;if(!c||!c.use)return null;const [db,as]=await Promise.all([c.use("db"),c.use("assets")]);return db&&as?{db,as}:null}
+function ptCanvas(g){const n=g.n,buf=new Uint8Array(n*n*4);renderer.readRenderTargetPixels(g.rt,0,0,n,n,buf);const c=document.createElement("canvas");c.width=c.height=n;c.getContext("2d").putImageData(new ImageData(new Uint8ClampedArray(buf.buffer),n,n),0,0);return c}
+$("#vpSalva").onclick=async()=>{const C=await ptCaps();const v={gan:+$("#vmGan").value,esc:+$("#vmEsc").value,lim:+$("#vmLim").value,sua:+$("#vmSua").value,inv:PT.inv,usa:$("#vmUsa").checked};
+ try{localStorage.setItem("pintmask:"+PT.id,JSON.stringify(v))}catch(e){}
+ if(!C){pMsg.textContent="Aqui não dá para guardar a pintura; os valores da máscara ficaram neste navegador.";return}
+ $("#vpSalva").disabled=true;pMsg.textContent="Salvando…";
+ try{for(const g of PT.grupos){const blob=await new Promise(r=>ptCanvas(g).toBlob(r,"image/png"));const a=await C.as.upload(blob);const ref=C.db.doc("pintura/"+PT.id+"-"+g.chave);
+   let old=null;try{const d=await ref.get();old=d&&d.data&&d.data()}catch(e){}await ref.set({asset:a.id,url:a.url,px:g.n,salvoEm:new Date().toISOString()});if(old&&old.asset&&old.asset!==a.id){try{await C.as.delete(old.asset)}catch(e){}}}
+  await C.db.doc("mascara/"+PT.id).set(Object.assign({salvoEm:new Date().toISOString()},v));PT.mudou=false;$("#vpSalva").textContent="Salvar";pMsg.textContent="Pintura e máscara salvas."}
+ catch(e){pMsg.textContent="Não foi possível salvar ("+(e.code||e.message)+")."}$("#vpSalva").disabled=false};
+async function ptCarrega(){let v=null;try{v=JSON.parse(localStorage.getItem("pintmask:"+PT.id)||"null")}catch(e){}const C=await ptCaps().catch(()=>null);
+ if(C){try{const d=await C.db.doc("mascara/"+PT.id).get();const x=d&&d.data&&d.data();if(x)v=x}catch(e){}
+  for(const g of PT.grupos){try{const d=await C.db.doc("pintura/"+PT.id+"-"+g.chave).get();const x=d&&d.data&&d.data();if(!x||!x.url)continue;
+   const t=await new THREE.TextureLoader().loadAsync(x.url);t.flipY=false;t.colorSpace=THREE.NoColorSpace;t.needsUpdate=true;ptBlit(t,g.rt);t.dispose();pMsg.textContent="Pintura salva carregada."}catch(e){}}}
+ if(v){$("#vmGan").value=v.gan??1.5;$("#vmEsc").value=v.esc??.3;$("#vmLim").value=v.lim??.35;$("#vmSua").value=v.sua??.15;PT.inv=!!v.inv;$("#vmUsa").checked=!!v.usa;pintUI();ptMascara()}
+ $("#vpSalva").hidden=!C&&false;request()}
+// ===== jiggle das cartas de pelo (cfg.jiggle): só o material "pelo"/"hair" balança, com a raiz presa e a ponta solta =====
+// peso por vértice: em cada carta, a raiz é o vértice mais perto do corpo; o peso cresce até a ponta.
+// movimento: vento leve (ondas pelo espaço) + mola que atrasa as pontas quando o modelo é girado (como se fosse um giro de mesa).
+const JIG={uJigT:{value:0},uJigA:{value:0},uJigF:{value:25},uJigC:{value:new THREE.Vector3()},uJigYaw:{value:0},uJigPit:{value:0},uJigR:{value:new THREE.Vector3(1,0,0)},uJigMax:{value:.03}};
+const JS={on:false,az:0,pol:0,sAz:0,vAz:0,sPol:0,vPol:0,az0:null};
+const ehPelo=m=>m&&(m.name==="pelo"||m.name==="hair");
+function jigPesos(root){const corpo=[],pelos=[];const v=new THREE.Vector3();root.updateMatrixWorld(true);
+ root.traverse(o=>{if(!o.isMesh||o.userData.decal)return;(ehPelo(o.material)?pelos:corpo).push(o)});if(!pelos.length)return 0;
+ const C=.04,G=new Map(),ch=(x,y,z)=>((Math.floor(x/C)+512)*1048576+(Math.floor(y/C)+512)*1024+(Math.floor(z/C)+512));
+ for(const o of corpo){const p=o.geometry.attributes.position;for(let i=0;i<p.count;i+=2){v.fromBufferAttribute(p,i).applyMatrix4(o.matrixWorld);const k=ch(v.x,v.y,v.z);let a=G.get(k);if(!a)G.set(k,a=[]);a.push(v.x,v.y,v.z)}}
+ let comp=[];
+ for(const o of pelos){const g=o.geometry,p=g.attributes.position,n=p.count,W=new Float32Array(n),P=new Float32Array(n*3),D=new Float32Array(n);
+  for(let i=0;i<n;i++){v.fromBufferAttribute(p,i).applyMatrix4(o.matrixWorld);P[i*3]=v.x;P[i*3+1]=v.y;P[i*3+2]=v.z;
+   let best=1e9;const cx=Math.floor(v.x/C),cy=Math.floor(v.y/C),cz=Math.floor(v.z/C);
+   for(let a=-1;a<=1;a++)for(let b=-1;b<=1;b++)for(let c=-1;c<=1;c++){const L=G.get((cx+a+512)*1048576+(cy+b+512)*1024+(cz+c+512));if(!L)continue;
+    for(let j=0;j<L.length;j+=3){const dx=L[j]-v.x,dy=L[j+1]-v.y,dz=L[j+2]-v.z,d=dx*dx+dy*dy+dz*dz;if(d<best)best=d}}
+   D[i]=best}
+  // cartas = componentes ligados pelos triângulos
+  const pai=new Int32Array(n);for(let i=0;i<n;i++)pai[i]=i;const acha=i=>{while(pai[i]!==i){pai[i]=pai[pai[i]];i=pai[i]}return i};
+  const I=g.index?g.index.array:null;if(I)for(let t=0;t<I.length;t+=3){const a=acha(I[t]),b=acha(I[t+1]),c=acha(I[t+2]);pai[b]=a;pai[acha(c)]=a}
+  const raiz=new Map();for(let i=0;i<n;i++){const r=acha(i),q=raiz.get(r);
+   // raiz: o vértice mais perto do corpo; se nenhum achou corpo por perto, o mais alto
+   const sc=D[i]<1e8?D[i]:1e8-P[i*3+1];if(q===undefined||sc<q.s)raiz.set(r,{s:sc,i})}
+  const mx=new Map();for(let i=0;i<n;i++){const r=acha(i),k=raiz.get(r).i,d=Math.hypot(P[i*3]-P[k*3],P[i*3+1]-P[k*3+1],P[i*3+2]-P[k*3+2]);W[i]=d;mx.set(r,Math.max(mx.get(r)||0,d))}
+  for(let i=0;i<n;i++){const m=mx.get(acha(i));W[i]=m>0?W[i]/m:0;comp.push(m)}
+  g.setAttribute("jigW",new THREE.BufferAttribute(W,1))}
+ comp.sort((a,b)=>a-b);return comp[comp.length>>1]||0}
+function jigPatch(m){if(m.userData.jig)return;m.userData.jig=true;const antes=m.onBeforeCompile,chave=m.customProgramCacheKey();
+ m.onBeforeCompile=(sh,r)=>{if(antes)antes.call(m,sh,r);Object.assign(sh.uniforms,JIG);
+  sh.vertexShader=sh.vertexShader.replace("#include <common>","#include <common>\nattribute float jigW;\nuniform float uJigT,uJigA,uJigF,uJigYaw,uJigPit,uJigMax;uniform vec3 uJigC,uJigR;")
+   .replace("#include <project_vertex>",`{float jw=jigW*jigW;vec3 jp=(modelMatrix*vec4(transformed,1.0)).xyz,jr=jp-uJigC,jq=jp*uJigF;
+ vec3 jd=uJigA*vec3(sin(uJigT*1.9+jq.y*1.3+jq.z),.35*sin(uJigT*1.4+jq.x+jq.z*1.2),sin(uJigT*2.3+jq.x*1.1+jq.y));
+ jd+=uJigYaw*vec3(jr.z,0.,-jr.x)+uJigPit*cross(uJigR,jr);float jl=length(jd);if(jl>uJigMax)jd*=uJigMax/jl;
+ transformed+=inverse(mat3(modelMatrix))*(jw*jd);}
+#include <project_vertex>`)};
+ m.customProgramCacheKey=()=>chave+"|jig";m.needsUpdate=true}
+function jigPrepara(root,cfg,h){JS.on=false;JIG.uJigA.value=0;JIG.uJigYaw.value=JIG.uJigPit.value=0;if(!cfg.jiggle)return;
+ const L=jigPesos(root);if(!L)return;const ms=new Set();root.traverse(o=>{if(o.isMesh&&ehPelo(o.material))ms.add(o.material)});ms.forEach(jigPatch);
+ const J=cfg.jiggle===true?{}:cfg.jiggle;JIG.uJigA.value=L*(J.vento??.2);JIG.uJigMax.value=L*(J.max??.5);JIG.uJigF.value=(J.onda??1.8)/L;
+ new THREE.Box3().setFromObject(h,true).getCenter(JIG.uJigC.value);JS.on=true;JS.az0=null}
+function jigTick(dt,t){if(!JS.on)return;JIG.uJigT.value=t;
+ const az=controls.getAzimuthalAngle(),pol=controls.getPolarAngle();
+ if(JS.az0===null){JS.az0=az;JS.az=az;JS.sAz=az;JS.vAz=0;JS.pol=JS.sPol=pol;JS.vPol=0}
+ let d=az-JS.az0;d-=Math.round(d/(2*Math.PI))*2*Math.PI;JS.az+=d;JS.az0=az;JS.pol=pol;   // azimute sem o salto de ±π
+ const K=40,Cm=3.8,h=Math.min(dt,1/30);
+ for(let n=0;n<2;n++){const a1=K*(JS.az-JS.sAz)-Cm*JS.vAz;JS.vAz+=a1*h/2;JS.sAz+=JS.vAz*h/2;const a2=K*(JS.pol-JS.sPol)-Cm*JS.vPol;JS.vPol+=a2*h/2;JS.sPol+=JS.vPol*h/2}
+ const cl=x=>Math.max(-.6,Math.min(.6,x));JIG.uJigYaw.value=cl(JS.az-JS.sAz);JIG.uJigPit.value=cl(JS.pol-JS.sPol);
+ JIG.uJigR.value.setFromMatrixColumn(camera.matrixWorld,0)}
+function clear(){txLimpa();ptLimpa();JS.on=false;mixer=null;if(fx){fx.dispose();fx=null}if(!holder)return;holder.traverse(o=>{if(o.userData.matOrig){(Array.isArray(o.material)?o.material:[o.material]).forEach(n=>n.dispose());o.material=o.userData.matOrig;delete o.userData.matOrig}});scene.remove(holder);holder.traverse(o=>{if(o.isMesh){o.geometry.dispose();(Array.isArray(o.material)?o.material:[o.material]).forEach(m=>{for(const k in m){if(m[k]&&m[k].isTexture)m[k].dispose()}m.dispose()})}});holder=null;mats=[]}
 let seq=0,fx=null;   // fx: efeitos animados do modelo (fogo, fumaça, luz própria), carregados de cfg.efeitos
 async function show(cfg){const meu=++seq;
 clear();mont=null;if(vp){vp=null;controls.enabled=true;btnPecas.textContent="Ver peças"}
 const leve=weak&&!!cfg.leve;if(RT)RT.ready=false;
-const [gltf,lz]=await Promise.all([loader.loadAsync(leve?cfg.leve:cfg.glb),cfg.luz?carregaLuz(THREE,cfg,leve):null]);
+const ios2=IOS&&!leve&&!!cfg.glbIOS;const lmN=cfg.luzMat&&!leve&&!ios2?Object.keys(cfg.luzMat):[];   // a versão leve não tem os materiais à parte (ex.: a cabeça em alta do Leviathan)
+const [gltf,lz,...lzM]=await Promise.all([loader.loadAsync(leve?cfg.leve:ios2?cfg.glbIOS:cfg.glb),cfg.luz?carregaLuz(THREE,cfg,leve):null,...lmN.map(n=>carregaLuzMat(THREE,cfg.luzMat[n]))]);
 if(meu!==seq)return;   // outra peça foi aberta enquanto esta carregava
 clear();
 const root=gltf.scene,box=new THREE.Box3().setFromObject(root),sz=box.getSize(new THREE.Vector3()),c=box.getCenter(new THREE.Vector3());
@@ -605,23 +999,36 @@ root.position.sub(c);
 if(cfg.material)vestir(THREE,root,cfg.material);
 else if(IOS)root.traverse(o=>{if(o.isMesh&&o.material.metalnessMap)o.material.metalness=.35});   // no iPhone não há mapa de ambiente: metal puro ficaria preto
 luzCfg=!!lz;decal=null;
-if(lz){root.traverse(o=>{if(o.isMesh&&o.material.aoMap)comLuz(THREE,o.material,lz,cfg.luz)});decal=decalChao(THREE,lz.ch,cfg.luz);gltf.scene.add(decal)}
+if(lz){luzTodos(THREE,root,cfg,lz,lmN,lzM);decal=decalChao(THREE,lz.ch,cfg.luz);gltf.scene.add(decal)}
 if(cfg.rt)root.traverse(o=>{if(o.isMesh)o.geometry=floatGeo(THREE,o.geometry)});   // o traçador de raios precisa de posições em ponto flutuante (o meshopt quantiza)
 const k=1/Math.max(sz.x,sz.y,sz.z),h=new THREE.Group();h.add(root);h.scale.setScalar(k);h.position.y=sz.y*k/2;
 tris=0;const set=new Set();
 root.traverse(o=>{if(o.isMesh&&!o.userData.decal){const gm=o.geometry;tris+=(gm.index?gm.index.count:gm.attributes.position.count)/3;(Array.isArray(o.material)?o.material:[o.material]).forEach(m=>{m.wireframe=wire;set.add(m)})}});
-mats=[...set];holder=h;scene.add(h);
+mats=[...set];holder=h;scene.add(h);txPrepara(root,cfg);
 shadow.scale.setScalar(Math.max(sz.x,sz.z)*k*2.6);
 radius=.5*Math.hypot(sz.x,sz.y,sz.z)*k;tgt.set(0,sz.y*k/2,0);dims.set(Math.max(sz.x,sz.z)*k*1.08,sz.y*k,Math.min(sz.x,sz.z)*k);zoomCfg=cfg.zoom||0;camCfg=cfg.camera||null;if(camCfg)tgt.y=sz.y*k*(camCfg.mira??.5);
-rtCfg=!!cfg.rt;btnRT.hidden=!rtCfg;host.classList.toggle("vrt-on",rtCfg);
-if(rtCfg||luzCfg)estudioLiga();
+rtExtra=!!cfg.rtExtra;rtCfg=!!cfg.rt||rtExtra;btnRT.hidden=!rtCfg;host.classList.toggle("vrt-on",rtCfg);rtUI();
+if(cfg.rt||luzCfg)estudioLiga();
 else{scene.environment=roomEnv;scene.environmentIntensity=cfg.ambiente??.7;scene.background=null;renderer.toneMappingExposure=cfg.exposicao??1;key.intensity=cfg.luzChave??.9;key.visible=true;shadow.visible=true;if(EST)EST.floor.visible=false}
 if(cfg.efeitos){try{const md=await import(new URL(cfg.efeitos,location.href).href);if(meu!==seq)return;fx=md.default({THREE,scene,root,camera,renderer,key,leve:weak||IOS})}catch(e){console.warn("efeitos:",e)}}
 mixer=cfg.idle?idleLiga(THREE,root,gltf.animations,h):null;
 mont=cfg.montagem?montPrepara(root,cfg.montagem):null;btnMont.hidden=btnPecas.hidden=!mont;
 extraCfg=cfg.alternar||null;extraObj=extraCfg?root.getObjectByName(extraCfg.peca):null;extraOff=false;btnExtra.hidden=!extraObj;extraUI();
+{const bb=new THREE.Box3().setFromObject(h,true);PS.uMinY.value=bb.min.y;PS.uMaxY.value=Math.max(bb.max.y,bb.min.y+1e-3)}
+jigPrepara(root,cfg,h);mats.forEach(ps1Patch);ptPrepara(root,cfg);fade.on=false;PS.uFade.value=1;
+renderer.toneMapping=cfg.tom==="aces"?THREE.ACESFilmicToneMapping:THREE.NeutralToneMapping;
+// sombra real da luz principal: o modelo faz sombra nele mesmo (placas, capa, machados)
+key.castShadow=!!cfg.sombra;if(cfg.sombra){if(luzCfg){key.visible=true;key.intensity=cfg.luzChaveBake??.5}   // com luz pré-calculada a chave fica fraca: serve para a sombra real e um recorte de luz direta
+ const S=IOS||weak?1024:2048;key.shadow.mapSize.set(S,S);if(key.shadow.map){key.shadow.map.dispose();key.shadow.map=null}
+ const sc=key.shadow.camera,hb=new THREE.Box3().setFromObject(h,true),hs=hb.getSize(new THREE.Vector3()),hc=hb.getCenter(new THREE.Vector3()),R=.55*hs.length();
+ sc.left=sc.bottom=-R;sc.right=sc.top=R;sc.near=.01;sc.far=20;sc.updateProjectionMatrix();key.target.position.copy(hc);if(!key.target.parent)scene.add(key.target);
+ key.shadow.bias=-.0004;key.shadow.normalBias=.003;key.shadow.radius=3;
+ root.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true}})}
+PELOS.length=0;if(cfg.peloExtra&&!IOS&&!weak)peloCamada(root);
+posOn=!!cfg.pos;posCfg=cfg;if(posOn)posPrepara().then(P=>{if(meu!==seq)return;const b=cfg.bloom||[.8,.35,.72];P.bloom.strength=b[0];P.bloom.radius=b[1];P.bloom.threshold=b[2];size();request()});   // bloom por modelo: [força, raio, limiar]
+if(norm)normAplica();
 size();frameCam();
-if(mont){if(calm)montFim();else montInicia()}
+if(mont)montFim();   // começa montado; a montagem agora é o fade in pelo botão
 info();
 if(rtCfg&&rtOn&&!(mont&&mont.ativo)){if(controls.autoRotate)setRot(false);rtLiga()}}
 return{show,request,size}}
@@ -645,7 +1052,7 @@ let renderer;
 try{renderer=new THREE.WebGLRenderer({canvas,antialias:true,powerPreference:"high-performance"})}catch(e){throw new Error("webgl")}
 const weak=(navigator.hardwareConcurrency||4)<=4||(navigator.deviceMemory||4)<=2;
 let pr=Math.min(window.devicePixelRatio||1,weak?1.5:2);
-renderer.setPixelRatio(pr);renderer.toneMapping=THREE.NeutralToneMapping;
+renderer.setPixelRatio(pr);renderer.toneMapping=THREE.NeutralToneMapping;renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
 const scene=new THREE.Scene();
 const pm=new THREE.PMREMGenerator(renderer),room=new RoomEnvironment();
 scene.environment=pm.fromScene(room,.04).texture;scene.environmentIntensity=.7;room.dispose();pm.dispose();
@@ -715,12 +1122,13 @@ const loader=new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
 function clear(){imx=null;if(ifx){ifx.dispose();ifx=null}if(!holder)return;scene.remove(holder);holder.traverse(o=>{if(o.isMesh){o.geometry.dispose();(Array.isArray(o.material)?o.material:[o.material]).forEach(m=>{for(const k in m){if(m[k]&&m[k].isTexture)m[k].dispose()}m.dispose()})}});holder=null}
 let iseq=0,ifx=null,imx=null;
 async function show(cfg){
- const meu=++iseq;clear();const leve=weak&&!!cfg.leve;const [gltf,lz]=await Promise.all([loader.loadAsync(leve?cfg.leve:cfg.glb),cfg.luz?carregaLuz(THREE,cfg,leve):null]);
+ const meu=++iseq;clear();const leve=weak&&!!cfg.leve;const ios2=IOS&&!leve&&!!cfg.glbIOS;const lmN=cfg.luzMat&&!leve&&!ios2?Object.keys(cfg.luzMat):[];   // a versão leve não tem os materiais à parte (ex.: a cabeça em alta do Leviathan)
+const [gltf,lz,...lzM]=await Promise.all([loader.loadAsync(leve?cfg.leve:ios2?cfg.glbIOS:cfg.glb),cfg.luz?carregaLuz(THREE,cfg,leve):null,...lmN.map(n=>carregaLuzMat(THREE,cfg.luzMat[n]))]);
  if(meu!==iseq)return;clear();
  const root=gltf.scene,box=new THREE.Box3().setFromObject(root),sz=box.getSize(new THREE.Vector3()),c=box.getCenter(new THREE.Vector3());
  root.position.sub(c);
  if(cfg.material)vestir(THREE,root,cfg.material);
- if(lz)root.traverse(o=>{if(o.isMesh&&o.material.aoMap)comLuz(THREE,o.material,lz,cfg.luz,1.6)});
+ if(lz)luzTodos(THREE,root,cfg,lz,lmN,lzM,1.6);
  const H=cfg.escalaImersa||2.4,k=H/Math.max(sz.x,sz.y,sz.z),wid=Math.max(sz.x,sz.z)*k,dist=cfg.distImersa||Math.max(3,H*1.35,wid*2),plH=.08;
  const h=new THREE.Group();h.add(root);h.scale.setScalar(k);h.position.set(0,plH+sz.y*k/2,-dist);holder=h;scene.add(h);
  const foot=Math.max(sz.x,sz.z)*k;const pr=Math.min(foot*1.3+.2,dist*1.5);plinth.scale.set(pr,1,pr);plinth.position.set(0,.04,-dist);
