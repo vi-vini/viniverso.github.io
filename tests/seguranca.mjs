@@ -64,7 +64,7 @@ console.log("3. Galeria, gameplay, visualizador, ray tracing e imersivo");
  await p.goto(URLB+"#gameplay");await p.waitForTimeout(1500);
  let rt="";for(const id of (process.env.MODELOS||"leviathan,fury").split(",")){await p.goto(URLB+"#modelo-"+id);await espera3d(p);await p.waitForTimeout(2000);
   ok(/triângulos/.test(await p.textContent("#viewer")),`visualizador abre ${id}`);
-  if(!rt&&await p.isVisible("#vrt")){await p.click("#vrt");await p.waitForTimeout(15000);rt=/Ray tracing/.test(await p.textContent("#viewer"))?id:"falhou";await p.click("#vrt");await p.waitForTimeout(500)}}
+  if(!rt&&await p.isVisible("#vrt")){const liga=()=>p.evaluate(()=>document.querySelector("#vrt").click());await liga();await p.waitForTimeout(15000);rt=/Ray tracing/.test(await p.textContent("#viewer"))?id:"falhou";await liga();await p.waitForTimeout(500)}}
  ok(rt&&rt!=="falhou",rt?`ray tracing ligado em ${rt}`:"ray tracing: nenhum modelo da lista tem o botão");
  await p.goto(URLB+"#imerso-"+(process.env.MODELOS||"leviathan").split(",")[0]);await p.waitForTimeout(12000);
  const v=await csp(p);ok(!v.length,"nenhum bloqueio de CSP no 3D"+(v.length?" ("+[...new Set(v)].slice(0,3).join(" | ")+")":""));
