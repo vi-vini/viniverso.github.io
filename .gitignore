@@ -1,0 +1,29 @@
+# Segredos e configurações locais: nunca publicar (o GitHub Pages serve tudo o que está no repositório)
+.env
+.env.*
+*.pem
+*.key
+*.p12
+*.pfx
+id_rsa*
+*.keystore
+credentials*.json
+service-account*.json
+.npmrc
+
+# Dependências e resultados de testes
+node_modules/
+bench/node_modules/
+bench/resultados/
+test-results/
+
+# Arquivos-fonte que não vão para a web (ex.: STL originais das peças impressas)
+*.stl
+*.STL
+*.zip
+
+# Sistema e editores
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
