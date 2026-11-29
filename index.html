@@ -1,4 +1,4 @@
-<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self' data: blob: https://cdn.jsdelivr.net; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'none'; frame-src 'none'"><meta name="referrer" content="strict-origin-when-cross-origin"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval' 'wasm-unsafe-eval' https://cdn.jsdelivr.net/npm/three@0.170.0/ https://cdn.jsdelivr.net/npm/three-mesh-bvh@0.8.3/ https://cdn.jsdelivr.net/npm/three-gpu-pathtracer@0.0.23/; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self' data: blob: https://cdn.jsdelivr.net/npm/three@0.170.0/ https://cdn.jsdelivr.net/npm/three-mesh-bvh@0.8.3/ https://cdn.jsdelivr.net/npm/three-gpu-pathtracer@0.0.23/; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'none'; frame-src 'none'"><meta name="referrer" content="strict-origin-when-cross-origin"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
 <title>Vinícius Fernandes</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/","three/examples/jsm/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/","three-mesh-bvh":"https://cdn.jsdelivr.net/npm/three-mesh-bvh@0.8.3/build/index.module.js","three-gpu-pathtracer":"https://cdn.jsdelivr.net/npm/three-gpu-pathtracer@0.0.23/build/index.module.js"}}</script>
@@ -281,6 +281,7 @@ section h2.gt{color:var(--ink);-webkit-text-stroke:0;font:800 clamp(28px,7.5vw,6
 <p class="lead">Um QR code por modelo, para colar ao lado da escultura impressa. Ele abre o visualizador 3D no celular. Se o endereço do site mudar, troque abaixo e os códigos se atualizam.</p>
 <label for="base">Endereço do site</label>
 <input id="base" type="url" inputmode="url" autocomplete="off" spellcheck="false">
+<p id="qraviso" class="lead" role="alert" style="color:#b00020;font-weight:600" hidden></p>
 <div class="qrgrid" id="qrlist"></div>
 </div></section>
 
@@ -391,7 +392,9 @@ let qrLoad=null;
 function loadQR(){return qrLoad||(qrLoad=new Promise((ok,no)=>{if(window.qrcode)return ok();const e=document.createElement("script");e.src="vendor/qrcode-generator-1.4.4/qrcode.js";e.integrity="sha384-8FWZA6BGMXhsfO+BLtrJK0We6gg5o1JyO8xQm6peWDEUs17ACA5ziE/NIAkl9z2k";e.onload=ok;e.onerror=no;document.head.append(e)}))}
 function renderQR(){
 const inp=$("#base");if(!inp.value){let v="";try{v=localStorage.getItem("siteUrl")||""}catch(e){}inp.value=v||SITE_URL;inp.oninput=renderQR}
-const base=inp.value.trim().split("#")[0];try{localStorage.setItem("siteUrl",base)}catch(e){}
+const av=$("#qraviso");let base=inp.value.trim().split("#")[0],u=null;try{u=new URL(base)}catch(e){}
+if(!u||u.protocol!=="https:"){base=SITE_URL;av.textContent="Endereço inválido (use https://). Os códigos abaixo usam o endereço padrão do site.";av.hidden=false}
+else{const fora=u.origin!==new URL(SITE_URL).origin;av.textContent=fora?"Atenção: estes QR codes apontam para outro domínio ("+u.host+"). Confira antes de imprimir.":"";av.hidden=!fora;try{localStorage.setItem("siteUrl",base)}catch(e){}}
 loadQR().then(()=>{const box=$("#qrlist");box.innerHTML="";
  Object.entries(MODELS).forEach(([id,m])=>{const url=base+"#modelo-"+id;const q=qrcode(0,"M");q.addData(url);q.make();
   const c=document.createElement("div");c.className="qrcard";
