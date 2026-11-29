@@ -568,17 +568,16 @@ const PROF=new THREE.MeshBasicMaterial({colorWrite:false});
 // bloom (começa em meia resolução) e saída com tom filmic. Fica fora em malha, normais e ray tracing.
 let POS=null,posOn=false,posCfg=null;const PELOS=[];
 // renderizador por software (SwiftShader): não desenha em alvo HDR com MSAA, então fica sem
-const SOFT=(()=>{try{const gl=renderer.getContext(),e=gl.getExtension("WEBGL_debug_renderer_info");return /swiftshader|llvmpipe|software/i.test(e?gl.getParameter(e.UNMASKED_RENDERER_WEBGL):"")}catch(_){return false}})();
 async function posPrepara(){if(POS)return POS;const fino=!IOS&&!weak;
- const [{EffectComposer},{RenderPass},{UnrealBloomPass},{OutputPass},GT]=await Promise.all([import("three/addons/postprocessing/EffectComposer.js"),import("three/addons/postprocessing/RenderPass.js"),import("three/addons/postprocessing/UnrealBloomPass.js"),import("three/addons/postprocessing/OutputPass.js"),fino?import("three/addons/postprocessing/GTAOPass.js"):null]);
+ const [{EffectComposer},{RenderPass},{UnrealBloomPass},{OutputPass},GT,{SMAAPass}]=await Promise.all([import("three/addons/postprocessing/EffectComposer.js"),import("three/addons/postprocessing/RenderPass.js"),import("three/addons/postprocessing/UnrealBloomPass.js"),import("three/addons/postprocessing/OutputPass.js"),fino?import("three/addons/postprocessing/GTAOPass.js"):null,import("three/addons/postprocessing/SMAAPass.js")]);
  const sz=renderer.getSize(new THREE.Vector2());
- const comp=new EffectComposer(renderer,new THREE.WebGLRenderTarget(sz.x*pr,sz.y*pr,{type:THREE.HalfFloatType,samples:IOS||SOFT?0:Math.min(4,renderer.capabilities.maxSamples||0)}));
+ const comp=new EffectComposer(renderer,new THREE.WebGLRenderTarget(sz.x*pr,sz.y*pr,{type:THREE.HalfFloatType,samples:0}));
  comp.setPixelRatio(pr);comp.setSize(sz.x,sz.y);comp.addPass(new RenderPass(scene,camera));
  let ao=null;if(GT){ao=new GT.GTAOPass(scene,camera,sz.x*pr,sz.y*pr);ao.blendIntensity=.8;ao.updateGtaoMaterial({radius:.035,distanceExponent:2,thickness:1,scale:1,samples:12});
   // a passada de normais da oclusão não deve ver fogo, fumaça, a sombra falsa nem as cartas de pelo (sairiam como placas)
   const r0=ao.render.bind(ao);ao.render=(...a)=>{const esc=[fx&&fx.grupo,shadow,...PELOS].filter(Boolean),vis=esc.map(o=>o.visible);esc.forEach(o=>o.visible=false);r0(...a);esc.forEach((o,i)=>o.visible=vis[i])};
   comp.addPass(ao)}
- const bloom=new UnrealBloomPass(new THREE.Vector2(sz.x,sz.y),.8,.35,.72);comp.addPass(bloom);comp.addPass(new OutputPass());
+ const bloom=new UnrealBloomPass(new THREE.Vector2(sz.x,sz.y),.8,.35,.72);comp.addPass(bloom);comp.addPass(new OutputPass());comp.addPass(new SMAAPass(sz.x*pr,sz.y*pr));
  POS={comp,bloom,ao};return POS}
 const usaPos=()=>posOn&&POS&&!wire&&!norm;let ENVPT=null,RT=null,rtCfg=false,rtExtra=false,rtUp=true,rtOn=false,EST=null,luzCfg=false,decal=null;const btnRT=$("#vrt"),MAXS=weak?160:600,DN=weak?48:96;
 async function rtSetup(){if(RT)return RT;const PT=await import("three-gpu-pathtracer");const pt=new PT.WebGLPathTracer(renderer);
