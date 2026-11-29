@@ -1,4 +1,4 @@
-<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval' 'wasm-unsafe-eval' https://cdn.jsdelivr.net/npm/three@0.170.0/ https://cdn.jsdelivr.net/npm/three-mesh-bvh@0.8.3/ https://cdn.jsdelivr.net/npm/three-gpu-pathtracer@0.0.23/; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self' data: blob: https://cdn.jsdelivr.net/npm/three@0.170.0/ https://cdn.jsdelivr.net/npm/three-mesh-bvh@0.8.3/ https://cdn.jsdelivr.net/npm/three-gpu-pathtracer@0.0.23/; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'none'; frame-src 'none'"><meta name="referrer" content="strict-origin-when-cross-origin"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
 <title>Vinícius Fernandes</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/","three/examples/jsm/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/","three-mesh-bvh":"https://cdn.jsdelivr.net/npm/three-mesh-bvh@0.8.3/build/index.module.js","three-gpu-pathtracer":"https://cdn.jsdelivr.net/npm/three-gpu-pathtracer@0.0.23/build/index.module.js"}}</script>
@@ -324,6 +324,7 @@ section h2.gt{color:var(--ink);-webkit-text-stroke:0;font:800 clamp(28px,7.5vw,6
 <p class="lead">Um QR code por modelo, para colar ao lado da escultura impressa. Ele abre o visualizador 3D no celular. Se o endereço do site mudar, troque abaixo e os códigos se atualizam.</p>
 <label for="base">Endereço do site</label>
 <input id="base" type="url" inputmode="url" autocomplete="off" spellcheck="false">
+<p id="qraviso" class="lead" role="alert" style="color:#b00020;font-weight:600" hidden></p>
 <div class="qrgrid" id="qrlist"></div>
 </div></section>
 
@@ -350,7 +351,9 @@ const PRODUCTS=[
 ];
 const $=s=>document.querySelector(s),brl=v=>"R$ "+v.toLocaleString("pt-BR");
 let cart={},filter="Tudo";
-try{cart=JSON.parse(localStorage.getItem("cart")||"{}")}catch(e){}
+// o carrinho salvo vem do navegador: aceita só itens do catálogo e quantidades inteiras (1 a 99); o resto é descartado
+function carrinhoValido(c){const o={};if(c&&typeof c==="object"&&!Array.isArray(c))for(const [k,v] of Object.entries(c)){const n=Math.floor(Number(v));if(n>=1&&PRODUCTS.some(p=>p.id===k))o[k]=Math.min(n,99)}return o}
+try{cart=carrinhoValido(JSON.parse(localStorage.getItem("cart")||"{}"))}catch(e){cart={}}
 const save=()=>{try{localStorage.setItem("cart",JSON.stringify(cart))}catch(e){}};
 function tabs(){const ks=["Tudo",...new Set(PRODUCTS.map(p=>p.k))];$("#tabs").innerHTML=ks.map(k=>`<button aria-pressed="${k===filter}" data-k="${k}">${k}</button>`).join("")}
 function grid(){$("#grid").innerHTML=PRODUCTS.filter(p=>filter==="Tudo"||p.k===filter).map(p=>`<article class="item"><a class="thumb" href="#galeria-${p.id}" aria-label="Ver fotos de ${p.t}"><img src="${p.img}" alt="${p.t}" loading="lazy"></a><div><small>${p.k}</small><h3>${p.t}</h3><p>${p.d}</p></div><div class="buy"><span class="price">${p.p?brl(p.p):"Sob consulta"}</span><span class="btns">${p.m?`<a class="add view" href="#modelo-${p.m}">Ver em 3D</a><a class="add view" href="#imerso-${p.m}">Ver Imerso</a>`:""}<button class="add" data-id="${p.id}">${p.p?"Adicionar":"Pedir orçamento"}</button></span></div></article>`).join("")}
@@ -360,14 +363,14 @@ $("#total").textContent=brl(ids.reduce((a,i)=>a+(PRODUCTS.find(x=>x.id===i).p||0
 function drawer(o){const d=$("#drawer");d.classList.toggle("open",o);d.setAttribute("aria-hidden",!o)}
 document.addEventListener("click",e=>{const t=e.target;
 if(t.dataset.k){filter=t.dataset.k;tabs();grid()}
-if(t.dataset.id){cart[t.dataset.id]=(cart[t.dataset.id]||0)+1;render();drawer(true)}
+if(t.dataset.id){cart[t.dataset.id]=Math.min(99,(cart[t.dataset.id]||0)+1);render();drawer(true)}
 if(t.dataset.rm){delete cart[t.dataset.rm];render()}});
 $("#open").onclick=()=>drawer(true);$("#close").onclick=()=>drawer(false);
 $("#send").onclick=()=>{const ids=Object.keys(cart);if(!ids.length){$("#items").innerHTML="<p><b>Adicione ao menos um item ao carrinho.</b></p>";return}
 const lines=ids.map(i=>{const p=PRODUCTS.find(x=>x.id===i);return `• ${cart[i]}× ${p.t} (${p.p?brl(p.p*cart[i]):"sob consulta"})`});
 const msg=`Olá, Vinícius! Sou ${$("#who").value||"(nome)"} e quero fazer este pedido:\n${lines.join("\n")}\nTotal: ${$("#total").textContent}`;
-window.open(`https://wa.me/${WA}?text=${encodeURIComponent(msg)}`,"_blank")};
-$("#msg").onsubmit=e=>{e.preventDefault();window.open(`https://wa.me/${WA}?text=${encodeURIComponent("Olá, Vinícius! Sou "+$("#nm").value+". "+$("#tx").value)}`,"_blank")};
+window.open(`https://wa.me/${WA}?text=${encodeURIComponent(msg)}`,"_blank","noopener")};
+$("#msg").onsubmit=e=>{e.preventDefault();window.open(`https://wa.me/${WA}?text=${encodeURIComponent("Olá, Vinícius! Sou "+$("#nm").value+". "+$("#tx").value)}`,"_blank","noopener")};
 /* MODELS: um item por modelo 3D. glb = arquivo .glb publicado junto da página. Aqui ele leva o sufixo .wasm só porque a hospedagem de artefatos não serve .glb; num domínio próprio use .glb puro. Prefira arquivos comprimidos com meshopt. */
 const MODELS={
 "escultura-cav":{titulo:"Escultura anatômica",sub:"Modelo digital · polipintura do ZBrush",zoom:.86,glb:"modelos/escultura-cav.glb.wasm",leve:"modelos/escultura-cav-leve.glb.wasm",rt:true,pos:true,tom:"aces",sombra:true,bloom:[.15,.3,1.6],escalaImersa:1.95,camera:{az:-14,el:8,zoom:.86,mira:.50}},
@@ -417,23 +420,26 @@ const GPV=["video/gameplay-1.mp4","video/gameplay-2.mp4"];let gpi=-1;
 function gpLoad(i,play){const v=$("#gpv");if(gpi!==i){gpi=i;v.src=GPV[i]}$("#gp1").className=i===0?"btn":"btn alt";$("#gp2").className=i===1?"btn":"btn alt";if(play)v.play().catch(()=>{})}
 function gpPause(){const v=document.querySelector("#gpv");if(v)v.pause()}
 function gpInit(){const v=$("#gpv");if(!v.dataset.ok){v.dataset.ok=1;$("#gp1").onclick=()=>gpLoad(0,true);$("#gp2").onclick=()=>gpLoad(1,true);v.addEventListener("ended",()=>{if(gpi===0)gpLoad(1,true)})}if(gpi<0)gpLoad(0,false)}
+const modeloDe=id=>Object.prototype.hasOwnProperty.call(MODELS,id)?MODELS[id]:undefined;
 function route(){
-const h=decodeURIComponent(location.hash.slice(1));
+let h="";try{h=decodeURIComponent(location.hash.slice(1))}catch(e){}   // hash malformado (ex.: %E0%A4%A) vira a página inicial
 const isM=h.startsWith("modelo-"),isI=h.startsWith("imerso-"),isQ=h==="qr-codes",isG=h.startsWith("galeria-"),isP=h==="gameplay";
 $("#site").hidden=isM||isI||isQ||isG||isP;$("#gameplay").hidden=!isP;if(!isP)gpPause();$("#viewer").hidden=!isM;$("#imerso").hidden=!isI;$("#qrview").hidden=!isQ;$("#galeria").hidden=!isG;if(!isG){const vv=document.querySelector("#gal video");if(vv)vv.pause()}
 if(isP){if(window.visualizador3d)window.visualizador3d.close();if(window.imersivo)window.imersivo.close();gpInit();window.scrollTo(0,0)}
-else if(isM){const id=h.slice(7);if(window.imersivo)window.imersivo.close();if(window.visualizador3d)window.visualizador3d.open(id,MODELS[id])}
-else if(isI){const id=h.slice(7);if(window.visualizador3d)window.visualizador3d.close();if(window.imersivo)window.imersivo.open(id,MODELS[id])}
+else if(isM){const id=h.slice(7);if(window.imersivo)window.imersivo.close();if(window.visualizador3d)window.visualizador3d.open(id,modeloDe(id))}
+else if(isI){const id=h.slice(7);if(window.visualizador3d)window.visualizador3d.close();if(window.imersivo)window.imersivo.open(id,modeloDe(id))}
 else{if(window.visualizador3d)window.visualizador3d.close();if(window.imersivo)window.imersivo.close();
  if(isQ)renderQR();
  else if(isG){ensureSite();renderGallery(h.slice(8));window.scrollTo(0,0)}
  else{ensureSite();const el=h&&document.getElementById(h);if(el)el.scrollIntoView();else window.scrollTo(0,0)}}}
 addEventListener("hashchange",route);
 let qrLoad=null;
-function loadQR(){return qrLoad||(qrLoad=new Promise((ok,no)=>{if(window.qrcode)return ok();const e=document.createElement("script");e.src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js";e.onload=ok;e.onerror=no;document.head.append(e)}))}
+function loadQR(){return qrLoad||(qrLoad=new Promise((ok,no)=>{if(window.qrcode)return ok();const e=document.createElement("script");e.src="vendor/qrcode-generator-1.4.4/qrcode.js";e.integrity="sha384-8FWZA6BGMXhsfO+BLtrJK0We6gg5o1JyO8xQm6peWDEUs17ACA5ziE/NIAkl9z2k";e.onload=ok;e.onerror=no;document.head.append(e)}))}
 function renderQR(){
 const inp=$("#base");if(!inp.value){let v="";try{v=localStorage.getItem("siteUrl")||""}catch(e){}inp.value=v||SITE_URL;inp.oninput=renderQR}
-const base=inp.value.trim().split("#")[0];try{localStorage.setItem("siteUrl",base)}catch(e){}
+const av=$("#qraviso");let base=inp.value.trim().split("#")[0],u=null;try{u=new URL(base)}catch(e){}
+if(!u||u.protocol!=="https:"){base=SITE_URL;av.textContent="Endereço inválido (use https://). Os códigos abaixo usam o endereço padrão do site.";av.hidden=false}
+else{const fora=u.origin!==new URL(SITE_URL).origin;av.textContent=fora?"Atenção: estes QR codes apontam para outro domínio ("+u.host+"). Confira antes de imprimir.":"";av.hidden=!fora;try{localStorage.setItem("siteUrl",base)}catch(e){}}
 loadQR().then(()=>{const box=$("#qrlist");box.innerHTML="";
  Object.entries(MODELS).forEach(([id,m])=>{const url=base+"#modelo-"+id;const q=qrcode(0,"M");q.addData(url);q.make();
   const c=document.createElement("div");c.className="qrcard";
