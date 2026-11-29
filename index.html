@@ -58,6 +58,27 @@ nav.top a::before{content:"✶ ";font-weight:400}
 .btn:hover{background:var(--sun);color:var(--dark)}
 .btn.alt{background:transparent;color:var(--ink)}
 
+/* vitrine: giros em vídeo que continuam rodando enquanto o visualizador carrega */
+.vgrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+@media (max-width:640px){.vgrid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}}
+.vloop{display:flex;flex-direction:column;gap:2px;color:var(--ink);font-weight:400}
+.vloop:hover{background:none;color:var(--ink)}
+.vloop .vbox{display:block;aspect-ratio:1;border:2px solid var(--ink);background:var(--dark) center/cover no-repeat;overflow:hidden}
+.vloop video{width:100%;height:100%;object-fit:cover;display:block}
+.vloop:hover .vbox,.vloop:focus-visible .vbox{border-color:var(--sun)}
+.vloop b{font:800 17px/1.1 var(--wide);font-stretch:112%;margin-top:6px}
+.vloop small{font-size:14px;opacity:.85}
+.vjogos{display:flex;flex-wrap:wrap;gap:10px;margin:18px 0 0}
+#vcarrega{position:fixed;inset:0;z-index:40;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;background:radial-gradient(ellipse at 50% 55%,var(--paper) 0%,var(--dark) 78%);color:var(--ink);transition:opacity .6s ease}
+#vcarrega.sai{opacity:0;pointer-events:none}
+#vcarrega video{width:min(86vw,72vh,640px);aspect-ratio:1;object-fit:cover;background:var(--dark);transform:scale(.6);opacity:.4;transition:transform .45s cubic-bezier(.2,.8,.2,1),opacity .45s}
+#vcarrega.ok video{transform:none;opacity:1}
+#vcarrega b{font:800 clamp(20px,5vw,30px)/1 var(--wide);font-stretch:125%;text-align:center;padding-inline:16px}
+#vcarrega p{margin:0;font-size:15px}
+#vcarrega i{display:block;width:min(240px,60vw);height:3px;background:rgba(255,255,255,.25);overflow:hidden}
+#vcarrega i::after{content:"";display:block;width:35%;height:100%;background:var(--sun);animation:vcbar 1.1s ease-in-out infinite}
+@keyframes vcbar{from{transform:translateX(-100%)}to{transform:translateX(290%)}}
+@media (prefers-reduced-motion:reduce){#vcarrega video{transition:none}#vcarrega i::after{animation:none;width:100%}}
 section{border-top:2px solid var(--ink);padding-block:34px 44px}
 section h2{margin:0 0 6px;font:300 clamp(46px,14vw,112px)/.92 var(--wide);font-stretch:125%;color:transparent;-webkit-text-stroke:1.5px var(--ink);letter-spacing:-.02em}
 .lead{max-width:60ch;margin:6px 0 22px;font-size:16px}
@@ -196,7 +217,7 @@ section h2.gt{color:var(--ink);-webkit-text-stroke:0;font:800 clamp(28px,7.5vw,6
 </div></div>
 
 <div class="in">
-<nav class="top" aria-label="Seções"><span class="sp"></span><a href="#loja">loja</a><a href="#trabalhos">trabalhos</a><a href="#exposicoes">exposições</a><a href="#contato">contato</a><button class="cartbtn" id="open" aria-label="Abrir carrinho">Carrinho (<span id="n">0</span>)</button></nav>
+<nav class="top" aria-label="Seções"><span class="sp"></span><a href="#visualizadores">em 3D</a><a href="#loja">loja</a><a href="#trabalhos">trabalhos</a><a href="#exposicoes">exposições</a><a href="#contato">contato</a><button class="cartbtn" id="open" aria-label="Abrir carrinho">Carrinho (<span id="n">0</span>)</button></nav>
 
 <div class="hero">
 <p class="outline">ARTISTA 3D</p>
@@ -209,6 +230,20 @@ section h2.gt{color:var(--ink);-webkit-text-stroke:0;font:800 clamp(28px,7.5vw,6
 <div class="btnrow"><a class="btn" href="#loja">Ver a loja</a><a class="btn alt" href="#trabalhos">Ver trabalhos</a><a class="btn alt" href="#gameplay">Ver gameplay em VR</a><a class="btn alt" href="quatro-momentos/">Jogar Quatro Momentos</a></div>
 </div>
 </div>
+
+<section id="visualizadores" class="vitrine"><div class="in">
+<h2>EM 3D</h2>
+<p class="lead">Toque numa obra para abrir o visualizador 3D. O giro continua na tela enquanto o modelo carrega.</p>
+<div class="vgrid">
+<a class="vloop" href="#modelo-fury" data-id="fury"><span class="vbox"><video muted loop playsinline preload="none" poster="video/loop-fury.jpg" data-src="video/loop-fury.mp4" aria-hidden="true"></video></span><b>The Fury</b><small>fogo e fumaça · pelo com balanço</small></a>
+<a class="vloop" href="#modelo-leviathan" data-id="leviathan"><span class="vbox"><video muted loop playsinline preload="none" poster="video/loop-leviathan.jpg" data-src="video/loop-leviathan.mp4" aria-hidden="true"></video></span><b>Leviathan</b><small>ray tracing · pintura · textura</small></a>
+<a class="vloop" href="#modelo-escultura-cav" data-id="escultura-cav"><span class="vbox"><video muted loop playsinline preload="none" poster="video/loop-escultura-cav.jpg" data-src="video/loop-escultura-cav.mp4" aria-hidden="true"></video></span><b>Escultura anatômica</b><small>polipintura do ZBrush</small></a>
+<a class="vloop" href="#modelo-clara-camarao" data-id="clara-camarao"><span class="vbox"><video muted loop playsinline preload="none" poster="video/loop-clara-camarao.jpg" data-src="video/loop-clara-camarao.mp4" aria-hidden="true"></video></span><b>Clara Camarão</b><small>10 peças de impressão</small></a>
+<a class="vloop" href="#modelo-felipe-camarao" data-id="felipe-camarao"><span class="vbox"><video muted loop playsinline preload="none" poster="video/loop-felipe-camarao.jpg" data-src="video/loop-felipe-camarao.mp4" aria-hidden="true"></video></span><b>Felipe Camarão</b><small>escultura impressa</small></a>
+<a class="vloop" href="#modelo-felipe-clara" data-id="felipe-clara"><span class="vbox"><video muted loop playsinline preload="none" poster="video/loop-felipe-clara.jpg" data-src="video/loop-felipe-clara.mp4" aria-hidden="true"></video></span><b>Felipe e Clara Camarão</b><small>As Cartas</small></a>
+</div>
+<p class="vjogos"><a class="btn alt" href="quatro-momentos/">Jogar Quatro Momentos</a><a class="btn alt" href="#gameplay">Ver gameplay em VR</a></p>
+</div></section>
 
 <section id="loja"><div class="in">
 <h2>LOJA</h2>
@@ -318,6 +353,31 @@ section h2.gt{color:var(--ink);-webkit-text-stroke:0;font:800 clamp(28px,7.5vw,6
 
 <section id="galeria" hidden><div class="in" id="gal"></div></section>
 
+<script>
+/* Vitrine: os giros só tocam quando aparecem na tela; o clique leva o giro para a tela cheia e ele segue rodando até o visualizador avisar que carregou. */
+{const calmo=matchMedia("(prefers-reduced-motion: reduce)").matches,economia=navigator.connection&&navigator.connection.saveData;
+ const vids=[...document.querySelectorAll(".vloop video")];
+ const liga=v=>{if(calmo||economia)return;if(!v.src)v.src=v.dataset.src;const p=v.play();if(p)p.catch(()=>{})};
+ if("IntersectionObserver" in window){const io=new IntersectionObserver(es=>{for(const e of es){if(e.isIntersecting)liga(e.target);else e.target.pause()}},{rootMargin:"120px"});vids.forEach(v=>io.observe(v))}else vids.forEach(liga);
+ let ov=null;
+ const fecha=(rapido)=>{if(!ov)return;const o=ov;ov=null;if(rapido)o.remove();else{o.classList.add("sai");setTimeout(()=>o.remove(),650)}};
+ addEventListener("visualizador:pronto",()=>fecha(false));
+ addEventListener("visualizador:erro",()=>fecha(true));
+ addEventListener("hashchange",()=>{if(!location.hash.startsWith("#modelo-")){window.__daVitrine=false;fecha(true)}});
+ document.querySelectorAll(".vloop").forEach(a=>a.addEventListener("click",e=>{
+  if(e.metaKey||e.ctrlKey||e.shiftKey||e.button)return;e.preventDefault();fecha(true);
+  const src=a.querySelector("video"),v=document.createElement("video");
+  ov=document.createElement("div");ov.id="vcarrega";ov.setAttribute("role","status");
+  v.muted=true;v.loop=true;v.playsInline=true;v.setAttribute("aria-hidden","true");v.poster=src.poster;v.src=src.dataset.src;
+  const t=src.currentTime||0;v.addEventListener("loadedmetadata",()=>{try{v.currentTime=t}catch(_){}},{once:true});
+  const b=document.createElement("b");b.textContent=a.querySelector("b").textContent;
+  const p=document.createElement("p");p.textContent="Carregando o modelo…";
+  ov.append(v,b,p,document.createElement("i"));document.body.append(ov);
+  if(!calmo){const q=v.play();if(q)q.catch(()=>{})}
+  requestAnimationFrame(()=>requestAnimationFrame(()=>ov&&ov.classList.add("ok")));
+  window.__daVitrine=true;location.hash="modelo-"+a.dataset.id}));
+}
+</script>
 <section id="qrview" hidden><div class="in">
 <p><a href="#loja">← Voltar ao site</a></p>
 <h2>QR CODES</h2>
@@ -531,9 +591,9 @@ function materialDe(THREE,nome){if(IOS){const c={"pla-vermelho":[0xa60935,0,.38]
  if(nome==="pla-cobre")return new THREE.MeshPhysicalMaterial({color:0xa8643a,metalness:.55,roughness:.38,clearcoat:.2,clearcoatRoughness:.35});
  if(nome==="pla-creme")return new THREE.MeshPhysicalMaterial({color:0xd8c6a8,metalness:0,roughness:.5});
  if(nome==="pla-bege")return new THREE.MeshPhysicalMaterial({color:0xc89770,metalness:0,roughness:.5});return null}
-function voltar(sel,cfg){const a=document.querySelector(sel+" .vback");if(cfg&&cfg.voltar){a.href=cfg.voltar;a.textContent="← Início"}else{a.href="#loja";a.textContent="← Loja"}}
+function voltar(sel,cfg){const a=document.querySelector(sel+" .vback");if(window.__daVitrine){a.href="#visualizadores";a.textContent="← Início"}else if(cfg&&cfg.voltar){a.href=cfg.voltar;a.textContent="← Início"}else{a.href="#loja";a.textContent="← Loja"}}
 let S=null,active=false;
-function status(msg,retry){const el=$("#vstatus");el.hidden=!msg;el.replaceChildren();if(!msg)return;const p=document.createElement("span");p.textContent=msg;el.append(p);if(retry){const b=document.createElement("button");b.className="add";b.type="button";b.textContent="Tentar de novo";b.onclick=retry;el.append(b)}}
+function status(msg,retry){const el=$("#vstatus");el.hidden=!msg;el.replaceChildren();if(!msg)return;if(retry||/não existe/.test(msg))dispatchEvent(new Event("visualizador:erro"));const p=document.createElement("span");p.textContent=msg;el.append(p);if(retry){const b=document.createElement("button");b.className="add";b.type="button";b.textContent="Tentar de novo";b.onclick=retry;el.append(b)}}
 async function init(){
 const [THREE,{OrbitControls},{RoomEnvironment},{GLTFLoader},{MeshoptDecoder}]=await Promise.all([import("three"),import("three/addons/controls/OrbitControls.js"),import("three/addons/environments/RoomEnvironment.js"),import("three/addons/loaders/GLTFLoader.js"),import("three/addons/libs/meshopt_decoder.module.js")]);
 const canvas=$("#stage"),host=$("#viewer");
@@ -1039,7 +1099,7 @@ if(!cfg){status("Este modelo não existe. Volte à loja e escolha outro.");retur
 try{status("Carregando o modelo…");
 if(!S){try{S=await init()}catch(e){console.error("visualizador:",e);status(e.message==="webgl"?"Este aparelho ou navegador não conseguiu iniciar o gráfico 3D. Tente abrir o link no Chrome ou no Safari.":"Não foi possível carregar o visualizador. Verifique a conexão e tente de novo.",()=>window.visualizador3d.open(id,cfg));return}}
 if(!active)return;
-await S.show(cfg);if(!active)return;status("");$("#vhint").hidden=false;S.size();S.request()}
+await S.show(cfg);if(!active)return;status("");$("#vhint").hidden=false;S.size();S.request();dispatchEvent(new CustomEvent("visualizador:pronto",{detail:id}))}
 catch(e){console.error("modelo:",e);status("Não foi possível carregar o arquivo do modelo. Tente de novo em instantes.",()=>window.visualizador3d.open(id,cfg))}},
 close(){active=false}};
 /* Modo imersivo: ambiente virtual, objeto em escala grande à frente, câmera controlada pelo giroscópio (ou pelo dedo). */
