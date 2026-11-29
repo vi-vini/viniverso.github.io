@@ -187,3 +187,13 @@ Feita por um revisor separado, que não acompanhou a produção das correções,
 | 13 | Conflito de `.gitignore` ao mesclar a `lab-gpt` | INFORMATIONAL | Registrado na seção 4 |
 
 Não conferido pela revisão: a lista HSTS do `github.io`.
+
+## 8. Integração publicada
+
+Em 29/11/2026, a `main` recebeu, numa branch de integração (`integra`), as branches `normais`, `escultura-visual`, `leviathan-vc` e `seguranca`, sem conflitos. A `metaverso` ficou de fora porque ainda não tem a build do jogo.
+
+No resultado da integração, antes de publicar:
+
+- `tests/seguranca.mjs` com `MODELOS=leviathan,fury,escultura-cav,clara-camarao,felipe-camarao,felipe-clara`: todos os itens passaram, com os 6 visualizadores abrindo, ray tracing no Leviathan, imersivo, nenhuma violação de CSP e nenhum erro de script;
+- teste da Pintura (no computador e no iPhone simulados): menu visível e sem erros; fora do artefato do Claude, a pintura avisa que não pode ser guardada;
+- teste do jiggle do Fury: sem erros.
