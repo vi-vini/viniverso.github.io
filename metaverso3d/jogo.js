@@ -7,6 +7,8 @@ import { computeBoundsTree, acceleratedRaycast } from "three-mesh-bvh";
 import { criarEnxame } from "./fx/enxame.js";
 import { criarLava } from "./fx/a1-lava.js";
 import { criarPlasma } from "./fx/a2-plasma.js";
+import { criarCampoDeForca } from "./fx/a3-campo.js";
+import { criarAgua } from "./fx/a4-agua.js";
 const animados = []; // funções atualizar(t) de efeitos
 
 THREE.BufferGeometry.prototype.computeBoundsTree = computeBoundsTree;
@@ -131,8 +133,10 @@ function prepararMundo(raiz) {
       }
     }
     // efeitos escritos pelo gpt-oss (IA local), trocados pelo nome do material da Unity
-    if (/^lava/i.test(ms[0].name) || /^plasma/i.test(ms[0].name)) {
-      const fx = /^lava/i.test(ms[0].name) ? criarLava(ms[0]) : criarPlasma(ms[0]);
+    const nm = ms[0].name || "";
+    if (/^(lava|plasma|force field|lowpolywater)/i.test(nm)) {
+      const fx = /^lava/i.test(nm) ? criarLava(ms[0]) : /^plasma/i.test(nm) ? criarPlasma(ms[0]) : /^force/i.test(nm) ? criarCampoDeForca(ms[0]) : criarAgua(ms[0]);
+      if (/^force/i.test(nm) && fx.material.uniforms) { fx.material.uniforms.baseColor.value.multiplyScalar(0.18); fx.material.uniforms.fresnelColor.value.multiplyScalar(0.6); }
       o.material = fx.material; animados.push(fx.atualizar);
     }
     for (const m of ms) {
