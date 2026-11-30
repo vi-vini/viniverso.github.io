@@ -104,7 +104,11 @@ async function iniciar() {
   prepararMundo(mundo.scene);
   prepararAvatares(avs.scene);
   // enxame de borboletas com VAT (OpenVAT do projeto Unity): todas numa única chamada de desenho
-  criarEnxame({ quantidade: TOQUE_TELA ? 250 : 500, centro: new THREE.Vector3(-150, -52, 185), raio: 28, altura: [1.5, 12], tamanho: 0.45 })
+  criarEnxame({ quantidade: TOQUE_TELA ? 400 : 800, raio: 14, altura: [0.8, 9], tamanho: 0.45,
+    // pontos onde a cena Unity tem borboletas (armadura borboleta), mais o entorno das letras
+    centros: [[-150, -52, 185], [-150, -52, 185], [-26, 0.2, 77.1], [-118, 1.5, 26.5], [-131.9, -4.3, 37.5], [-26, 0.2, 41.7], [-131.8, -48.3, 155.4],
+      [-77, -4.3, 77.1], [-132.7, -4.3, 77.1], [-131.8, -48.3, 199.3], [-65.9, -52.1, 259.7], [-63.3, -2.6, 71.4], [-47.5, 0.2, 66.3], [-131.8, -48.3, 259.7], [-102.1, -52.1, 259.7]]
+      .map((v) => new THREE.Vector3(...v)) })
     .then((E) => { cena.add(E.malha); animados.push(E.atualizar); })
     .catch((e) => console.warn("enxame", e));
   $("cargaTexto").textContent = "pronto";

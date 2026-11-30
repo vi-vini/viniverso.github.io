@@ -5,7 +5,7 @@ import { FBXLoader } from "three/addons/loaders/FBXLoader.js";
 import { EXRLoader } from "three/addons/loaders/EXRLoader.js";
 import { materialVAT, geometriaVAT, texturaDados, centralizarVAT } from "./vat.js";
 
-export async function criarEnxame({ pasta = "dados/vat/", quantidade = 300, centro = new THREE.Vector3(), raio = 25, altura = [1, 8], tamanho = 0.35, atlas = null } = {}) {
+export async function criarEnxame({ pasta = "dados/vat/", quantidade = 300, centro = new THREE.Vector3(), centros = null, raio = 25, altura = [1, 8], tamanho = 0.35, atlas = null } = {}) {
   const [fbx, exr, nrm, info] = await Promise.all([
     new FBXLoader().loadAsync(pasta + "borboleta.fbx"),
     new EXRLoader().loadAsync(pasta + "borboleta_vat.exr"),
@@ -32,14 +32,15 @@ export async function criarEnxame({ pasta = "dados/vat/", quantidade = 300, cent
   for (let i = 0; i < quantidade; i++) {
     fases[i * 2] = Math.random() * R.Frames; fases[i * 2 + 1] = 0.8 + Math.random() * 0.5;
     par.push({ a: Math.random() * 6.28, b: Math.random() * 6.28, c: Math.random() * 6.28, f1: 0.05 + Math.random() * 0.08, f2: 0.07 + Math.random() * 0.1, f3: 0.2 + Math.random() * 0.3,
-      r: raio * (0.3 + Math.random() * 0.7), h: altura[0] + Math.random() * (altura[1] - altura[0]) });
+      r: raio * (0.3 + Math.random() * 0.7), h: altura[0] + Math.random() * (altura[1] - altura[0]),
+      c0: centros ? centros[i % centros.length] : centro });
   }
   geo.setAttribute("vatFase", new THREE.InstancedBufferAttribute(fases, 2));
   const m = new THREE.Matrix4(), p = new THREE.Vector3(), p2 = new THREE.Vector3(), q = new THREE.Quaternion(), e = new THREE.Euler(), s = new THREE.Vector3(1, 1, 1);
   const pos = (o, t, out) => out.set(
-    centro.x + Math.sin(o.a + t * o.f1) * o.r + Math.sin(o.c + t * o.f2 * 2.3) * o.r * 0.25,
-    centro.y + o.h + Math.sin(o.b + t * o.f3) * 0.8,
-    centro.z + Math.cos(o.a + t * o.f1 * 1.3) * o.r + Math.cos(o.b + t * o.f2 * 1.7) * o.r * 0.25);
+    o.c0.x + Math.sin(o.a + t * o.f1) * o.r + Math.sin(o.c + t * o.f2 * 2.3) * o.r * 0.25,
+    o.c0.y + o.h + Math.sin(o.b + t * o.f3) * 0.8,
+    o.c0.z + Math.cos(o.a + t * o.f1 * 1.3) * o.r + Math.cos(o.b + t * o.f2 * 1.7) * o.r * 0.25);
   function atualizar(t) {
     V.atualizar(t);
     for (let i = 0; i < quantidade; i++) {
