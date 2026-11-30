@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#120c1c">
+<title>Metaverso V</title>
+<link rel="stylesheet" href="estilo.css">
+<script type="importmap">{"imports":{
+  "three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+  "three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/",
+  "three-mesh-bvh":"https://cdn.jsdelivr.net/npm/three-mesh-bvh@0.8.3/build/index.module.js"}}</script>
+</head>
+<body>
+<canvas id="tela"></canvas>
+
+<!-- carregando -->
+<div id="carga" class="camada visivel">
+  <div class="marca">METAVERSO <span>V</span></div>
+  <div class="barra"><i id="cargaBarra"></i></div>
+  <div id="cargaTexto" class="miudo">carregando o mundo…</div>
+</div>
+
+<!-- toque aqui -->
+<button id="toque" class="camada" aria-label="Toque aqui para começar">
+  <span class="anel"></span><span class="rotulo">TOQUE AQUI</span>
+</button>
+<button id="pular" class="pilula camada" aria-label="Pular introdução">pular ›</button>
+
+<!-- seleção de personagem -->
+<section id="selecao" class="camada" aria-label="Escolha seu personagem">
+  <header class="sel-topo">
+    <div class="miudo">ESCOLHA SEU PERSONAGEM</div>
+  </header>
+  <div class="sel-palco" id="palco" aria-hidden="true"></div>
+  <div class="sel-painel">
+    <div class="sel-nav">
+      <button class="seta" id="antes" aria-label="Anterior">‹</button>
+      <div class="sel-nome"><h1 id="nomeAvatar">—</h1><p id="descAvatar"></p></div>
+      <button class="seta" id="depois" aria-label="Próximo">›</button>
+    </div>
+    <div class="pontos" id="pontos"></div>
+    <button class="botao" id="escolher">ENTRAR</button>
+  </div>
+</section>
+
+<!-- jogo -->
+<div id="hud" class="camada">
+  <button class="pilula" id="trocar">personagem</button>
+  <div class="dica miudo" id="dica"></div>
+</div>
+<div id="analogico" class="camada"><i></i></div>
+<button id="botaoPulo" class="camada" aria-label="Pular">⤒</button>
+
+<script type="module" src="jogo.js"></script>
+</body>
+</html>
