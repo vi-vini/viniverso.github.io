@@ -4,6 +4,10 @@ import * as THREE from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js";
 import { computeBoundsTree, acceleratedRaycast } from "three-mesh-bvh";
+import { criarEnxame } from "./fx/enxame.js";
+import { criarLava } from "./fx/a1-lava.js";
+import { criarPlasma } from "./fx/a2-plasma.js";
+const animados = []; // funções atualizar(t) de efeitos
 
 THREE.BufferGeometry.prototype.computeBoundsTree = computeBoundsTree;
 THREE.Mesh.prototype.raycast = acceleratedRaycast;
@@ -97,6 +101,10 @@ async function iniciar() {
   intro = dadosIntro;
   prepararMundo(mundo.scene);
   prepararAvatares(avs.scene);
+  // enxame de borboletas com VAT (OpenVAT do projeto Unity): todas numa única chamada de desenho
+  criarEnxame({ quantidade: TOQUE_TELA ? 250 : 500, centro: new THREE.Vector3(-150, -52, 185), raio: 28, altura: [1.5, 12], tamanho: 0.45 })
+    .then((E) => { cena.add(E.malha); animados.push(E.atualizar); })
+    .catch((e) => console.warn("enxame", e));
   $("cargaTexto").textContent = "pronto";
   $("carga").classList.remove("visivel");
 
@@ -121,6 +129,11 @@ function prepararMundo(raiz) {
         for (let i = 0; i < n.count; i += 97) soma += n.getY(i);
         if (soma < 0) { const ix = g.index.array; for (let i = 0; i < ix.length; i += 3) { const t = ix[i + 1]; ix[i + 1] = ix[i + 2]; ix[i + 2] = t; } g.index.needsUpdate = true; g.computeVertexNormals(); }
       }
+    }
+    // efeitos escritos pelo gpt-oss (IA local), trocados pelo nome do material da Unity
+    if (/^lava/i.test(ms[0].name) || /^plasma/i.test(ms[0].name)) {
+      const fx = /^lava/i.test(ms[0].name) ? criarLava(ms[0]) : criarPlasma(ms[0]);
+      o.material = fx.material; animados.push(fx.atualizar);
     }
     for (const m of ms) {
       if (m.alphaTest > 0 || m.transparent) m.side = THREE.DoubleSide;
@@ -399,6 +412,7 @@ function quadro() {
     if (estado !== "intro") { cam.rotateY(Math.sin(t * 0.35) * 0.012); cam.rotateX(Math.sin(t * 0.5) * 0.006); }
   }
   if (estado === "jogo") atualizarJogo(dt);
+  for (const a of animados) a(t);
   r.render(cena, cam);
   if (estado === "selecao") {
     popPalco += (1 - popPalco) * Math.min(1, dt * 10);
