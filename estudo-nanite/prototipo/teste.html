@@ -1,0 +1,14 @@
+<!doctype html><html><body style="margin:0"><script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js"}}</script>
+<script>window.onerror=(m)=>{window.__err=m;window.__ok=1};setTimeout(()=>{window.__ok=1},60000)</script><script type="module">
+import * as THREE from "three";import {MalhaLOD} from "./lodClusters.js";
+const r=new THREE.WebGLRenderer({antialias:true});r.setSize(innerWidth,innerHeight);document.body.appendChild(r.domElement);
+const cena=new THREE.Scene();cena.background=new THREE.Color('#c4b3c2');cena.add(new THREE.HemisphereLight('#fff','#776',1.4));const s=new THREE.DirectionalLight('#fff',2);s.position.set(2,3,1);cena.add(s);
+const cam=new THREE.PerspectiveCamera(55,innerWidth/innerHeight,0.1,8000);
+const J=await (await fetch('terreno.json')).json();const buf=await (await fetch('terreno.bin')).arrayBuffer();
+let o=0;const tk=(T,n)=>{const a=new T(buf,o,n);o+=n*T.BYTES_PER_ELEMENT;return a};
+const dados={posicoes:tk(Float32Array,J.n*3),normais:tk(Float32Array,J.n*3),uvs:tk(Float32Array,J.n*2),indices:tk(Uint32Array,J.nIdx),clusters:tk(Float32Array,J.nCl*8),lods:J.lods};
+const mat=new THREE.MeshStandardMaterial({color:'#e4d6c4',roughness:0.9,flatShading:!!new URLSearchParams(location.search).get('flat')});
+const m=new MalhaLOD(dados,mat,{limiarPixels:1});cena.add(m);
+window.ver=(p,a=[0,0,0])=>{cam.position.set(...p);cam.lookAt(...a);cam.updateMatrixWorld();m.atualizar(cam,innerWidth,innerHeight);const t0=performance.now();r.render(cena,cam);return {...(m.estatisticas||m.stats||{}),drawTri:r.info.render.triangles,ms:+(performance.now()-t0).toFixed(1)}};
+window.ver([0,40,120]);window.__ok=1;
+</script></body></html>
