@@ -28,7 +28,7 @@ async function iniciar() {
   const { pontos } = desenharPlanta(planta, sala);
   const seletores = new Map();
   const voltar = document.querySelector("#voltar-exposicao");
-  const scan = document.querySelector("#scan-apartamento");
+  const scan = document.querySelector("#scan-galeria");
   let visor;
   let selecionada;
   const botaoMovimento = document.querySelector("#movimento-sala");
@@ -58,6 +58,7 @@ async function iniciar() {
     obra.hidden = false;
     voltar.href = enderecoEstacao(baseSite, dadosObra).href;
     const linkScan = new URL(voltar.href);
+    linkScan.searchParams.set("scan", "grand-courts");
     linkScan.hash = "galeria";
     scan.href = linkScan.href;
     visor?.selecionar(id);

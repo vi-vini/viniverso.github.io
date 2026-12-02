@@ -31,7 +31,7 @@ export function criarOrientacaoSala({ aoCalibrar, aoGirar, aoParar, informar }) 
     frame = undefined;
     window.removeEventListener("deviceorientation", receber);
     document.removeEventListener("visibilitychange", aoOcultar);
-    aoParar();
+    aoParar?.();
     mostrar(mensagem);
   }
 

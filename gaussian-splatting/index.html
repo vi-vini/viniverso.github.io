@@ -53,6 +53,7 @@
       </div>
       <div class="opcoes">
         <button type="button" id="reiniciar">Voltar ao início</button>
+        <button type="button" id="movimento-scan" aria-describedby="estado-movimento-scan">Usar movimento do celular</button>
         <label>Detalhe
           <select id="detalhe">
             <option value="leve">Leve</option>
@@ -61,9 +62,12 @@
         </label>
         <label><input type="checkbox" id="referencia"> Objeto 3D</label>
       </div>
+      <p id="estado-movimento-scan" role="status" hidden></p>
       <p id="instrucoes">Arraste ou use Shift + setas para olhar. Use os botões, as setas ou WASD para andar.</p>
     </div>
-    <p class="credito">Scan de <a href="https://sa3d.fr/">Stephane Agullo</a>. <a href="https://github.com/playcanvas/engine/blob/main/examples/assets/splats/apartment.sog">Arquivo original em SOG</a> sob <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>. Versão RAD convertida do original.</p>
+    <p class="credito" id="credito-apartamento">Scan de <a href="https://sa3d.fr/">Stephane Agullo</a>. <a href="https://github.com/playcanvas/engine/blob/main/examples/assets/splats/apartment.sog">Arquivo original em SOG</a> sob <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>. Versão RAD convertida do original.</p>
+    <p class="credito" id="credito-grand-courts" hidden><a href="https://superspl.at/scene/4fc17f06">Grand Courts, Art Gallery of NSW</a>, captura de <a href="https://superspl.at/user/eggman">eggman</a> sob <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>. Versão RAD com compressão e níveis de detalhe.</p>
+    <p><a id="outro-scan" href="?scan=grand-courts">Ver scan · Grand Courts</a></p>
     <nav id="estacoes" class="estacoes" aria-labelledby="titulo-estacoes" hidden>
       <h2 id="titulo-estacoes">Obras da exposição piloto</h2>
       <ul id="lista-estacoes"></ul>

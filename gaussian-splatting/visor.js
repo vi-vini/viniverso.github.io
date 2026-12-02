@@ -1,12 +1,7 @@
 import * as THREE from "three";
 import { adicionarScan } from "./camada-splats.js";
+import { criarOrientacaoSala } from "./orientacao-sala.js";
 
-const APARTAMENTO = {
-  sog: new URL("./dados/apartment.sog", import.meta.url).href,
-  rad: new URL("./dados/apartment-rad/apartment-lod.rad", import.meta.url).href,
-};
-const ORIGEM = [-1.25, 0.4, 2.4];
-const ALVO = [0, 0.3, 0];
 const PASSOS = new Map([
   ["esquerda", [-1, 0]], ["frente", [0, -1]], ["tras", [0, 1]], ["direita", [1, 0]],
 ]);
@@ -19,25 +14,29 @@ const PERFIS = {
   alto: { splats: 300_000, densidade: 1.5 },
 };
 
-export function criarVisor(canvas, { formato, progresso, pronto, falhar }) {
+export function criarVisor(canvas, { scan, formato, progresso, pronto, falhar }) {
   const gl = canvas.getContext("webgl2", { antialias: false, alpha: false });
   if (!gl) throw new Error("WebGL 2 indisponível");
 
   const renderer = new THREE.WebGLRenderer({ canvas, context: gl });
   const scene = new THREE.Scene();
   scene.background = new THREE.Color("#171819");
-  const camera = new THREE.PerspectiveCamera(65, 1, 0.03, 40);
+  const camera = new THREE.PerspectiveCamera(scan.campoDeVisao, 1, 0.03, 40);
   camera.rotation.order = "YXZ";
-  const alvo = new THREE.Vector3(...ALVO);
+  const alvo = new THREE.Vector3(...scan.alvo);
   posicionarCamera();
 
   const detalhe = document.querySelector("#detalhe");
   const referencia = document.querySelector("#referencia");
+  const botaoMovimento = document.querySelector("#movimento-scan");
+  const estadoMovimento = document.querySelector("#estado-movimento-scan");
   detalhe.value = matchMedia("(pointer: coarse)").matches ? "leve" : "alto";
   referencia.checked = false;
+  botaoMovimento.textContent = "Usar movimento do celular";
+  estadoMovimento.hidden = true;
 
   const objeto = new THREE.Mesh(new THREE.BoxGeometry(0.33, 0.33, 0.33), new THREE.MeshNormalMaterial());
-  objeto.position.set(-0.25, -0.13, 0.9);
+  objeto.position.set(...scan.posicaoObjeto);
   objeto.rotation.y = 0.35;
   objeto.visible = false;
   scene.add(objeto);
@@ -51,11 +50,32 @@ export function criarVisor(canvas, { formato, progresso, pronto, falhar }) {
   let primeiraImagem = true;
   let arraste;
 
+  let rumoInicial;
+  let inclinacaoInicial;
+  const movimento = criarOrientacaoSala({
+    aoCalibrar() {
+      rumoInicial = camera.rotation.y;
+      inclinacaoInicial = camera.rotation.x;
+    },
+    aoGirar(giro, inclinacao) {
+      const rumo = rumoInicial + giro;
+      const altura = THREE.MathUtils.clamp(inclinacaoInicial + inclinacao, -1.45, 1.45);
+      if (rumo === camera.rotation.y && altura === camera.rotation.x) return;
+      camera.rotation.y = rumo;
+      camera.rotation.x = altura;
+      solicitarFrame();
+    },
+    informar({ emUso, mensagem }) {
+      botaoMovimento.textContent = emUso ? "Parar movimento do celular" : "Usar movimento do celular";
+      estadoMovimento.textContent = mensagem;
+      estadoMovimento.hidden = false;
+    },
+  });
+
   const paginado = formato === "rad";
   const camada = adicionarScan({
-    renderer, scene, url: APARTAMENTO[formato], paginado, lodSplatCount: PERFIS[detalhe.value].splats,
-    // O RAD do apartamento tem 14 páginas de até 65.536 splats.
-    maxPagedSplats: paginado ? 16 * 65_536 : undefined,
+    renderer, scene, url: scan.arquivos[formato], paginado, lodSplatCount: PERFIS[detalhe.value].splats,
+    maxPagedSplats: paginado ? scan.paginas * 65_536 : undefined,
     onDirty: solicitarFrame,
     onProgress: ({ loaded, total }) => {
       if (descartado || !total) return;
@@ -63,14 +83,13 @@ export function criarVisor(canvas, { formato, progresso, pronto, falhar }) {
       progresso(porcentagem === 100 ? "Preparando o scan…" : `Baixando o scan… ${porcentagem}%`);
     },
   });
-  // Ambos os arquivos mantêm os eixos do scan original do PlayCanvas.
-  camada.scan.rotation.x = Math.PI;
+  camada.scan.rotation.set(...scan.rotacao);
   const espera = paginado ? setTimeout(() => {
     falhar("O scan progressivo demorou para abrir.");
   }, 30_000) : null;
 
   function posicionarCamera() {
-    camera.position.set(...ORIGEM);
+    camera.position.set(...scan.origem);
     camera.lookAt(alvo);
   }
 
@@ -103,12 +122,13 @@ export function criarVisor(canvas, { formato, progresso, pronto, falhar }) {
     const [x, z] = PASSOS.get(direcao);
     deslocamento.set(x, 0, z).applyAxisAngle(cima, camera.rotation.y).multiplyScalar(0.25);
     camera.position.add(deslocamento);
-    camera.position.x = THREE.MathUtils.clamp(camera.position.x, -3, 3);
-    camera.position.z = THREE.MathUtils.clamp(camera.position.z, -3, 3);
+    camera.position.x = THREE.MathUtils.clamp(camera.position.x, ...scan.limites.x);
+    camera.position.z = THREE.MathUtils.clamp(camera.position.z, ...scan.limites.z);
     solicitarFrame();
   }
 
   function olhar(horizontal, vertical) {
+    movimento.parar();
     camera.rotation.y -= horizontal;
     camera.rotation.x = THREE.MathUtils.clamp(camera.rotation.x - vertical, -1.45, 1.45);
     solicitarFrame();
@@ -149,9 +169,11 @@ export function criarVisor(canvas, { formato, progresso, pronto, falhar }) {
     botao.addEventListener("click", () => mover(botao.dataset.passo), opcoes);
   }
   document.querySelector("#reiniciar").addEventListener("click", () => {
+    movimento.parar();
     posicionarCamera();
     solicitarFrame();
   }, opcoes);
+  botaoMovimento.addEventListener("click", movimento.alternar, opcoes);
   detalhe.addEventListener("change", () => {
     camada.spark.lodSplatCount = PERFIS[detalhe.value].splats;
     redimensionar();
@@ -175,6 +197,7 @@ export function criarVisor(canvas, { formato, progresso, pronto, falhar }) {
   function descartar() {
     if (descartado) return;
     descartado = true;
+    movimento.parar();
     eventos.abort();
     tamanho.disconnect();
     if (frame !== null) cancelAnimationFrame(frame);
@@ -185,5 +208,5 @@ export function criarVisor(canvas, { formato, progresso, pronto, falhar }) {
     renderer.dispose();
   }
 
-  return { descartar };
+  return { descartar, pararMovimento: movimento.parar };
 }

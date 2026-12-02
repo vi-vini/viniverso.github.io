@@ -75,8 +75,11 @@ canvas:focus-visible { outline-offset: -4px; }
   place-items: center;
   text-align: center;
   padding: 1rem;
-  background: #171819 url("./dados/apartment-previa.webp") center / cover no-repeat;
+  background: #171819 center / cover no-repeat;
 }
+
+.visor[data-scan="apartamento"] .abertura { background-image: url("./dados/apartment-previa.webp"); }
+.visor[data-scan="grand-courts"] .abertura { background-image: url("./dados/grand-courts/previa.webp"); }
 
 .painel-abertura {
   max-width: 28rem;
@@ -92,7 +95,7 @@ canvas:focus-visible { outline-offset: -4px; }
 .andar, .opcoes { display: flex; align-items: center; flex-wrap: wrap; gap: .5rem; }
 .opcoes label { display: inline-flex; align-items: center; gap: .35rem; }
 .opcoes input { width: 1.15rem; height: 1.15rem; accent-color: #1b4ede; }
-#instrucoes { flex-basis: 100%; margin: 0; }
+#instrucoes, #estado-movimento-scan { flex-basis: 100%; margin: 0; }
 
 button, select {
   font: inherit;
