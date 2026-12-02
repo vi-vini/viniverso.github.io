@@ -39,6 +39,7 @@
 .abrir-sala p { margin: .6rem 0 0; }
 .visor-sala canvas { width: 100%; height: 100%; }
 #instrucoes-sala { margin: 0; }
+#estado-movimento { flex-basis: 100%; margin: 0; }
 .link-scan { margin-top: 1.25rem; }
 
 @media (max-width: 52rem) {

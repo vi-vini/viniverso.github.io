@@ -1,10 +1,11 @@
 import * as THREE from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
+import { criarOrientacaoSala } from "./orientacao-sala.js";
 
 const URL_SALA = new URL("./dados/sala-piloto.glb", import.meta.url);
 
-export async function criarVisorSala(canvas, { largura, profundidade }) {
+export async function criarVisorSala(canvas, { largura, profundidade }, informarMovimento) {
   const contexto = canvas.getContext("webgl2", { antialias: true });
   if (!contexto) throw new Error("WebGL 2 indisponível");
   const { scene: sala } = await new GLTFLoader().loadAsync(URL_SALA.href);
@@ -19,6 +20,7 @@ export async function criarVisorSala(canvas, { largura, profundidade }) {
   const camera = new THREE.OrthographicCamera(-6, 6, 6, -6, 0.05, 100);
   const controles = new OrbitControls(camera, canvas);
   const plano = new THREE.Spherical();
+  const baseMovimento = new THREE.Spherical();
   const deslocamento = new THREE.Vector3();
   controles.target.set(largura / 2, 0.6, profundidade / 2);
   camera.position.copy(controles.target).add(new THREE.Vector3(9, 10, 12));
@@ -68,16 +70,34 @@ export async function criarVisorSala(canvas, { largura, profundidade }) {
     ["ArrowLeft", [-0.12, 0]], ["ArrowRight", [0.12, 0]],
     ["ArrowUp", [0, -0.12]], ["ArrowDown", [0, 0.12]],
   ]);
+
+  function orbitar(giro, inclinacao) {
+    plano.theta += giro;
+    plano.phi = THREE.MathUtils.clamp(plano.phi + inclinacao, controles.minPolarAngle, controles.maxPolarAngle);
+    camera.position.setFromSpherical(plano).add(controles.target);
+    controles.update();
+  }
+
+  const movimento = criarOrientacaoSala({
+    aoCalibrar() {
+      baseMovimento.setFromVector3(deslocamento.subVectors(camera.position, controles.target));
+      controles.enabled = false;
+    },
+    aoGirar(giro, inclinacao) {
+      plano.copy(baseMovimento);
+      orbitar(giro, inclinacao);
+    },
+    aoParar() { controles.enabled = true; },
+    informar: informarMovimento,
+  });
+
   function girar(evento) {
-    if (evento.altKey || evento.ctrlKey || evento.metaKey || evento.shiftKey) return;
+    if (!controles.enabled || evento.altKey || evento.ctrlKey || evento.metaKey || evento.shiftKey) return;
     const passo = angulos.get(evento.key);
     if (!passo) return;
     evento.preventDefault();
     plano.setFromVector3(deslocamento.subVectors(camera.position, controles.target));
-    plano.theta += passo[0];
-    plano.phi = THREE.MathUtils.clamp(plano.phi + passo[1], controles.minPolarAngle, controles.maxPolarAngle);
-    camera.position.setFromSpherical(plano).add(controles.target);
-    controles.update();
+    orbitar(...passo);
   }
 
   const tamanho = new ResizeObserver(redimensionar);
@@ -95,8 +115,14 @@ export async function criarVisorSala(canvas, { largura, profundidade }) {
       marcador.visible = true;
       renderizar();
     },
-    restaurar() { controles.reset(); },
+    alternarMovimento: movimento.alternar,
+    pararMovimento: movimento.parar,
+    restaurar() {
+      movimento.parar();
+      controles.reset();
+    },
     descartar() {
+      movimento.parar();
       tamanho.disconnect();
       canvas.removeEventListener("keydown", girar);
       controles.dispose();

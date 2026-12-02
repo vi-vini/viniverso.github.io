@@ -17,6 +17,17 @@ const browser = await chromium.launch({
   args: software ? ["--use-angle=swiftshader", "--enable-unsafe-swiftshader"] : [],
 });
 
+async function arrastarCanvas(context, page, canvas) {
+  await canvas.scrollIntoViewIfNeeded();
+  const { x, y, width, height } = await canvas.boundingBox();
+  const toque = { x: x + width / 2, y: y + height / 2 };
+  const cdp = await context.newCDPSession(page);
+  await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [toque] });
+  await cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ ...toque, x: toque.x + 70 }] });
+  await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+  await cdp.detach();
+}
+
 async function validarSala(context, page) {
   const { medidas, estacoes3d, pontos2d, direcoes3d, zonas } = await page.evaluate(async () => {
     const THREE = await import("three");
@@ -68,13 +79,7 @@ async function validarSala(context, page) {
   const canvas = page.locator("#cena-sala");
   const inicial = await canvas.screenshot();
   assert.ok(inicial.length > 3000, "O canvas deve conter a geometria da sala");
-  const { x, y, width, height } = await canvas.boundingBox();
-  const toque = { x: x + width / 2, y: y + height / 2 };
-  const cdp = await context.newCDPSession(page);
-  await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [toque] });
-  await cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ ...toque, x: toque.x + 70 }] });
-  await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
-  await cdp.detach();
+  await arrastarCanvas(context, page, canvas);
   assert.notDeepEqual(await canvas.screenshot(), inicial, "Girar por toque precisa mudar a vista da sala");
   await page.getByRole("button", { name: "Restaurar vista" }).tap();
   await page.getByRole("button", { name: "Felipe Camarão", exact: true }).tap();
@@ -84,6 +89,130 @@ async function validarSala(context, page) {
   assert.equal(await page.evaluate(() => window.pedidosDeSensor), 0);
   assert.equal(await page.evaluate(() => performance.getEntriesByType("resource").some(({ name }) => /\.sog$/.test(name))), false);
   console.log("Sala em 3D, rotação por toque, seleção de estação e recuperação após falha do GLB verificadas.");
+}
+
+async function validarMovimento(context, page) {
+  const ligar = page.getByRole("button", { name: "Usar movimento do celular" });
+  const parar = page.getByRole("button", { name: "Parar movimento do celular" });
+  const estado = (texto) => page.locator("#estado-movimento").filter({ hasText: texto }).waitFor();
+  const canvas = page.locator("#cena-sala");
+  const pedidos = [];
+  const observar = (request) => pedidos.push(request.url());
+  page.on("request", observar);
+
+  await page.evaluate(() => {
+    window.sensorDoTeste = DeviceOrientationEvent;
+    window.permissaoDoTeste = "denied";
+    window.tentativasDeMovimento = [];
+    DeviceOrientationEvent.requestPermission = () => {
+      window.tentativasDeMovimento.push(navigator.userActivation.isActive);
+      return Promise.resolve(window.permissaoDoTeste);
+    };
+  });
+  assert.equal(await page.evaluate(() => window.tentativasDeMovimento.length), 0);
+  await ligar.tap();
+  await estado("Permissão de movimento recusada");
+  assert.ok(await page.locator("#instrucoes-sala").isVisible());
+  assert.deepEqual(await page.evaluate(() => window.tentativasDeMovimento), [true]);
+
+  await page.evaluate(() => { window.DeviceOrientationEvent = undefined; });
+  await ligar.tap();
+  await estado("Movimento indisponível neste navegador");
+  await page.evaluate(() => { window.DeviceOrientationEvent = window.sensorDoTeste; });
+
+  await page.evaluate(() => { window.permissaoDoTeste = "granted"; });
+  await ligar.tap();
+  await estado("Segure o celular");
+  await estado("Sem resposta útil do sensor");
+  assert.ok(await ligar.isVisible());
+
+  await ligar.tap();
+  await estado("Segure o celular");
+  const baseRetrato = await canvas.screenshot();
+  const emitir = ([alpha, beta, gamma]) => page.evaluate(async (valores) => {
+    const [alpha, beta, gamma] = valores;
+    window.dispatchEvent(new DeviceOrientationEvent("deviceorientation", { alpha, beta, gamma }));
+    await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+  }, [alpha, beta, gamma]);
+  await emitir([0, 0, 0]);
+  await estado("Segure o celular");
+  await emitir([20, 80, 0]);
+  await estado("Movimento ativo");
+  assert.ok((await canvas.screenshot()).equals(baseRetrato), "A primeira amostra deve preservar a vista");
+
+  const cdp = await context.newCDPSession(page);
+  async function orientarTela(width, height, type, angle) {
+    await page.setViewportSize({ width, height });
+    await cdp.send("Emulation.setDeviceMetricsOverride", {
+      width, height, mobile: true, deviceScaleFactor: 1, screenOrientation: { type, angle },
+    });
+    await page.waitForFunction(({ width, angle }) => screen.orientation.angle === angle && innerWidth === width, { width, angle });
+    await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+  }
+  await orientarTela(852, 393, "landscapePrimary", 90);
+  const basePaisagem = await canvas.screenshot();
+  await emitir([110, 0, -80]);
+  assert.ok((await canvas.screenshot()).equals(basePaisagem), "Girar a tela no próprio plano deve preservar a vista");
+  await emitir([145, 0, -70]);
+  assert.ok(!(await canvas.screenshot()).equals(basePaisagem), "Giro e inclinação do aparelho devem mudar a vista");
+
+  await orientarTela(393, 852, "portraitPrimary", 0);
+  const antesDeVoltar = await canvas.screenshot();
+  await emitir([55, 70, 0]);
+  assert.ok((await canvas.screenshot()).equals(antesDeVoltar), "A volta para retrato deve preservar a direção do aparelho");
+
+  await parar.tap();
+  await estado("Controle por toque ativo");
+  const parado = await canvas.screenshot();
+  await emitir([180, 85, 0]);
+  assert.ok((await canvas.screenshot()).equals(parado), "Depois de parar, os eventos do sensor não podem mover a vista");
+  await arrastarCanvas(context, page, canvas);
+  const movidoPorToque = await canvas.screenshot();
+  assert.ok(!movidoPorToque.equals(parado), "O toque deve voltar ao parar o movimento");
+  await canvas.press("ArrowLeft");
+  assert.ok(!(await canvas.screenshot()).equals(movidoPorToque), "O teclado deve voltar ao parar o movimento");
+  await cdp.detach();
+
+  await ligar.tap();
+  await estado("Segure o celular");
+  await emitir([20, 80, 0]);
+  await estado("Movimento ativo");
+  await emitir([null, null, null]);
+  await estado("Sem resposta útil do sensor");
+  assert.ok(await page.locator("#instrucoes-sala").isVisible());
+
+  const tentativas = await page.evaluate(() => {
+    delete DeviceOrientationEvent.requestPermission;
+    return window.tentativasDeMovimento.length;
+  });
+  await ligar.tap();
+  await estado("Segure o celular");
+  await emitir([20, 80, 0]);
+  await estado("Movimento ativo");
+  assert.equal(await page.evaluate(() => window.tentativasDeMovimento.length), tentativas);
+  await page.evaluate(() => {
+    const oculto = Object.getOwnPropertyDescriptor(document, "hidden");
+    Object.defineProperty(document, "hidden", { value: true, configurable: true });
+    document.dispatchEvent(new Event("visibilitychange"));
+    if (oculto) Object.defineProperty(document, "hidden", oculto);
+    else delete document.hidden;
+  });
+  await estado("Movimento pausado ao sair da página");
+  assert.ok(await ligar.isVisible());
+
+  await page.evaluate(() => {
+    DeviceOrientationEvent.requestPermission = () => new Promise((resolve) => { window.resolverMovimento = resolve; });
+  });
+  await ligar.tap();
+  await estado("Verificando a permissão");
+  await parar.tap();
+  await page.evaluate(() => window.resolverMovimento("granted"));
+  await emitir([160, 85, 0]);
+  await estado("Controle por toque ativo");
+  assert.ok(await ligar.isVisible());
+  page.off("request", observar);
+  assert.deepEqual(pedidos, []);
+  console.log("Orientação simulada: gesto de permissão, recusa, falta de dados, retrato/paisagem, parada e retorno ao modo manual passaram, com zero requisições.");
 }
 
 try {
@@ -170,6 +299,7 @@ try {
   assert.ok(await page.locator("#posicao-estacao").filter({ hasText: "Clara Camarão · Ala oeste" }).isVisible());
   assert.equal(await page.evaluate(() => performance.getEntriesByType("resource").some(({ name }) => /sala-piloto\.glb|\.sog$/.test(name))), false);
   await validarSala(context, page);
+  await validarMovimento(context, page);
   await page.getByRole("link", { name: "Ver obra em 3D" }).tap();
   await page.waitForURL(new URL("#modelo-clara-camarao", base).href);
   assert.ok(await page.getByRole("main", { name: "Visualizador 3D" }).isVisible());

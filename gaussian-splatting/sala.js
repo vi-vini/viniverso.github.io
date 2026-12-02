@@ -64,6 +64,16 @@ async function iniciar() {
   const scan = document.querySelector("#scan-apartamento");
   let visor;
   let selecionada;
+  const botaoMovimento = document.querySelector("#movimento-sala");
+  const estadoMovimento = document.querySelector("#estado-movimento");
+  const instrucoesSala = document.querySelector("#instrucoes-sala");
+
+  function informarMovimento({ emUso, orientando, mensagem }) {
+    botaoMovimento.textContent = emUso ? "Parar movimento do celular" : "Usar movimento do celular";
+    estadoMovimento.textContent = mensagem;
+    estadoMovimento.hidden = false;
+    instrucoesSala.hidden = orientando;
+  }
 
   function selecionar(id) {
     const ficha = sala.estacoes.find((item) => item.id === id);
@@ -114,7 +124,7 @@ async function iniciar() {
     try {
       const { criarVisorSala } = await import("./visor-sala.js");
       canvas.hidden = false;
-      visor = await criarVisorSala(canvas, sala);
+      visor = await criarVisorSala(canvas, sala, informarMovimento);
       if (selecionada) visor.selecionar(selecionada);
       document.querySelector("#painel-abrir-sala").hidden = true;
       document.querySelector("#controles-sala").hidden = false;
@@ -129,8 +139,10 @@ async function iniciar() {
   });
 
   document.querySelector("#reiniciar-sala").addEventListener("click", () => visor?.restaurar());
+  botaoMovimento.addEventListener("click", () => visor?.alternarMovimento());
   window.addEventListener("pagehide", (evento) => {
-    if (!evento.persisted) visor?.descartar();
+    if (evento.persisted) visor?.pararMovimento();
+    else visor?.descartar();
   });
 }
 
