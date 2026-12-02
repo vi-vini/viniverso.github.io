@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="referrer" content="strict-origin-when-cross-origin">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval' 'sha256-PgC11D0DMCUkEiC7x5oK+DBbbzzKvcCYWCRX0QOzAt0='; style-src 'self'; connect-src 'self' blob: data:; worker-src 'self' blob:; img-src 'self' blob: data:; object-src 'none'; base-uri 'none'; form-action 'none'; frame-src 'none'">
+  <title>Scans 3D · Viniverso</title>
+  <link rel="stylesheet" href="./estilo.css">
+  <script type="importmap">{"imports":{"three":"./vendor/three-0.180.0/build/three.module.min.js","three/addons/":"./vendor/three-0.180.0/addons/","@sparkjsdev/spark":"./vendor/spark-2.4.0/spark.module.min.js"}}</script>
+  <script type="module" src="./inicio.js"></script>
+</head>
+<body>
+  <header>
+    <a class="marca" href="../">Viniverso</a>
+    <span>Scans 3D</span>
+  </header>
+  <main>
+    <div class="titulo">
+      <h1>Apartamento</h1>
+      <p>Um espaço real reconstruído com Gaussian Splatting.</p>
+    </div>
+    <section class="visor" aria-label="Visualizador do apartamento">
+      <canvas id="cena" tabindex="0" aria-label="Apartamento em 3D" aria-describedby="instrucoes" hidden></canvas>
+      <div id="abertura" class="abertura">
+        <div class="painel-abertura">
+          <button id="abrir" type="button">Explorar scan</button>
+          <p id="estado" role="status" aria-live="polite">Scan de 8,4 MB</p>
+          <noscript>Ative o JavaScript para abrir o visualizador.</noscript>
+        </div>
+      </div>
+    </section>
+    <div id="controles" class="controles" hidden>
+      <div class="andar" aria-label="Mover câmera" role="group">
+        <button type="button" data-passo="esquerda">Esquerda</button>
+        <button type="button" data-passo="frente">Frente</button>
+        <button type="button" data-passo="tras">Trás</button>
+        <button type="button" data-passo="direita">Direita</button>
+      </div>
+      <div class="opcoes">
+        <button type="button" id="reiniciar">Voltar ao início</button>
+        <label>Detalhe
+          <select id="detalhe">
+            <option value="leve">Leve</option>
+            <option value="alto">Alto</option>
+          </select>
+        </label>
+        <label><input type="checkbox" id="referencia"> Objeto 3D</label>
+      </div>
+      <p id="instrucoes">Arraste ou use Shift + setas para olhar. Use os botões, as setas ou WASD para andar.</p>
+    </div>
+    <p class="credito">Scan de <a href="https://sa3d.fr/">Stephane Agullo</a>. <a href="https://github.com/playcanvas/engine/blob/main/examples/assets/splats/apartment.sog">Arquivo original</a> sob <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>.</p>
+  </main>
+</body>
+</html>

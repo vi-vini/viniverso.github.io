@@ -1,0 +1,77 @@
+:root {
+  font: 100% system-ui, sans-serif;
+  color: #141414;
+  background: #f8f7f4;
+  --linha: #c9c8c1;
+}
+
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { margin: 0; }
+
+header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  min-height: 3.75rem;
+  padding: .75rem clamp(1rem, 4vw, 3.5rem);
+  border-bottom: 1px solid var(--linha);
+}
+
+a { color: inherit; text-underline-offset: .17em; }
+.marca { font-size: 1.25rem; font-weight: 850; text-transform: uppercase; }
+main { max-width: 88rem; margin: auto; padding: 0 clamp(1rem, 4vw, 3.5rem) 2rem; }
+.titulo { margin: clamp(1.25rem, 4vw, 3rem) 0 1rem; }
+h1 { margin: 0; font-size: clamp(2.25rem, 5.5vw, 4.75rem); line-height: 1; letter-spacing: -.05em; }
+.titulo p { margin: .65rem 0 0; }
+
+.visor {
+  position: relative;
+  height: clamp(18rem, 61svh, 53rem);
+  overflow: hidden;
+  background: #171819;
+  color: #fff;
+}
+
+canvas { display: block; width: 100%; height: 100%; touch-action: none; cursor: grab; }
+canvas:active { cursor: grabbing; }
+canvas:focus-visible { outline-offset: -4px; }
+
+.abertura {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  text-align: center;
+  padding: 1rem;
+  background: #171819 url("./dados/apartment-previa.webp") center / cover no-repeat;
+}
+
+.painel-abertura {
+  max-width: 28rem;
+  padding: 1rem 1.25rem;
+  background: rgb(15 15 16 / 91%);
+  border-radius: .35rem;
+}
+.abertura p { margin: .6rem 0 0; }
+.abertura button { font-weight: 700; padding: .75rem 1.3rem; }
+.controles { display: flex; align-items: center; flex-wrap: wrap; gap: .65rem 1.2rem; padding: .75rem 0 0; }
+.andar, .opcoes { display: flex; align-items: center; flex-wrap: wrap; gap: .5rem; }
+.opcoes label { display: inline-flex; align-items: center; gap: .35rem; }
+.opcoes input { width: 1.15rem; height: 1.15rem; accent-color: #1b4ede; }
+#instrucoes { flex-basis: 100%; margin: 0; }
+
+button, select {
+  font: inherit;
+  color: #171819;
+  background: #fff;
+  border: 1px solid var(--linha);
+  border-radius: .3rem;
+  min-height: 2.75rem;
+  padding: .4rem .65rem;
+}
+
+button { cursor: pointer; }
+button:hover:enabled { background: #e9edff; }
+:focus-visible { outline: 3px solid #456cff; outline-offset: 2px; }
+.credito { font-size: .875rem; color: #414141; }
