@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-GYPOGGbpKtmVWQfr9qdX+fSAA3F67L1wI7kt5xp27YA='; style-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-src 'none'">
+  <title>Localização por marcador · Viniverso</title>
+  <link rel="stylesheet" href="./estilo.css">
+  <link rel="stylesheet" href="./sala.css">
+  <link rel="stylesheet" href="./laboratorio-pose.css">
+  <script type="importmap">{"imports":{"three":"./vendor/three-0.180.0/build/three.module.min.js","three/addons/":"./vendor/three-0.180.0/addons/"}}</script>
+  <script defer src="../vendor/qrcode-generator-1.4.4/qrcode.js"></script>
+  <script defer src="./vendor/jsqr-1.4.0/jsQR.js"></script>
+  <script type="module" src="./laboratorio-pose.js"></script>
+</head>
+<body>
+  <header>
+    <a class="marca" href="../">Viniverso</a>
+    <a href="./sala.html">Sala de teste</a>
+  </header>
+  <main>
+    <div class="titulo">
+      <h1>Localização por marcador</h1>
+      <p>O navegador estima uma posição na sala a partir de uma imagem sintética com câmera calibrada.</p>
+    </div>
+    <div class="paineis-sala">
+      <section class="painel-sala" aria-labelledby="titulo-quadro">
+        <h2 id="titulo-quadro">Imagem de teste</h2>
+        <label for="quadro-pose">Enquadramento</label>
+        <select id="quadro-pose" disabled>
+          <option value="frontal">Vista frontal</option>
+          <option value="obliquo">Vista oblíqua</option>
+          <option value="ausente">Marcador ausente</option>
+          <option value="obra">QR de uma obra</option>
+        </select>
+        <canvas id="imagem-pose" width="1280" height="800" aria-label="Imagem sintética para detecção do QR de localização"></canvas>
+        <p id="estado-pose" role="status">Carregando o laboratório…</p>
+      </section>
+      <section class="painel-sala" aria-labelledby="titulo-estimativa">
+        <h2 id="titulo-estimativa">Estimativa na planta</h2>
+        <svg id="planta-pose" class="planta" role="img" aria-label="Planta e posição estimada" hidden></svg>
+        <p class="legenda-pose"><span class="ponto-pose estimado">Estimada</span> <span class="ponto-pose referencia">Referência sintética</span></p>
+        <dl id="medidas-pose">
+          <div><dt>Zona estimada</dt><dd id="zona-pose">—</dd></div>
+          <div><dt>Posição em metros</dt><dd id="posicao-pose">—</dd></div>
+          <div><dt>Desvio horizontal</dt><dd id="erro-pose">—</dd></div>
+          <div><dt>Rumo na planta</dt><dd id="rumo-pose">—</dd></div>
+        </dl>
+      </section>
+    </div>
+    <p class="link-scan"><a id="baixar-marcador" download="viniverso-marcador-piloto.svg" hidden>Baixar marcador para ensaio físico</a></p>
+    <p id="notas-marcador" hidden></p>
+  </main>
+</body>
+</html>

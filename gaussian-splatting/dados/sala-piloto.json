@@ -4,6 +4,7 @@
   "altura": 3.2,
   "espessuraParede": 0.18,
   "entrada": { "inicioX": 3.2, "largura": 1.6, "altura": 2.2 },
+  "marcadorPose": { "codigo": "vn-pose-piloto-fundo", "lado": 0.24, "centro": [4, 1.45, 0], "azimuteGraus": 0 },
   "zonas": [
     { "id": "oeste", "titulo": "Ala oeste", "limites": [0, 0, 4, 4.4] },
     { "id": "leste", "titulo": "Ala leste", "limites": [4, 0, 8, 4.4] },

@@ -1,0 +1,19 @@
+#imagem-pose {
+  height: auto;
+  margin-top: .8rem;
+  aspect-ratio: 8 / 5;
+  background: #c8cac6;
+  cursor: initial;
+  touch-action: auto;
+}
+#quadro-pose { max-width: 100%; }
+.pose-estimada { fill: #087a67; stroke: #fff; stroke-width: .04; }
+.pose-referencia { fill: none; stroke: #25221f; stroke-width: .055; }
+.legenda-pose { display: flex; flex-wrap: wrap; gap: .4rem 1rem; }
+.ponto-pose { display: inline-flex; align-items: center; gap: .35rem; }
+.ponto-pose::before { content: ""; width: .7rem; height: .7rem; border: 2px solid #25221f; border-radius: 50%; }
+.ponto-pose.estimado::before { border-color: #087a67; background: #087a67; }
+#medidas-pose { display: grid; gap: .5rem; margin-bottom: 0; }
+#medidas-pose div { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr); gap: .35rem; }
+#medidas-pose dt { font-weight: 650; }
+#medidas-pose dd { margin: 0; }
