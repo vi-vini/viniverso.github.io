@@ -8,6 +8,7 @@
   <title>Scans 3D · Viniverso</title>
   <link rel="stylesheet" href="./estilo.css">
   <script type="importmap">{"imports":{"three":"./vendor/three-0.180.0/build/three.module.min.js","three/addons/":"./vendor/three-0.180.0/addons/","@sparkjsdev/spark":"./vendor/spark-2.4.0/spark.module.min.js"}}</script>
+  <script type="module" src="./exposicao.js"></script>
   <script type="module" src="./inicio.js"></script>
 </head>
 <body>
@@ -17,10 +18,22 @@
   </header>
   <main>
     <div class="titulo">
-      <h1>Apartamento</h1>
-      <p>Um espaço real reconstruído com Gaussian Splatting.</p>
+      <h1 id="titulo">Apartamento</h1>
+      <p id="descricao">Um espaço real reconstruído com Gaussian Splatting.</p>
     </div>
-    <section class="visor" aria-label="Visualizador do apartamento">
+    <div id="obra" class="obra" hidden>
+      <img id="imagem-obra" alt="">
+      <div class="acoes-obra">
+        <a id="ver-obra" class="acao" href="../">Ver obra em 3D</a>
+        <a class="acao secundaria" href="#galeria">Ver galeria</a>
+      </div>
+    </div>
+    <p id="estacao-indisponivel" class="aviso" hidden>Esta estação não está disponível. <a href="#estacoes">Escolher uma obra</a></p>
+    <div id="titulo-galeria" class="titulo" hidden>
+      <h2>Apartamento</h2>
+      <p>Scan usado para demonstrar a galeria virtual.</p>
+    </div>
+    <section class="visor" id="galeria" aria-label="Visualizador do apartamento">
       <canvas id="cena" tabindex="0" aria-label="Apartamento em 3D" aria-describedby="instrucoes" hidden></canvas>
       <div id="abertura" class="abertura">
         <div class="painel-abertura">
@@ -50,6 +63,11 @@
       <p id="instrucoes">Arraste ou use Shift + setas para olhar. Use os botões, as setas ou WASD para andar.</p>
     </div>
     <p class="credito">Scan de <a href="https://sa3d.fr/">Stephane Agullo</a>. <a href="https://github.com/playcanvas/engine/blob/main/examples/assets/splats/apartment.sog">Arquivo original</a> sob <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>.</p>
+    <nav id="estacoes" class="estacoes" aria-labelledby="titulo-estacoes" hidden>
+      <h2 id="titulo-estacoes">Obras da exposição piloto</h2>
+      <ul id="lista-estacoes"></ul>
+      <a href="../#qr-codes">Gerar QR codes</a>
+    </nav>
   </main>
 </body>
 </html>

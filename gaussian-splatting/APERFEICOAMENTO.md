@@ -27,7 +27,7 @@ As metas abaixo são propostas iniciais para uma sala e devem ser verificadas em
 
 | Critério | Evidência para aprovar |
 | --- | --- |
-| QR, obra e galeria | Três estações de teste abrem a obra esperada em Safari iOS e Chrome Android. A obra e a navegação por toque funcionam ao recusar todos os sensores. Validar também ID desconhecido e abertura remota. |
+| QR, obra e galeria | Três estações de teste abrem a obra esperada em Safari iOS e Chrome Android. A obra e a navegação por toque funcionam ao recusar todos os sensores. Validar também ID desconhecido e abertura remota. Fluxo implementado e exercitado no Chromium com viewport móvel. A leitura física e os dois navegadores em aparelhos reais seguem pendentes. |
 | Geometria | Testar pelo menos seis medidas independentes distribuídas entre paredes e vãos. Meta provisória de erro absoluto mediano ≤ 5 cm. Registrar também o pior erro e a unidade usada. |
 | Localização | Percurso marcado em campo com pelo menos 20 verificações. Meta provisória de ≥ 90% das zonas confirmadas corretas, com ≥ 80% de cobertura dos checkpoints e erro horizontal p90 ≤ 1 m onde houver pose. Contar trechos desconhecidos na cobertura e anotar duração sem posição confiável. |
 | Mapa e consentimento | Um percurso simulado de zona A para B gera a contagem esperada. Abertura remota, consentimento negado e sessão encerrada geram zero novos eventos. Confirmar que o protótipo mantém a simulação no navegador. |
@@ -63,6 +63,8 @@ node tests/gaussian-splatting.mjs
 
 `SCAN_BASE_URL` permite testar outra origem ou um subdiretório do GitHub Pages. `PLAYWRIGHT_MODULE` aceita o caminho absoluto de `index.mjs` de Playwright ou Playwright Core. Defina `CHROMIUM_EXECUTABLE` para usar um binário local. `SCAN_RESULTADOS` salva as capturas de cada perfil. Use `SCAN_SOFTWARE_GL=1` para repetir o teste com SwiftShader a 800 × 600 no desktop emulado e densidade de 0,5 nos dois perfis.
 
+Para testar a entrada pelo QR, abra `/#qr-codes` na raiz servida e use a seção “Estações da exposição piloto”. Na prévia, informe o endereço HTTPS da própria prévia no campo “Endereço do site” para gerar os QRs que apontam para ela. O comando `node tests/exposicao.mjs` valida os três destinos e a recuperação de estação inválida. Use `VERIFICAR_MODELO=1` para exigir carregamento do GLB de Clara Camarão. `THREE_LOCAL` aceita o diretório da instalação local de `three@0.170.0` para o visualizador original durante o teste.
+
 Registre navegador, GPU, viewport, perfil, servidor, cache e condições de rede. Para abertura fria, use um novo contexto em cada execução e meça do clique até o primeiro frame com splats. Para fluidez, registre o p95 dos intervalos de `requestAnimationFrame` durante o mesmo giro de quatro segundos. Com menos de 20 intervalos, registre o maior intervalo observado. Registre bytes do scan e, ao comparar formatos, inclua quantos bytes chegaram antes do primeiro frame. Repita pelo menos três vezes para confirmar uma melhoria de desempenho e use a mediana. As vistas fixas e o trajeto devem ser os mesmos ao comparar qualidades.
 
 ## Rubrica de 100 pontos
@@ -86,7 +88,7 @@ Registre a pontuação comprovada e indique o que ficou sem medição. Uma meta 
 
 Prioridades das próximas rodadas:
 
-1. Implementar o vínculo QR → estação → obra e galeria. Usar três estações fictícias e reaproveitar um modelo que já esteja no Viniverso.
+1. Vínculo QR → estação → obra e galeria implementado na rodada 1. Usar as três estações de teste para conferir os destinos em Safari iOS e Chrome Android quando houver aparelhos disponíveis.
 2. Montar uma sala de teste com origem métrica, GLB simplificado, posições de obras e zonas. Validar o alinhamento entre projeção 2D e cena 3D com medidas conhecidas.
 3. Prototipar a orientação do celular com permissão por gesto, botão para parar e alternativa por toque. Verificar rotação em retrato/paisagem, recusa e falta de sensor.
 4. Simular a passagem entre estações e desenhar o mapa agregado por zona. Testar entrada remota, perda de posição e encerramento em meio a um trajeto.
@@ -99,3 +101,6 @@ Prioridades das próximas rodadas:
 | Rodada | Hipótese e mudança | Ambiente e medições | Score e decisão |
 | --- | --- | --- | --- |
 | 0 | Spark em uma rota do Viniverso com SOG local, LoD gerado em worker, câmera interna e renderização por demanda. A orientação segue o exemplo SOG do Spark. | Chromium 156.0.8078.79, SwiftShader, HTTP local, cache frio, densidade 0,5. Desktop 800 × 600: 3,94 s até o primeiro frame. Móvel emulado 393 × 852: 3,63 s. O scan baixou 8.379.050 bytes. O giro coletou três intervalos por perfil e não sustentou um p95 útil. Maiores intervalos de 4,75 s no desktop e 3,50 s no móvel emulado. Rota, malha, gesto, recuperação e CSP verificados. | **65/100** = integração 25 + imagem e navegação 25 + carregamento 5 + fluidez 0 + recuperação e licença 10. Medições em GPU e celular físico pendentes. Usar esta versão como base para comparar o carregamento progressivo de RAD. |
+| 1 | A versão inicial tinha links para os modelos avulsos. A rodada exigiu que três QRs válidos abrissem a obra e dessem acesso à galeria com os sensores indisponíveis. O gerador e a página de entrada usam o mesmo catálogo de estações. | Chromium 156 em viewport móvel 393 × 852, na raiz e no subdiretório do GitHub Pages. Três QRs decodificados das imagens com jsQR. Os três destinos exibiram as fotos e os links esperados. O GLB de Clara Camarão foi carregado no visualizador original. Toque e recuperação para ID ausente, repetido ou desconhecido verificados. A abertura dos destinos fez zero pedidos de sensor e deixou o download do scan e do modelo para o clique. O teste do scan confirmou imagem, toque e recuperação após falha de download. | QR aprovado no teste de navegador. A leitura do papel e o piloto em Safari iOS e Chrome Android físicos seguem pendentes. O renderizador segue com **65/100**. A próxima tarefa é a sala de teste em metros, com zonas e GLB simplificado. |
+
+A URL da estação preserva o subdiretório do site e usa parâmetros separados para galeria e estação. O leitor exige um valor único para cada parâmetro. [Construção de URL](https://developer.mozilla.org/en-US/docs/Web/API/URL/URL) · [Leitura de parâmetros repetidos](https://developer.mozilla.org/en-US/docs/Web/API/URLSearchParams/getAll) · [Gerador QR usado pelo Viniverso](https://github.com/kazuhikoarase/qrcode-generator)

@@ -171,7 +171,7 @@ a.add{display:inline-block;text-decoration:none}
 /* página de QR codes */
 .qrgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:26px;margin-top:22px}
 .qrcard{border:2px solid var(--ink);padding:14px;display:flex;flex-direction:column;gap:10px;min-width:0}
-.qrcard h3{margin:0;font:800 20px/1.05 var(--wide);font-stretch:112%}
+.qrcard h4{margin:0;font:800 20px/1.05 var(--wide);font-stretch:112%}
 .qrbox{background:#fff;width:100%;max-width:300px}
 .qrbox svg{display:block;width:100%;height:auto}
 .qrcard code{font-size:12px;word-break:break-all}
@@ -329,10 +329,14 @@ section h2.gt{color:var(--ink);-webkit-text-stroke:0;font:800 clamp(28px,7.5vw,6
 <section id="qrview" hidden><div class="in">
 <p><a href="#loja">← Voltar ao site</a></p>
 <h2>QR CODES</h2>
-<p class="lead">Um QR code por modelo, para colar ao lado da escultura impressa. Ele abre o visualizador 3D no celular. Se o endereço do site mudar, troque abaixo e os códigos se atualizam.</p>
+<p class="lead">Use os QR codes ao lado das esculturas impressas. Se o endereço do site mudar, atualize o campo abaixo.</p>
 <label for="base">Endereço do site</label>
 <input id="base" type="url" inputmode="url" autocomplete="off" spellcheck="false">
 <p id="qraviso" class="lead" role="alert" style="color:#b00020;font-weight:600" hidden></p>
+<h3>Estações da exposição piloto</h3>
+<p>Cada código abre uma obra e dá acesso à galeria. Confira o destino no celular antes de imprimir.</p>
+<div class="qrgrid" id="qrestacoes"></div>
+<h3>Visualizador 3D por obra</h3>
 <div class="qrgrid" id="qrlist"></div>
 </div></section>
 
@@ -443,18 +447,32 @@ else{if(window.visualizador3d)window.visualizador3d.close();if(window.imersivo)w
 addEventListener("hashchange",route);
 let qrLoad=null;
 function loadQR(){return qrLoad||(qrLoad=new Promise((ok,no)=>{if(window.qrcode)return ok();const e=document.createElement("script");e.src="vendor/qrcode-generator-1.4.4/qrcode.js";e.integrity="sha384-8FWZA6BGMXhsfO+BLtrJK0We6gg5o1JyO8xQm6peWDEUs17ACA5ziE/NIAkl9z2k";e.onload=ok;e.onerror=no;document.head.append(e)}))}
+let atualizacaoQR=0;
+function cartaoQR(titulo,url,atalho){
+ const q=qrcode(0,"M");q.addData(url);q.make();
+ const c=document.createElement("div");c.className="qrcard";
+ c.innerHTML=`<h4></h4><div class="qrbox">${q.createSvgTag({cellSize:6,margin:4,scalable:true,alt:"QR code de "+titulo})}</div><code></code><div class="btns" style="justify-content:flex-start"><button class="add" type="button">Copiar endereço</button><a class="add view">Abrir</a></div>`;
+ c.querySelector("h4").textContent=titulo;c.querySelector("code").textContent=url;c.querySelector("a").href=atalho;
+ const b=c.querySelector("button");b.onclick=async()=>{try{await navigator.clipboard.writeText(url);b.textContent="Copiado"}catch{const r=document.createRange();r.selectNodeContents(c.querySelector("code"));const s=getSelection();s.removeAllRanges();s.addRange(r)}};
+ return c;
+}
 function renderQR(){
 const inp=$("#base");if(!inp.value){let v="";try{v=localStorage.getItem("siteUrl")||""}catch(e){}inp.value=v||SITE_URL;inp.oninput=renderQR}
 const av=$("#qraviso");let base=inp.value.trim().split("#")[0],u=null;try{u=new URL(base)}catch(e){}
 if(!u||u.protocol!=="https:"){base=SITE_URL;av.textContent="Endereço inválido (use https://). Os códigos abaixo usam o endereço padrão do site.";av.hidden=false}
 else{const fora=u.origin!==new URL(SITE_URL).origin;av.textContent=fora?"Atenção: estes QR codes apontam para outro domínio ("+u.host+"). Confira antes de imprimir.":"";av.hidden=!fora;try{localStorage.setItem("siteUrl",base)}catch(e){}}
-loadQR().then(()=>{const box=$("#qrlist");box.innerHTML="";
- Object.entries(MODELS).forEach(([id,m])=>{const url=base+"#modelo-"+id;const q=qrcode(0,"M");q.addData(url);q.make();
-  const c=document.createElement("div");c.className="qrcard";
-  c.innerHTML=`<h3></h3><div class="qrbox">${q.createSvgTag({cellSize:6,margin:4,scalable:true,alt:"QR code de "+m.titulo})}</div><code></code><div class="btns" style="justify-content:flex-start"><button class="add" type="button">Copiar endereço</button><a class="add view" href="${"#modelo-"+id}">Abrir</a></div>`;
-  c.querySelector("h3").textContent=m.titulo;c.querySelector("code").textContent=url;
-  const b=c.querySelector("button");b.onclick=()=>{const done=()=>{b.textContent="Copiado"};try{navigator.clipboard.writeText(url).then(done,()=>{const r=document.createRange();r.selectNodeContents(c.querySelector("code"));const s=getSelection();s.removeAllRanges();s.addRange(r)})}catch(e){}};
-  box.append(c)})}).catch(()=>{$("#qrlist").textContent="Não foi possível carregar o gerador de QR code. Verifique a conexão e recarregue."})}
+const atual=++atualizacaoQR;
+const qr=loadQR();
+qr.then(()=>{
+ if(atual!==atualizacaoQR)return;
+ $("#qrlist").replaceChildren(...Object.entries(MODELS).map(([id,m])=>cartaoQR(m.titulo,base+"#modelo-"+id,"#modelo-"+id)));
+}).catch(()=>{if(atual===atualizacaoQR)$("#qrlist").textContent="Não foi possível carregar o gerador de QR code. Verifique a conexão e recarregue."});
+Promise.all([qr,import("./gaussian-splatting/estacoes.js")]).then(([, {galeriaPiloto,enderecoEstacao}])=>{
+ if(atual!==atualizacaoQR)return;
+ const estacoes=galeriaPiloto.estacoes.filter(estacao=>modeloDe(estacao.modelo));
+ $("#qrestacoes").replaceChildren(...estacoes.map(estacao=>cartaoQR(modeloDe(estacao.modelo).titulo,enderecoEstacao(base,estacao).href,enderecoEstacao(location.href,estacao).href)));
+}).catch(()=>{if(atual===atualizacaoQR)$("#qrestacoes").textContent="Não foi possível carregar os QR codes da exposição."});
+}
 route();
 </script>
 
