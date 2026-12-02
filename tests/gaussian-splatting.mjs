@@ -29,9 +29,11 @@ async function virarComToque(context, page, canvas) {
   await cdp.detach();
 }
 
-async function validarVisor({ nome, viewport, toque }) {
+async function validarVisor({ nome, viewport, toque, formato }) {
   const densidade = software ? 0.5 : 1;
-  const context = await browser.newContext({ viewport, deviceScaleFactor: densidade, hasTouch: toque, isMobile: toque });
+  const context = await browser.newContext({
+    viewport, deviceScaleFactor: densidade, hasTouch: toque, isMobile: toque, reducedMotion: "reduce",
+  });
   try {
     const page = await context.newPage();
     page.setDefaultTimeout(60_000);
@@ -45,23 +47,31 @@ async function validarVisor({ nome, viewport, toque }) {
         window.violacoesCsp.push(`${evento.violatedDirective} ${evento.blockedURI}`);
       });
     });
-    await page.goto(base.href, { waitUntil: "domcontentloaded" });
-    assert.equal(pedidos.some((url) => url.includes("/gaussian-splatting/")), false);
-    await page.getByRole("link", { name: "Scans 3D experimentais" }).click();
-    assert.equal(await page.title(), "Scans 3D · Viniverso");
-    assert.equal(pedidos.some((url) => /\.(sog)$|\/(spark|three)\.module\.min\.js$/.test(url)), false);
+    if (toque) {
+      await page.goto(new URL("gaussian-splatting/?galeria=piloto&estacao=clara", base).href);
+      await page.getByRole("heading", { level: 1, name: "Clara Camarão" }).waitFor();
+    } else {
+      await page.goto(base.href, { waitUntil: "domcontentloaded" });
+      assert.equal(pedidos.some((url) => /\.(sog|radc?)$|\/(spark|three)\.module\.min\.js$/.test(url)), false);
+      await page.getByRole("link", { name: "Scans 3D experimentais" }).click();
+      await page.waitForURL(new URL("gaussian-splatting/", base).href, { waitUntil: "domcontentloaded" });
+      assert.equal(await page.title(), "Scans 3D · Viniverso");
+    }
+    assert.equal(pedidos.some((url) => /\.(sog|radc?)$|\/(spark|three)\.module\.min\.js$/.test(url)), false);
+    if (formato === "sog") await page.getByRole("link", { name: "Usar arquivo SOG (8,4 MB)" }).click();
 
-    const respostaScan = page.waitForResponse((resposta) => resposta.url().endsWith("/apartment.sog"));
-    await page.getByRole("button", { name: "Explorar scan" }).click();
+    const arquivo = formato === "rad" ? "/apartment-lod-0.radc" : "/apartment.sog";
+    const respostaScan = page.waitForResponse((resposta) => resposta.url().endsWith(arquivo));
+    const abrirScan = page.getByRole("button", { name: "Explorar scan" });
+    if (toque) await abrirScan.tap();
+    else await abrirScan.click();
     await page.locator("#controles").waitFor({ state: "visible", timeout: 60_000 });
     const resposta = await respostaScan;
     assert.equal(resposta.ok(), true);
     assert.equal(await page.locator("#detalhe").inputValue(), toque ? "leve" : "alto");
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false);
     const canvas = page.locator("#cena");
-    const { x, y, width, height } = await canvas.boundingBox();
-    const recorte = { x: x + 8, y: y + 8, width: width - 16, height: height - 16 };
-    const capturar = (sufixo) => page.screenshot({ clip: recorte, path: saida && sufixo ? `${saida}/${nome}${sufixo}.png` : undefined });
+    const capturar = (sufixo) => canvas.screenshot({ path: saida && sufixo ? `${saida}/${nome}${sufixo}.png` : undefined });
     const inicial = await capturar("-scan");
     assert.ok(inicial.length > 25_000, "O canvas deve conter uma imagem detalhada do scan");
 
@@ -87,59 +97,63 @@ async function validarVisor({ nome, viewport, toque }) {
     if (toque) await reiniciar.tap();
     else await reiniciar.click();
 
-    const dados = await canvas.evaluate(async (cena) => {
-      const gl = cena.getContext("webgl2");
-      const debug = gl.getExtension("WEBGL_debug_renderer_info");
-      const gpu = debug && gl.getParameter(debug.UNMASKED_RENDERER_WEBGL);
-      const abertura = performance.getEntriesByName("scan:abertura").at(-1).duration;
-      const amostras = [];
-      let inicio;
-      await new Promise((resolve) => {
-        function amostrar(agora) {
-          inicio ??= agora;
-          amostras.push(agora);
-          const inverter = amostras.length % 8 < 4;
-          cena.dispatchEvent(new KeyboardEvent("keydown", {
-            key: inverter ? "ArrowRight" : "ArrowLeft", shiftKey: true,
-          }));
-          if (agora - inicio < 4_000) requestAnimationFrame(amostrar);
-          else resolve();
-        }
-        requestAnimationFrame(amostrar);
-      });
-      const intervalos = amostras.slice(1).map((fim, i) => fim - amostras[i]).sort((a, b) => a - b);
-      const p95 = intervalos.length >= 20 ? intervalos[Math.ceil(0.95 * intervalos.length) - 1] : null;
-      return { gpu, aberturaMs: Math.round(abertura), p95Ms: p95 === null ? null : Number(p95.toFixed(1)),
-        maiorIntervaloMs: Math.round(intervalos.at(-1)), quadros: intervalos.length };
-    });
+    const aberturaMs = await page.evaluate(() => Math.round(performance.getEntriesByName("scan:abertura").at(-1).duration));
+    assert.ok(aberturaMs > 0);
     assert.deepEqual(await page.evaluate(() => window.violacoesCsp), []);
     assert.deepEqual(erros, []);
-    console.log(JSON.stringify({ nome, viewport, densidade, navegador: browser.version(),
-      bytesScan: Number(resposta.headers()["content-length"]), ...dados }));
+    console.log(JSON.stringify({ nome, formato, viewport, densidade, navegador: browser.version(),
+      bytesArquivoInicial: Number(resposta.headers()["content-length"]), aberturaMs }));
   } finally {
     await context.close();
   }
 }
 
 try {
-  const desktop = software ? { width: 800, height: 600 } : { width: 1280, height: 800 };
-  await validarVisor({ nome: "desktop", viewport: desktop, toque: false });
-  await validarVisor({ nome: "movel", viewport: { width: 393, height: 852 }, toque: true });
-
   const page = await browser.newPage({ viewport: { width: 800, height: 600 }, deviceScaleFactor: software ? 0.5 : 1 });
   try {
     const scan = "**/apartment.sog";
     await page.route(scan, (route) => route.abort());
-    await page.goto(new URL("gaussian-splatting/", base).href);
+    await page.goto(new URL("gaussian-splatting/?formato=sog", base).href);
     await page.getByRole("button", { name: "Explorar scan" }).click();
     await page.getByText("O arquivo do scan não carregou.", { exact: false }).waitFor();
     await page.unroute(scan);
     await page.getByRole("button", { name: "Tentar novamente" }).click();
     await page.locator("#controles").waitFor({ state: "visible", timeout: 60_000 });
     console.log("Falha de download, mensagem e nova tentativa verificadas.");
+
+    const cabecalho = "**/apartment-lod.rad";
+    await page.route(cabecalho, (route) => route.abort());
+    await page.goto(new URL("gaussian-splatting/?galeria=piloto&estacao=clara&formato=rad", base).href);
+    await page.getByRole("button", { name: "Explorar scan" }).click();
+    await page.getByText("O arquivo do scan não carregou.", { exact: false }).waitFor();
+    await page.getByRole("link", { name: "Usar arquivo SOG (8,4 MB)" }).click();
+    await page.getByRole("heading", { level: 1, name: "Clara Camarão" }).waitFor();
+    assert.equal(new URL(page.url()).searchParams.get("formato"), "sog");
+    await page.getByRole("button", { name: "Explorar scan" }).click();
+    await page.locator("#controles").waitFor({ state: "visible", timeout: 60_000 });
+    console.log("Falha do RAD e recuperação com o SOG preservando a estação verificadas.");
+
+    await page.unroute(cabecalho);
+    await page.clock.install();
+    const primeiraPagina = "**/apartment-lod-0.radc";
+    await page.route(primeiraPagina, (route) => route.abort());
+    await page.goto(new URL("gaussian-splatting/", base).href);
+    const pedidoPagina = page.waitForRequest((pedido) => pedido.url().endsWith("/apartment-lod-0.radc"));
+    await page.getByRole("button", { name: "Explorar scan" }).click();
+    await pedidoPagina;
+    await page.clock.fastForward(30_000);
+    await page.getByText("O scan progressivo demorou para abrir.").waitFor();
+    await page.unroute(primeiraPagina);
+    await page.getByRole("button", { name: "Tentar novamente" }).click();
+    await page.locator("#controles").waitFor({ state: "visible", timeout: 60_000 });
+    console.log("Prazo de abertura e nova tentativa do RAD verificados.");
   } finally {
     await page.close();
   }
+
+  const desktop = software ? { width: 800, height: 600 } : { width: 1280, height: 800 };
+  await validarVisor({ nome: "desktop", viewport: desktop, toque: false, formato: "sog" });
+  await validarVisor({ nome: "movel", viewport: { width: 393, height: 852 }, toque: true, formato: "rad" });
 } finally {
   await browser.close();
 }

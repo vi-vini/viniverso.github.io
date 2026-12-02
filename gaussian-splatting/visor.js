@@ -1,7 +1,10 @@
 import * as THREE from "three";
 import { adicionarScan } from "./camada-splats.js";
 
-const APARTAMENTO = new URL("./dados/apartment.sog", import.meta.url).href;
+const APARTAMENTO = {
+  sog: new URL("./dados/apartment.sog", import.meta.url).href,
+  rad: new URL("./dados/apartment-rad/apartment-lod.rad", import.meta.url).href,
+};
 const ORIGEM = [-1.25, 0.4, 2.4];
 const ALVO = [0, 0.3, 0];
 const PASSOS = new Map([
@@ -16,7 +19,7 @@ const PERFIS = {
   alto: { splats: 300_000, densidade: 1.5 },
 };
 
-export function criarVisor(canvas, { progresso, pronto, falhar }) {
+export function criarVisor(canvas, { formato, progresso, pronto, falhar }) {
   const gl = canvas.getContext("webgl2", { antialias: false, alpha: false });
   if (!gl) throw new Error("WebGL 2 indisponível");
 
@@ -48,8 +51,11 @@ export function criarVisor(canvas, { progresso, pronto, falhar }) {
   let primeiraImagem = true;
   let arraste;
 
+  const paginado = formato === "rad";
   const camada = adicionarScan({
-    renderer, scene, url: APARTAMENTO, lodSplatCount: PERFIS[detalhe.value].splats,
+    renderer, scene, url: APARTAMENTO[formato], paginado, lodSplatCount: PERFIS[detalhe.value].splats,
+    // O RAD do apartamento tem 14 páginas de até 65.536 splats.
+    maxPagedSplats: paginado ? 16 * 65_536 : undefined,
     onDirty: solicitarFrame,
     onProgress: ({ loaded, total }) => {
       if (descartado || !total) return;
@@ -57,8 +63,11 @@ export function criarVisor(canvas, { progresso, pronto, falhar }) {
       progresso(porcentagem === 100 ? "Preparando o scan…" : `Baixando o scan… ${porcentagem}%`);
     },
   });
-  // O SOG do PlayCanvas usa Y para baixo. O exemplo do Spark também aplica esta rotação.
+  // Ambos os arquivos mantêm os eixos do scan original do PlayCanvas.
   camada.scan.rotation.x = Math.PI;
+  const espera = paginado ? setTimeout(() => {
+    falhar("O scan progressivo demorou para abrir.");
+  }, 30_000) : null;
 
   function posicionarCamera() {
     camera.position.set(...ORIGEM);
@@ -72,6 +81,7 @@ export function criarVisor(canvas, { progresso, pronto, falhar }) {
       renderer.render(scene, camera);
       if (primeiraImagem && camada.spark.activeSplats > 0) {
         primeiraImagem = false;
+        clearTimeout(espera);
         performance.mark("scan:primeiro-frame");
         performance.measure("scan:abertura", "scan:pedido", "scan:primeiro-frame");
         pronto();
@@ -155,7 +165,8 @@ export function criarVisor(canvas, { progresso, pronto, falhar }) {
   tamanho.observe(canvas);
   redimensionar();
 
-  void camada.scan.initialized.then(solicitarFrame, (erro) => {
+  const arquivoPronto = paginado ? camada.scan.paged.getRadMeta() : camada.scan.initialized;
+  void arquivoPronto.then(solicitarFrame, (erro) => {
     if (descartado) return;
     console.error(erro);
     falhar("O arquivo do scan não carregou. Tente novamente.");
@@ -167,6 +178,7 @@ export function criarVisor(canvas, { progresso, pronto, falhar }) {
     eventos.abort();
     tamanho.disconnect();
     if (frame !== null) cancelAnimationFrame(frame);
+    clearTimeout(espera);
     camada.descartar();
     objeto.geometry.dispose();
     objeto.material.dispose();

@@ -87,7 +87,7 @@ async function validarSala(context, page) {
   assert.ok(await page.locator('#planta [data-estacao="felipe"].selecionada').count());
   await page.getByRole("button", { name: "Clara Camarão", exact: true }).tap();
   assert.equal(await page.evaluate(() => window.pedidosDeSensor), 0);
-  assert.equal(await page.evaluate(() => performance.getEntriesByType("resource").some(({ name }) => /\.sog$/.test(name))), false);
+  assert.equal(await page.evaluate(() => performance.getEntriesByType("resource").some(({ name }) => /\.(sog|radc?)$/.test(name))), false);
   console.log("Sala em 3D, rotação por toque, seleção de estação e recuperação após falha do GLB verificadas.");
 }
 
@@ -369,7 +369,7 @@ try {
       new URL(`gaussian-splatting/sala.html?galeria=piloto&estacao=${estacao.id}`, base).href);
     assert.ok(await page.getByRole("button", { name: "Explorar scan" }).isVisible());
     assert.equal(await page.evaluate(() => window.pedidosDeSensor), 0);
-    assert.equal(pedidos.some((url) => /apartment\.sog|spark\.module|\/modelos\//.test(url)), false);
+    assert.equal(pedidos.some((url) => /\.(sog|radc?)$|spark\.module|\/modelos\//.test(url)), false);
     page.off("request", observar);
   }
 
@@ -386,7 +386,7 @@ try {
   await page.getByRole("heading", { name: "Sala de teste" }).waitFor();
   await page.locator("#planta").waitFor();
   assert.ok(await page.locator("#posicao-estacao").filter({ hasText: "Clara Camarão · Ala oeste" }).isVisible());
-  assert.equal(await page.evaluate(() => performance.getEntriesByType("resource").some(({ name }) => /sala-piloto\.glb|\.sog$/.test(name))), false);
+  assert.equal(await page.evaluate(() => performance.getEntriesByType("resource").some(({ name }) => /sala-piloto\.glb|\.(sog|radc?)$/.test(name))), false);
   await validarSala(context, page);
   await validarMovimento(context, page);
   await validarCirculacao(page);
