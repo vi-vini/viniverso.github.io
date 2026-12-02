@@ -2,9 +2,36 @@
 
 ## Objetivo
 
-Explorar um espaço real no navegador e renderizar a captura junto com objetos Three.js na mesma câmera e no mesmo canvas. A prova inicial usa um apartamento. Para um gêmeo virtual navegável, a próxima etapa é alinhar escala, piso e pontos de referência e adicionar uma malha de colisão ou voxels medidos separadamente.
+Expor esculturas impressas em 3D com QR codes que abrem a obra virtual e a galeria no navegador do celular. O visitante pode explorar de qualquer lugar ou, quando estiver no local, optar por usar os sensores e contribuir com um mapa agregado de deslocamento. Tudo deve funcionar pela web. A prova inicial usa o apartamento para testar a renderização de um espaço real junto com objetos Three.js na mesma câmera e no mesmo canvas.
 
 A rota `gaussian-splatting/` tem seu próprio import map com Three.js r180, versão usada no início rápido do Spark 2.4.0. O visualizador atual do Viniverso usa r170. `camada-splats.js` recebe a cena e o renderizador do ambiente que a chama. Para integrar diretamente a camada no Metaverso V, primeiro valide a atualização de Three.js com GLTFLoader, Meshopt, BVH, materiais, câmera e efeitos daquela rota.
+
+## Fluxo da exposição
+
+1. **Abrir a obra.** Reaproveitar o gerador `#qr-codes` e os identificadores de `MODELS` do Viniverso. Cada QR de exposição aponta para uma URL HTTPS estável que resolve uma galeria e uma estação publicadas. A estação associa a obra à zona, à posição em metros e à orientação de referência. O mesmo link permite conhecer a obra de casa. IDs desconhecidos abrem a galeria com uma mensagem e a opção de escolher uma obra válida.
+2. **Explorar no celular.** Mostrar primeiro a obra ou a versão leve da galeria com controles por toque. Abrir o scan no Three.js sob demanda e reaproveitar a mesma origem, escala e posição das obras no GLB simplificado. A malha dá forma ao piso, às paredes, às aberturas e às colisões. Usar a projeção do piso para o mapa 2D.
+3. **Orientar e localizar.** A ação “Usar movimento do celular” ativa a orientação local da câmera. Quando o navegador exigir, chamar `requestPermission()` diretamente no gesto do usuário. Calibrar a direção inicial pela estação e corrigir a rotação de tela. Abrir o QR informa qual estação foi selecionada. Para estimar a posição física do aparelho, testar a releitura pela câmera de um marcador de tamanho e pose conhecidos, como um AprilTag ao lado do QR. Processar a imagem localmente e estimar a pose a partir dos cantos detectados e dos parâmetros da câmera. Registrar as zonas confirmadas e sinalizar os trechos sem posição conhecida. A geolocalização web fica como experimento opcional de proximidade do prédio, sempre exibindo a precisão reportada. [Orientação no navegador](https://developer.mozilla.org/en-US/docs/Web/API/DeviceOrientationEvent/requestPermission_static) · [Posição e precisão da geolocalização](https://developer.mozilla.org/en-US/docs/Web/API/GeolocationCoordinates) · [Câmera em HTTPS](https://developer.mozilla.org/en-US/docs/Web/API/MediaDevices/getUserMedia) · [Estimativa de pose do AprilTag](https://github.com/AprilRobotics/apriltag#pose-estimation)
+4. **Contribuir para o mapa.** “Compartilhar trajeto por zonas” é uma escolha independente da câmera e da orientação, com finalidade explícita e um botão para parar. No protótipo, simular trajetos e renderizar contagens agregadas por zona e por transição entre zonas. Antes de uma coleta real, decidir com o responsável pela exposição finalidade, acesso e tempo de retenção. Projetar a agregação sem guardar imagens da câmera, GPS bruto, dados brutos de sensores ou identificadores persistentes do aparelho. Uma visita virtual, a URL compartilhada e a exploração por toque ficam fora das contagens de presença física. Ao parar, encerrar novos eventos e liberar os listeners e streams usados pelo recurso encerrado.
+
+A base é uma página HTTPS com Three.js e controles por toque. Qualquer recurso opcional deve ter um caminho utilizável quando a permissão é recusada, o sensor não responde ou a API está indisponível. Testar Safari no iPhone e Chrome no Android. WebXR pode ser explorado em aparelhos compatíveis depois que o fluxo básico passar nos dois navegadores. [Compatibilidade e sessões WebXR](https://developer.mozilla.org/en-US/docs/Web/API/WebXR_Device_API/Lifecycle)
+
+## Escala e malha da galeria
+
+1. Antes da captura, medir distâncias entre referências distribuídas no local, com trena ou medidor a laser. Usar pelo menos quatro pontos de controle, incluindo referências em alturas diferentes, e guardar medidas independentes para validação.
+2. Reconstruir a cena a partir das imagens, do LiDAR ou dos dois. Ajustar uma transformação de similaridade a partir das referências medidas, aplicar à nuvem, aos splats, à malha e às estações e alinhar o piso ao eixo horizontal. Documentar unidades, eixos e origem da galeria.
+3. Traçar a planta e simplificar piso, paredes e vãos a partir da nuvem calibrada, usando as medidas de campo para verificar as dimensões. Exportar GLB, planta e zonas no mesmo referencial. O scan fornece aparência e referências visuais. A precisão vem do erro medido após calibrar os modelos e verificar pontos que ficaram fora do ajuste. [Reconstrução do COLMAP](https://colmap.github.io/tutorial.html) · [Transformação de similaridade no COLMAP](https://colmap.github.io/faq.html#geo-registration) · [Exportação de geometria do Nerfstudio](https://docs.nerf.studio/quickstart/export_geometry.html)
+
+## Critérios do piloto
+
+As metas abaixo são propostas iniciais para uma sala e devem ser verificadas em campo. O apartamento público serve para testar renderização e interface. A escala física e a localização dependem de acesso ao local e às medidas de referência.
+
+| Critério | Evidência para aprovar |
+| --- | --- |
+| QR, obra e galeria | Três estações de teste abrem a obra esperada em Safari iOS e Chrome Android. A obra e a navegação por toque funcionam ao recusar todos os sensores. Validar também ID desconhecido e abertura remota. |
+| Geometria | Testar pelo menos seis medidas independentes distribuídas entre paredes e vãos. Meta provisória de erro absoluto mediano ≤ 5 cm. Registrar também o pior erro e a unidade usada. |
+| Localização | Percurso marcado em campo com pelo menos 20 verificações. Meta provisória de ≥ 90% das zonas confirmadas corretas, com ≥ 80% de cobertura dos checkpoints e erro horizontal p90 ≤ 1 m onde houver pose. Contar trechos desconhecidos na cobertura e anotar duração sem posição confiável. |
+| Mapa e consentimento | Um percurso simulado de zona A para B gera a contagem esperada. Abertura remota, consentimento negado e sessão encerrada geram zero novos eventos. Confirmar que o protótipo mantém a simulação no navegador. |
+| Desempenho móvel | Medir do QR até a obra ou galeria utilizável, até o primeiro frame de splats e durante a navegação. Usar a rubrica do renderizador abaixo para o scan. |
 
 ## Referências e amostras
 
@@ -57,12 +84,15 @@ Registre a pontuação comprovada e indique o que ficou sem medição. Uma meta 
 3. Repita a mesma medição. Confira a vista inicial, o trajeto, a sobreposição com a malha, a página inicial e o comportamento ao falhar o scan.
 4. Registre evidência, pontuação, limites e decisão. Mantenha mudanças com ganho comprovado ou que corrijam uma falha observada. Se nenhuma hipótese avançar na rodada, registre o resultado e siga para a próxima.
 
-Ordem inicial de trabalho:
+Prioridades das próximas rodadas:
 
-1. Medir o custo de gerar a árvore LoD no navegador e comparar com a árvore RAD pré-processada. Registrar separadamente início da visualização e fim da carga.
-2. Comparar os perfis de resolução e orçamento com os mesmos pontos de vista e validar em hardware real quando disponível.
-3. Medir uma captura de vários milhões de splats com streaming. Documentar uso de memória e efeito de trocar o ângulo rapidamente onde a ferramenta permitir.
-4. Testar uma malha GLB de colisão simplificada e alinhar piso e escala para o uso como gêmeo virtual. Validar profundidade e navegação antes de integrar no Metaverso V.
+1. Implementar o vínculo QR → estação → obra e galeria. Usar três estações fictícias e reaproveitar um modelo que já esteja no Viniverso.
+2. Montar uma sala de teste com origem métrica, GLB simplificado, posições de obras e zonas. Validar o alinhamento entre projeção 2D e cena 3D com medidas conhecidas.
+3. Prototipar a orientação do celular com permissão por gesto, botão para parar e alternativa por toque. Verificar rotação em retrato/paisagem, recusa e falta de sensor.
+4. Simular a passagem entre estações e desenhar o mapa agregado por zona. Testar entrada remota, perda de posição e encerramento em meio a um trajeto.
+5. Testar uma referência visual de pose e a viabilidade nos navegadores-alvo. Usar a geolocalização como contexto opcional e conferir a precisão disponível antes de atribuir utilidade.
+6. Comparar o SOG com LoD preparado no navegador e RAD pré-processado. Medir tempo e bytes do primeiro frame, p95 em percurso fixo e comportamento no celular. A malha simplificada é a primeira vista quando houver ganho na abertura a partir do QR.
+7. Conferir a lista de critérios do piloto. Usar dados de campo somente quando disponíveis e registrar o que ficou pendente, especialmente medidas da galeria e testes em aparelhos físicos.
 
 ## Diário de rodadas
 
