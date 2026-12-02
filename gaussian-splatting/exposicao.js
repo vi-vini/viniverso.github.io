@@ -22,6 +22,9 @@ if (estacao) {
   document.querySelector("#titulo").textContent = estacao.titulo;
   document.querySelector("#descricao").textContent = "Exposição piloto";
   document.querySelector("#ver-obra").href = new URL(`#modelo-${estacao.modelo}`, baseSite).href;
+  const sala = new URL("./sala.html", import.meta.url);
+  sala.search = enderecoEstacao(baseSite, estacao).search;
+  document.querySelector("#ver-galeria").href = sala.href;
   const imagem = document.querySelector("#imagem-obra");
   imagem.alt = `Escultura ${estacao.titulo}`;
   imagem.src = new URL(`img/${estacao.imagem}`, baseSite).href;

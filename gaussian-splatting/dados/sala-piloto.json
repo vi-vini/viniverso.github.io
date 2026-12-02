@@ -1,0 +1,17 @@
+{
+  "largura": 8,
+  "profundidade": 6,
+  "altura": 3.2,
+  "espessuraParede": 0.18,
+  "entrada": { "inicioX": 3.2, "largura": 1.6, "altura": 2.2 },
+  "zonas": [
+    { "id": "oeste", "titulo": "Ala oeste", "limites": [0, 0, 4, 4.4] },
+    { "id": "leste", "titulo": "Ala leste", "limites": [4, 0, 8, 4.4] },
+    { "id": "entrada", "titulo": "Entrada", "limites": [0, 4.4, 8, 6] }
+  ],
+  "estacoes": [
+    { "id": "clara", "rotulo": "Clara", "posicao": [1.5, 0, 1.6], "azimuteGraus": 0 },
+    { "id": "felipe", "rotulo": "Felipe", "posicao": [6.5, 0, 1.6], "azimuteGraus": 0 },
+    { "id": "as-cartas", "rotulo": "As Cartas", "posicao": [6, 0, 5.2], "azimuteGraus": -90 }
+  ]
+}

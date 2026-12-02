@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-GYPOGGbpKtmVWQfr9qdX+fSAA3F67L1wI7kt5xp27YA='; style-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-src 'none'">
+  <title>Sala de teste · Viniverso</title>
+  <link rel="stylesheet" href="./estilo.css">
+  <link rel="stylesheet" href="./sala.css">
+  <script type="importmap">{"imports":{"three":"./vendor/three-0.180.0/build/three.module.min.js","three/addons/":"./vendor/three-0.180.0/addons/"}}</script>
+  <script type="module" src="./sala.js"></script>
+</head>
+<body>
+  <header>
+    <a class="marca" href="../">Viniverso</a>
+    <a id="voltar-exposicao" href="./">Exposição piloto</a>
+  </header>
+  <main>
+    <div class="titulo">
+      <h1>Sala de teste</h1>
+      <p id="dimensoes-sala">Planta fictícia da exposição piloto.</p>
+    </div>
+    <p id="aviso-sala" class="aviso" role="status" hidden></p>
+    <div class="paineis-sala">
+      <section class="painel-sala" aria-labelledby="titulo-planta">
+        <h2 id="titulo-planta">Planta em metros</h2>
+        <svg id="planta" role="img" aria-label="Planta em metros, com origem no canto superior esquerdo, zonas e estações" hidden></svg>
+        <div id="botoes-estacoes" class="botoes-estacoes" role="group" aria-label="Selecionar estação"></div>
+        <p id="posicao-estacao" role="status" aria-live="polite"></p>
+        <a id="obra-na-sala" href="../" hidden>Ver obra em 3D</a>
+      </section>
+      <section class="painel-sala" aria-labelledby="titulo-visualizacao">
+        <h2 id="titulo-visualizacao">Sala em 3D</h2>
+        <div class="visor-sala">
+          <canvas id="cena-sala" aria-label="Modelo 3D da sala" aria-describedby="instrucoes-sala" tabindex="0" hidden></canvas>
+          <div class="abrir-sala" id="painel-abrir-sala">
+            <button id="abrir-sala" type="button" disabled>Abrir sala em 3D</button>
+            <p id="estado-sala" role="status">Carregando a planta…</p>
+            <noscript>Ative o JavaScript para ver a planta e o modelo.</noscript>
+          </div>
+        </div>
+        <div id="controles-sala" class="controles" hidden>
+          <button id="reiniciar-sala" type="button">Restaurar vista</button>
+          <p id="instrucoes-sala">Arraste para girar. Use a roda ou dois dedos para aproximar e as setas para girar pelo teclado.</p>
+        </div>
+      </section>
+    </div>
+    <p class="link-scan"><a id="scan-apartamento" href="./#galeria">Explorar o scan do apartamento</a></p>
+  </main>
+</body>
+</html>

@@ -1,0 +1,46 @@
+.paineis-sala {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr);
+  gap: 1rem;
+}
+
+.painel-sala {
+  min-width: 0;
+  padding: clamp(.75rem, 2.5vw, 1.5rem);
+  border: 1px solid var(--linha);
+  background: #fff;
+}
+
+.painel-sala h2 { margin-bottom: 1rem; }
+#planta { display: block; width: 100%; background: #f8f7f4; }
+#planta text { fill: #25221f; }
+.zona-planta { fill: #e6ece7; }
+.zona-planta[data-zona="leste"] { fill: #efe6d7; }
+.zona-planta[data-zona="entrada"] { fill: #e3ebf3; }
+.parede-planta { fill: none; stroke: #2b2a28; stroke-width: .075; }
+.divisao-planta { fill: none; stroke: #746e64; stroke-width: .02; stroke-dasharray: .12 .08; }
+.zona-titulo { font-size: .33px; }
+.medida-planta { font-size: .32px; }
+.origem-planta { fill: #2b2a28; }
+.estacao-direcao { stroke: #282928; stroke-width: .05; }
+.estacao-ponto { fill: #fff; stroke: #282928; stroke-width: .045; }
+.estacao-ponto.selecionada { fill: #087a67; stroke: #064f43; stroke-width: .07; }
+.estacao-rotulo { font-size: .36px; font-weight: 700; paint-order: stroke; stroke: #fff; stroke-width: .045; }
+
+.botoes-estacoes { display: flex; flex-wrap: wrap; gap: .4rem; margin-top: 1rem; }
+.botoes-estacoes [aria-pressed="true"] { background: #0a6052; color: #fff; border-color: #0a6052; }
+#posicao-estacao { margin: .75rem 0 .5rem; }
+.visor-sala {
+  position: relative;
+  height: clamp(17rem, 48svh, 34rem);
+  background: #eee9e1;
+}
+.abrir-sala { position: absolute; inset: 0; display: grid; align-content: center; justify-items: center; text-align: center; padding: 1rem; }
+.abrir-sala p { margin: .6rem 0 0; }
+.visor-sala canvas { width: 100%; height: 100%; }
+#instrucoes-sala { margin: 0; }
+.link-scan { margin-top: 1.25rem; }
+
+@media (max-width: 52rem) {
+  .paineis-sala { grid-template-columns: 1fr; }
+}
