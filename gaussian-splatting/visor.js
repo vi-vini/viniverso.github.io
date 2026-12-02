@@ -1,9 +1,18 @@
 import * as THREE from "three";
+import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
+import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js";
+import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
 import { adicionarScan } from "./camada-splats.js";
 
 const APARTAMENTO = {
   sog: new URL("./dados/apartment.sog", import.meta.url).href,
   rad: new URL("./dados/apartment-rad/apartment-lod.rad", import.meta.url).href,
+};
+const ESCULTURA = {
+  url: new URL("../modelos/felipe-camarao-pbr-1k.glb.wasm", import.meta.url).href,
+  altura: 0.72,
+  posicao: [-0.55, -0.34, 1.25],
+  giro: -0.5,
 };
 const ORIGEM = [-1.25, 0.4, 2.4];
 const ALVO = [0, 0.3, 0];
@@ -34,13 +43,41 @@ export function criarVisor(canvas, { formato, progresso, pronto, falhar }) {
   const detalhe = document.querySelector("#detalhe");
   const referencia = document.querySelector("#referencia");
   detalhe.value = matchMedia("(pointer: coarse)").matches ? "leve" : "alto";
-  referencia.checked = false;
+  referencia.checked = true;
 
-  const objeto = new THREE.Mesh(new THREE.BoxGeometry(0.33, 0.33, 0.33), new THREE.MeshNormalMaterial());
-  objeto.position.set(-0.25, -0.13, 0.9);
-  objeto.rotation.y = 0.35;
-  objeto.visible = false;
-  scene.add(objeto);
+  // Escultura de Felipe Camarão na mesma cena e câmera do scan.
+  // Os splats já trazem a luz do lugar; só a malha usa estas luzes.
+  const pmrem = new THREE.PMREMGenerator(renderer);
+  const ambiente = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+  pmrem.dispose();
+  const objeto = new THREE.Group();
+  objeto.position.set(...ESCULTURA.posicao);
+  objeto.rotation.y = ESCULTURA.giro;
+  const sol = new THREE.DirectionalLight("#fff1dd", 0.9);
+  sol.position.set(-1.5, 2.5, 2);
+  scene.add(objeto, sol, new THREE.HemisphereLight("#fff8ef", "#5c5046", 0.3));
+  const carregador = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
+  void carregador.loadAsync(ESCULTURA.url).then(({ scene: modelo }) => {
+    if (descartado) return;
+    const caixa = new THREE.Box3().setFromObject(modelo);
+    const tamanho = caixa.getSize(new THREE.Vector3());
+    const escala = ESCULTURA.altura / tamanho.y;
+    modelo.scale.setScalar(escala);
+    // Centraliza no plano e apoia a base em y = 0 do grupo.
+    const centro = caixa.getCenter(new THREE.Vector3());
+    modelo.position.set(-centro.x * escala, -caixa.min.y * escala, -centro.z * escala);
+    modelo.traverse((parte) => {
+      if (!parte.isMesh) return;
+      for (const m of [parte.material].flat()) {
+        if (m.isMeshStandardMaterial) { m.envMap = ambiente; m.envMapIntensity = 0.3; }
+      }
+    });
+    objeto.add(modelo);
+    canvas.dataset.escultura = "pronta";
+    solicitarFrame();
+  }, (erro) => {
+    console.error("Escultura não carregou", erro);
+  });
 
   const eventos = new AbortController();
   const opcoes = { signal: eventos.signal };
@@ -180,8 +217,15 @@ export function criarVisor(canvas, { formato, progresso, pronto, falhar }) {
     if (frame !== null) cancelAnimationFrame(frame);
     clearTimeout(espera);
     camada.descartar();
-    objeto.geometry.dispose();
-    objeto.material.dispose();
+    objeto.traverse((parte) => {
+      if (!parte.isMesh) return;
+      parte.geometry.dispose();
+      for (const m of [parte.material].flat()) {
+        for (const valor of Object.values(m)) if (valor?.isTexture) valor.dispose();
+        m.dispose();
+      }
+    });
+    ambiente.dispose();
     renderer.dispose();
   }
 

@@ -72,14 +72,16 @@ async function validarVisor({ nome, viewport, toque, formato }) {
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false);
     const canvas = page.locator("#cena");
     const capturar = (sufixo) => canvas.screenshot({ path: saida && sufixo ? `${saida}/${nome}${sufixo}.png` : undefined });
-    const inicial = await capturar("-scan");
-    assert.ok(inicial.length > 25_000, "O canvas deve conter uma imagem detalhada do scan");
-
-    await page.locator("#referencia").check();
+    // A escultura abre ligada; espere a malha chegar antes de comparar.
+    await page.locator("#cena[data-escultura=pronta]").waitFor({ state: "attached", timeout: 60_000 });
+    assert.equal(await page.locator("#referencia").isChecked(), true);
     await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
     const referencia = await capturar("-objeto");
-    assert.notDeepEqual(referencia, inicial, "A malha precisa aparecer na mesma vista do scan");
     await page.locator("#referencia").uncheck();
+    await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+    const inicial = await capturar("-scan");
+    assert.ok(inicial.length > 25_000, "O canvas deve conter uma imagem detalhada do scan");
+    assert.notDeepEqual(referencia, inicial, "A malha precisa aparecer na mesma vista do scan");
 
     if (toque) {
       await virarComToque(context, page, canvas);
