@@ -1,0 +1,32 @@
+{
+  "origem": "sintetica",
+  "unidadeModelo": "unidade do scan",
+  "pontosModelo": {
+    "controle-a": [10, 20, 30],
+    "controle-b": [18, 20, 30],
+    "controle-c": [10, 20, 36],
+    "controle-d": [10, 24, 30],
+    "canto-sala": [12, 20, 31],
+    "parede-oposta": [28.04, 20, 31],
+    "fundo": [12, 20, 42.94],
+    "teto": [12, 26.4, 31],
+    "vao-base": [15, 20, 33],
+    "vao-lateral": [18.34, 20, 33],
+    "vao-verga": [15, 24.48, 33],
+    "diagonal-a": [13, 20, 34],
+    "diagonal-b": [29, 20, 46]
+  },
+  "controles": [
+    { "id": "controle-x", "de": "controle-a", "ate": "controle-b", "metros": 4 },
+    { "id": "controle-profundidade", "de": "controle-a", "ate": "controle-c", "metros": 3 },
+    { "id": "controle-altura", "de": "controle-a", "ate": "controle-d", "metros": 2 }
+  ],
+  "verificacoes": [
+    { "id": "largura-sala", "de": "canto-sala", "ate": "parede-oposta", "metros": 8 },
+    { "id": "profundidade", "de": "canto-sala", "ate": "fundo", "metros": 6 },
+    { "id": "altura-sala", "de": "canto-sala", "ate": "teto", "metros": 3.2 },
+    { "id": "largura-vao", "de": "vao-base", "ate": "vao-lateral", "metros": 1.6 },
+    { "id": "altura-vao", "de": "vao-base", "ate": "vao-verga", "metros": 2.2 },
+    { "id": "diagonal", "de": "diagonal-a", "ate": "diagonal-b", "metros": 10 }
+  ]
+}
