@@ -12,6 +12,13 @@ const abrir = document.querySelector("#abrir-sala");
 const estado3d = document.querySelector("#estado-sala");
 const canvas = document.querySelector("#cena-sala");
 const baseSite = new URL("../", import.meta.url);
+const urlModelo = new URL("./dados/sala-piloto.glb", import.meta.url);
+
+async function baixarModelo() {
+  const resposta = await fetch(urlModelo);
+  if (!resposta.ok) throw new Error("Falha ao carregar o GLB");
+  return { dados: await resposta.arrayBuffer(), base: new URL(".", urlModelo).href };
+}
 
 async function iniciar() {
   const resposta = await fetch(new URL("./dados/sala-piloto.json", import.meta.url));
@@ -83,9 +90,9 @@ async function iniciar() {
     abrir.disabled = true;
     estado3d.textContent = "Carregando o modelo…";
     try {
-      const { criarVisorSala } = await import("./visor-sala.js");
+      const [modelo, { criarVisorSala }] = await Promise.all([baixarModelo(), import("./visor-sala.js")]);
       canvas.hidden = false;
-      visor = await criarVisorSala(canvas, sala, informarMovimento);
+      visor = await criarVisorSala(canvas, sala, modelo, informarMovimento);
       if (selecionada) visor.selecionar(selecionada);
       document.querySelector("#painel-abrir-sala").hidden = true;
       document.querySelector("#controles-sala").hidden = false;

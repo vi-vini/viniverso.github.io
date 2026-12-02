@@ -3,12 +3,10 @@ import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { criarOrientacaoSala } from "./orientacao-sala.js";
 
-const URL_SALA = new URL("./dados/sala-piloto.glb", import.meta.url);
-
-export async function criarVisorSala(canvas, { largura, profundidade }, informarMovimento) {
+export async function criarVisorSala(canvas, { largura, profundidade }, { dados, base }, informarMovimento) {
   const contexto = canvas.getContext("webgl2", { antialias: true });
   if (!contexto) throw new Error("WebGL 2 indisponível");
-  const { scene: sala } = await new GLTFLoader().loadAsync(URL_SALA.href);
+  const { scene: sala } = await new GLTFLoader().parseAsync(dados, base);
   const renderer = new THREE.WebGLRenderer({ canvas, context: contexto });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5));
   const scene = new THREE.Scene();
