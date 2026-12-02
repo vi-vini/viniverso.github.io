@@ -24,7 +24,7 @@
     <div class="paineis-sala">
       <section class="painel-sala" aria-labelledby="titulo-planta">
         <h2 id="titulo-planta">Planta em metros</h2>
-        <svg id="planta" role="img" aria-label="Planta em metros, com origem no canto superior esquerdo, zonas e estações" hidden></svg>
+        <svg id="planta" class="planta" role="img" aria-label="Planta em metros, com origem no canto superior esquerdo, zonas e estações" hidden></svg>
         <div id="botoes-estacoes" class="botoes-estacoes" role="group" aria-label="Selecionar estação"></div>
         <p id="posicao-estacao" role="status" aria-live="polite"></p>
         <a id="obra-na-sala" href="../" hidden>Ver obra em 3D</a>
@@ -47,6 +47,34 @@
         </div>
       </section>
     </div>
+    <details id="circulacao" class="painel-sala painel-circulacao" hidden>
+      <summary>Simular circulação por zona</summary>
+      <p>Escolha um trajeto fictício para ver como o mapa conta entradas e passagens. Os totais ficam na página até recarregá-la.</p>
+      <label for="percurso-simulado">Percurso fictício</label>
+      <select id="percurso-simulado">
+        <option value="completo">Visita pela sala</option>
+        <option value="lacuna">Visita com perda de posição</option>
+        <option value="remoto">Visita remota</option>
+      </select>
+      <div class="acoes-circulacao">
+        <button id="iniciar-circulacao" type="button">Autorizar e simular</button>
+        <button id="recusar-circulacao" type="button">Recusar contagem</button>
+        <button id="parar-circulacao" type="button" disabled>Parar contagem</button>
+        <button id="limpar-circulacao" type="button" disabled>Limpar contagens</button>
+      </div>
+      <p id="estado-circulacao" role="status">A contagem simulada começa após sua autorização.</p>
+      <div class="resultados-circulacao">
+        <section aria-labelledby="titulo-entradas">
+          <h3 id="titulo-entradas">Entradas por zona</h3>
+          <svg id="planta-circulacao" class="planta" role="img" aria-label="Entradas simuladas por zona"></svg>
+        </section>
+        <table>
+          <caption>Passagens entre zonas</caption>
+          <thead><tr><th scope="col">De</th><th scope="col">Para</th><th scope="col">Passagens</th></tr></thead>
+          <tbody id="passagens-circulacao"></tbody>
+        </table>
+      </div>
+    </details>
     <p class="link-scan"><a id="scan-apartamento" href="./#galeria">Explorar o scan do apartamento</a></p>
   </main>
 </body>

@@ -1,7 +1,8 @@
 import { enderecoEstacao, galeriaPiloto, resolverEstacao } from "./estacoes.js";
-import { zonaDoPonto } from "./geometria-sala.js";
+import { formatoMetros as formato, zonaDoPonto } from "./geometria-sala.js";
+import { desenharPlanta } from "./planta-sala.js";
+import { iniciarCirculacao } from "./circulacao-sala.js";
 
-const formato = new Intl.NumberFormat("pt-BR", { maximumFractionDigits: 2 });
 const planta = document.querySelector("#planta");
 const botoes = document.querySelector("#botoes-estacoes");
 const aviso = document.querySelector("#aviso-sala");
@@ -12,53 +13,12 @@ const estado3d = document.querySelector("#estado-sala");
 const canvas = document.querySelector("#cena-sala");
 const baseSite = new URL("../", import.meta.url);
 
-function svg(tipo, atributos, texto) {
-  const elemento = document.createElementNS("http://www.w3.org/2000/svg", tipo);
-  for (const [chave, valor] of Object.entries(atributos)) elemento.setAttribute(chave, valor);
-  if (texto) elemento.textContent = texto;
-  planta.append(elemento);
-  return elemento;
-}
-
-function desenharPlanta(sala) {
-  const { largura, profundidade, entrada, zonas, estacoes } = sala;
-  planta.setAttribute("viewBox", `-.72 -.84 ${largura + 1.44} ${profundidade + 1.68}`);
-  for (const { id, titulo, limites: [x, y, fimX, fimY] } of zonas) {
-    svg("rect", {
-      x, y, width: fimX - x, height: fimY - y, class: "zona-planta", "data-zona": id,
-    });
-    svg("rect", { x, y, width: fimX - x, height: fimY - y, class: "divisao-planta" });
-    svg("text", { x: x + .22, y: y + .43, class: "zona-titulo" }, titulo);
-  }
-
-  const fimEntrada = entrada.inicioX + entrada.largura;
-  svg("path", { class: "parede-planta", d: `M${entrada.inicioX} ${profundidade}H0V0H${largura}V${profundidade}H${fimEntrada}` });
-  svg("text", { x: largura / 2, y: -.28, "text-anchor": "middle", class: "medida-planta" }, `${formato.format(largura)} m`);
-  svg("text", {
-    x: -.27, y: profundidade / 2, transform: `rotate(-90 -.27 ${profundidade / 2})`,
-    "text-anchor": "middle", class: "medida-planta",
-  }, `${formato.format(profundidade)} m`);
-  svg("text", { x: entrada.inicioX + entrada.largura / 2, y: profundidade + .43, "text-anchor": "middle", class: "medida-planta" }, `${formato.format(entrada.largura)} m`);
-  svg("circle", { cx: 0, cy: 0, r: .085, class: "origem-planta" });
-  svg("text", { x: .03, y: -.23, class: "medida-planta" }, "0,0");
-  svg("text", { x: largura - .25, y: -.23, class: "medida-planta" }, "X");
-  svg("text", { x: -.44, y: profundidade - .05, class: "medida-planta" }, "Z");
-
-  return new Map(estacoes.map(({ id, rotulo, azimuteGraus, posicao: [x, , z] }) => {
-    const angulo = azimuteGraus * Math.PI / 180;
-    svg("line", { x1: x, y1: z, x2: x - .35 * Math.sin(angulo), y2: z - .35 * Math.cos(angulo), class: "estacao-direcao" });
-    const ponto = svg("circle", { cx: x, cy: z, r: .17, class: "estacao-ponto", "data-estacao": id });
-    svg("text", { x, y: z + .46, "text-anchor": "middle", class: "estacao-rotulo" }, rotulo);
-    return [id, ponto];
-  }));
-}
-
 async function iniciar() {
   const resposta = await fetch(new URL("./dados/sala-piloto.json", import.meta.url));
   if (!resposta.ok) throw new Error("Falha ao carregar a planta");
   const sala = await resposta.json();
   const { estado, estacao } = resolverEstacao(new URLSearchParams(location.search));
-  const pontos = desenharPlanta(sala);
+  const { pontos } = desenharPlanta(planta, sala);
   const seletores = new Map();
   const voltar = document.querySelector("#voltar-exposicao");
   const scan = document.querySelector("#scan-apartamento");
@@ -117,6 +77,7 @@ async function iniciar() {
     `${formato.format(sala.largura)} m × ${formato.format(sala.profundidade)} m · planta fictícia da exposição piloto`;
   estado3d.textContent = "Piso, paredes e pedestais da sala piloto.";
   abrir.disabled = false;
+  iniciarCirculacao(document.querySelector("#circulacao"), sala);
 
   abrir.addEventListener("click", async () => {
     abrir.disabled = true;

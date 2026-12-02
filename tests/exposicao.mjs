@@ -215,6 +215,95 @@ async function validarMovimento(context, page) {
   console.log("Orientação simulada: gesto de permissão, recusa, falta de dados, retrato/paisagem, parada e retorno ao modo manual passaram, com zero requisições.");
 }
 
+async function validarCirculacao(page) {
+  const painel = page.locator("#circulacao");
+  const resumo = () => painel.evaluate((elemento) => ({
+    entradas: Array.from(elemento.querySelectorAll("[data-visitas]"), (zona) => Number(zona.dataset.visitas)),
+    passagens: Array.from(elemento.querySelectorAll("#passagens-circulacao [data-origem]"), (linha) =>
+      [linha.dataset.origem, linha.dataset.destino, Number(linha.cells[2].textContent)]),
+  }));
+  const estado = (texto) => painel.locator("#estado-circulacao").filter({ hasText: texto }).waitFor();
+  const seletor = painel.getByLabel("Percurso fictício");
+  const iniciar = painel.getByRole("button", { name: "Autorizar e simular" });
+  const limpar = painel.getByRole("button", { name: "Limpar contagens" });
+  const vazio = { entradas: [0, 0, 0], passagens: [] };
+  const pedidos = [];
+  const observar = (pedido) => pedidos.push(pedido.url());
+  page.on("request", observar);
+  const permissoesAntes = await page.evaluate(() => {
+    if (window.DeviceOrientationEvent) DeviceOrientationEvent.requestPermission = () => {
+      window.pedidosDeSensor += 1;
+      return Promise.resolve("denied");
+    };
+    return window.pedidosDeSensor;
+  });
+
+  await painel.locator("summary").tap();
+  assert.deepEqual(await resumo(), vazio);
+  await painel.getByRole("button", { name: "Recusar contagem" }).tap();
+  await estado("Contagem recusada");
+  assert.deepEqual(await resumo(), vazio);
+  await seletor.selectOption("remoto");
+  await iniciar.tap();
+  await estado("Visita remota");
+  assert.deepEqual(await resumo(), vazio);
+
+  await page.clock.install();
+  await seletor.selectOption("completo");
+  await iniciar.tap();
+  await page.clock.runFor(4_500);
+  await estado("Simulação concluída");
+  assert.deepEqual(await resumo(), {
+    entradas: [1, 1, 2],
+    passagens: [["entrada", "oeste", 1], ["oeste", "leste", 1], ["leste", "entrada", 1]],
+  });
+  await limpar.tap();
+  await seletor.selectOption("lacuna");
+  await iniciar.tap();
+  await page.clock.runFor(1_350);
+  await estado("Posição desconhecida");
+  await page.clock.runFor(4_500);
+  await estado("Simulação concluída");
+  assert.deepEqual(await resumo(), {
+    entradas: [1, 1, 2], passagens: [["entrada", "oeste", 1], ["leste", "entrada", 1]],
+  });
+
+  await limpar.tap();
+  await seletor.selectOption("completo");
+  await painel.evaluate((elemento) => {
+    elemento.querySelector("#iniciar-circulacao").click();
+    elemento.querySelector("#parar-circulacao").click();
+  });
+  await estado("Contagem interrompida");
+  await page.clock.runFor(6_000);
+  assert.deepEqual(await resumo(), { entradas: [0, 0, 1], passagens: [] });
+  await iniciar.tap();
+  await page.evaluate(() => {
+    Object.defineProperty(document, "hidden", { value: true, configurable: true });
+    document.dispatchEvent(new Event("visibilitychange"));
+    delete document.hidden;
+  });
+  await estado("Contagem interrompida ao ocultar");
+  const antes = await resumo();
+  await page.clock.runFor(6_000);
+  assert.deepEqual(await resumo(), antes);
+
+  await iniciar.tap();
+  await painel.locator("summary").tap();
+  await page.waitForFunction(() => document.querySelector("#estado-circulacao").textContent.includes("ao fechar o painel"));
+  const aoFechar = await resumo();
+  await page.clock.runFor(6_000);
+  assert.deepEqual(await resumo(), aoFechar);
+  assert.equal(await page.evaluate(() => window.pedidosDeSensor), permissoesAntes);
+  page.off("request", observar);
+  assert.deepEqual(pedidos, []);
+
+  await page.reload();
+  await painel.locator("summary").tap();
+  assert.deepEqual(await resumo(), vazio);
+  console.log("Circulação simulada: entradas, passagens, recusa, visita remota, lacuna, interrupção e descarte ao recarregar verificados.");
+}
+
 try {
   const context = await browser.newContext({ viewport: { width: 393, height: 852 }, isMobile: true, hasTouch: true });
   const threeLocal = process.env.THREE_LOCAL;
@@ -300,6 +389,7 @@ try {
   assert.equal(await page.evaluate(() => performance.getEntriesByType("resource").some(({ name }) => /sala-piloto\.glb|\.sog$/.test(name))), false);
   await validarSala(context, page);
   await validarMovimento(context, page);
+  await validarCirculacao(page);
   await page.getByRole("link", { name: "Ver obra em 3D" }).tap();
   await page.waitForURL(new URL("#modelo-clara-camarao", base).href);
   assert.ok(await page.getByRole("main", { name: "Visualizador 3D" }).isVisible());
