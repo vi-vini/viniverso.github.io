@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Revelação de cena · Viniverso</title>
+<style>
+  *{box-sizing:border-box}
+  body{margin:0;color:#fbf3dc;background:#17181b;font:15px system-ui,sans-serif}
+  canvas{position:fixed;inset:0;display:block;width:100%;height:100%;touch-action:none}
+  canvas:focus-visible{outline:2px solid #eab972;outline-offset:-3px}
+  header{position:fixed;z-index:1;left:clamp(14px,4vw,36px);top:clamp(14px,4vw,36px);max-width:min(330px,calc(100% - 28px));padding:17px 20px;background:#211a19ee;border:1px solid #f5c88b55;border-radius:12px}
+  h1{font-size:20px;margin:0 0 8px}
+  p{margin:0 0 13px;line-height:1.4}
+  label{display:flex;gap:9px;align-items:center;min-height:42px;cursor:pointer}
+  input{accent-color:#eab972;width:19px;height:19px;margin:0}
+  output{display:block;color:#eab972;font-size:13px;margin-top:5px}
+</style>
+<script type="importmap">
+{"imports":{"three/webgpu":"https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.webgpu.js","three/tsl":"https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.tsl.js"}}
+</script>
+</head>
+<body>
+<header>
+  <h1>Revelação de cena</h1>
+  <p>Arraste sobre a cena ou use as setas para mover a área revelada.</p>
+  <label><input id="revelar" type="checkbox" checked> Revelar a segunda camada</label>
+  <output id="estado" aria-live="polite">Preparando a cena…</output>
+</header>
+<canvas id="tela" tabindex="0" aria-label="Cena interativa. Use as setas para mover a máscara."></canvas>
+<script type="module" src="mascara-tsl.js"></script>
+</body>
+</html>
