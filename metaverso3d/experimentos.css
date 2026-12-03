@@ -1,0 +1,26 @@
+#hud .controles-escultura {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+  position: absolute;
+  top: calc(14px + var(--seguro-t));
+  left: 14px;
+  max-width: calc(100% - 134px);
+}
+
+#hud .controles-escultura[hidden] {
+  display: none;
+}
+
+#hud .controles-escultura button {
+  min-height: 42px;
+}
+
+#hud.visivel .controles-escultura button {
+  pointer-events: auto;
+}
+
+#hud .controles-escultura button[aria-pressed="true"] {
+  border-color: var(--verde);
+  color: var(--verde);
+}

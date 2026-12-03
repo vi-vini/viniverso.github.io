@@ -16,6 +16,9 @@ THREE.Mesh.prototype.raycast = acceleratedRaycast;
 
 const $ = (id) => document.getElementById(id);
 const Q = new URLSearchParams(location.search);
+const modoEscultura = Q.get("escultura");
+let estacaoEscultura;
+const laboratorio = Q.get("lab") === "base" || ["pintar"].includes(modoEscultura);
 const TOQUE_TELA = matchMedia("(hover: none), (pointer: coarse)").matches;
 
 // ---------------------------------------------------------------- personagens
@@ -28,7 +31,7 @@ const AVATARES = [
 ];
 const ALTURA = 1.8;
 // começa diante das letras, onde a introdução termina (o PlayerSpawnPoint da Unity fica dentro da galeria: -34, 0.16, 40)
-const SPAWN = new THREE.Vector3(-153.5, -48, 176.5);
+const SPAWN = laboratorio ? new THREE.Vector3(-159.5, -50, 185.5) : new THREE.Vector3(-153.5, -48, 176.5);
 const chave = (s) => (s || "").replace(/[^a-z0-9]/gi, "").toLowerCase();
 
 // ---------------------------------------------------------------- renderizador
@@ -103,6 +106,7 @@ async function iniciar() {
   intro = dadosIntro;
   prepararMundo(mundo.scene);
   prepararAvatares(avs.scene);
+  if (laboratorio) await prepararExperimentos().catch(erro => console.warn("laboratório", erro));
   // enxame de borboletas com VAT (OpenVAT do projeto Unity): todas numa única chamada de desenho
   criarEnxame({ quantidade: TOQUE_TELA ? 400 : 800, raio: 14, altura: [0.8, 9], tamanho: 0.45,
     // pontos onde a cena Unity tem borboletas (armadura borboleta), mais o entorno das letras
@@ -119,6 +123,22 @@ async function iniciar() {
   else if (estado === "selecao") { tIntro = intro.fimDaViagem; abrirSelecao(); }
   else comecarIntro();
   window.__ok = 1;
+}
+
+async function prepararExperimentos() {
+  const nivel = chao(SPAWN.x, SPAWN.y + 4, SPAWN.z, 12);
+  if (nivel === null) return;
+  if (["pintar"].includes(modoEscultura)) {
+    const [{ criarEstacao }, pintura] = await Promise.all([
+      import("./fx/estacao-escultura.js"),
+      modoEscultura === "pecas" ? null : import("./fx/pintura-escultura.js"),
+    ]);
+    estacaoEscultura = await criarEstacao({
+      carregador, ponto: new THREE.Vector3(SPAWN.x + -1.25, nivel, SPAWN.z + 4.55), tela, camera: cam, hud: $("hud"), chao,
+      criarPintura: pintura?.criarPintura, toque: TOQUE_TELA,
+    });
+    if (estacaoEscultura) cena.add(estacaoEscultura.malha);
+  }
 }
 
 function prepararMundo(raiz) {
@@ -319,6 +339,7 @@ const pad = $("analogico"), bolinha = pad.querySelector("i");
 tela.addEventListener("pointerdown", (e) => {
   if (estado !== "jogo") return;
   tela.setPointerCapture(e.pointerId);
+  if (estacaoEscultura?.iniciarPonteiro(e)) return;
   if (e.pointerType === "touch" && e.clientX < innerWidth * 0.45 && analog.id === null) {
     analog.id = e.pointerId; analog.x0 = e.clientX; analog.y0 = e.clientY; analog.v.set(0, 0);
     pad.style.left = e.clientX + "px"; pad.style.top = e.clientY + "px"; mostrar("analogico");
@@ -326,6 +347,7 @@ tela.addEventListener("pointerdown", (e) => {
   } else olhares.set(e.pointerId, { x: e.clientX, y: e.clientY });
 });
 tela.addEventListener("pointermove", (e) => {
+  if (estacaoEscultura?.moverPonteiro(e)) return;
   if (e.pointerId === analog.id) {
     const dx = e.clientX - analog.x0, dy = e.clientY - analog.y0, R = 50, m = Math.hypot(dx, dy), k = m > R ? R / m : 1;
     analog.v.set((dx * k) / R, (dy * k) / R);
@@ -338,10 +360,12 @@ tela.addEventListener("pointermove", (e) => {
   o.x = e.clientX; o.y = e.clientY;
 });
 const soltar = (e) => {
+  estacaoEscultura?.soltarPonteiro(e);
   if (e.pointerId === analog.id) { analog.id = null; analog.v.set(0, 0); mostrar("analogico", false); }
   olhares.delete(e.pointerId);
 };
 tela.addEventListener("pointerup", soltar); tela.addEventListener("pointercancel", soltar);
+tela.addEventListener("lostpointercapture", soltar);
 tela.addEventListener("wheel", (e) => { distCam = THREE.MathUtils.clamp(distCam + e.deltaY * 0.004, 2.5, 12); }, { passive: true });
 
 // ---- física simples: gravidade, chão por raio, paredes com deslize
@@ -420,6 +444,7 @@ function quadro() {
     if (estado !== "intro") { cam.rotateY(Math.sin(t * 0.35) * 0.012); cam.rotateX(Math.sin(t * 0.5) * 0.006); }
   }
   if (estado === "jogo") atualizarJogo(dt);
+  estacaoEscultura?.atualizar(dt, estado === "jogo" ? jogador.position : null);
   for (const a of animados) a(t);
   r.render(cena, cam);
   if (estado === "selecao") {
