@@ -9,6 +9,7 @@ import { criarLava } from "./fx/a1-lava.js";
 import { criarPlasma } from "./fx/a2-plasma.js";
 import { criarCampoDeForca } from "./fx/a3-campo.js";
 import { criarAgua } from "./fx/a4-agua.js";
+import { criarOndasAgua } from "./fx/ondas-agua.js";
 const animados = []; // funções atualizar(t) de efeitos
 
 THREE.BufferGeometry.prototype.computeBoundsTree = computeBoundsTree;
@@ -16,6 +17,7 @@ THREE.Mesh.prototype.raycast = acceleratedRaycast;
 
 const $ = (id) => document.getElementById(id);
 const Q = new URLSearchParams(location.search);
+const ondasAgua = Q.get("agua") === "ondas" ? criarOndasAgua() : null;
 const TOQUE_TELA = matchMedia("(hover: none), (pointer: coarse)").matches;
 
 // ---------------------------------------------------------------- personagens
@@ -141,6 +143,7 @@ function prepararMundo(raiz) {
     if (/^(lava|plasma|force field|lowpolywater)/i.test(nm)) {
       const fx = /^lava/i.test(nm) ? criarLava(ms[0]) : /^plasma/i.test(nm) ? criarPlasma(ms[0]) : /^force/i.test(nm) ? criarCampoDeForca(ms[0]) : criarAgua(ms[0]);
       if (/^force/i.test(nm) && fx.material.uniforms) { fx.material.uniforms.baseColor.value.multiplyScalar(0.18); fx.material.uniforms.fresnelColor.value.multiplyScalar(0.6); }
+      if (/^lowpolywater/i.test(nm)) ondasAgua?.registrar(o, fx.material);
       o.material = fx.material; animados.push(fx.atualizar);
     }
     for (const m of ms) {
@@ -420,6 +423,7 @@ function quadro() {
     if (estado !== "intro") { cam.rotateY(Math.sin(t * 0.35) * 0.012); cam.rotateX(Math.sin(t * 0.5) * 0.006); }
   }
   if (estado === "jogo") atualizarJogo(dt);
+  ondasAgua?.atualizar(t, estado === "jogo" ? jogador.position : null);
   for (const a of animados) a(t);
   r.render(cena, cam);
   if (estado === "selecao") {
