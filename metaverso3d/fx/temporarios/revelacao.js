@@ -68,8 +68,8 @@ function prepararEcos({ grupo, camera, jogador, tela, toque, pontoChao, visivelD
       if (!toque) centro.copy(entrada);
       dimensoes.set(Math.max(1, tela.width), Math.max(1, tela.height));
       const lado = Math.min(dimensoes.x, dimensoes.y);
-      aro.style.setProperty("--janela-x", ((entrada.x + 1) * 50) + "%");
-      aro.style.setProperty("--janela-y", ((1 - entrada.y) * 50) + "%");
+      aro.style.setProperty("--janela-x", ((centro.x + 1) * 50) + "%");
+      aro.style.setProperty("--janela-y", ((1 - centro.y) * 50) + "%");
 
       let i = 0;
       for (let leitura = 0; leitura < ecos.length;) {

@@ -1,5 +1,22 @@
 # Rodadas do Metaverso V
 
+## 3 de dezembro de 2026 · Mira de Ecos ocultos no toque
+
+Em `4632662`, o arrasto no lado direito deslocava o aro até o dedo enquanto a máscara que revela os cristais seguia no centro da tela. A revisão usa o centro da máscara para posicionar o aro. No toque, a câmera passa pelos cristais com o aro centrado. No desktop, a máscara e o aro seguem juntos o cursor.
+
+| Perfil e entrada | Distância entre o aro e a máscara, referência → revisão | Pixels revelados fora do aro, referência → revisão |
+| --- | ---: | ---: |
+| Toque simulado, 390 × 844, arrasto até `(334, 257)` | 215,7 → 0 px | 3.211 → 0 |
+| Mouse, 940 × 620, cursor em `(560, 268)` | 0 → 0 px | 0 → 0 |
+
+O teste usou `/metaverso3d/?estado=jogo&lab=1`, os mesmos assets e Three.js r170 em Chromium com WebGL2 por software via ANGLE/SwiftShader. O toque direto no Prisma iniciou a rodada. O arrasto girou a câmera em cerca de 50° e o aro corrigido ficou em `(195, 422)`. Para medir os pixels, a câmera foi apontada para o primeiro cristal e dois quadros foram lidos com as malhas dos cristais ocultas e visíveis. A revisão revelou 3.640 pixels no perfil de toque, todos dentro do aro. Nos dois perfis, a camada adicionou duas chamadas de desenho. Ao encerrar a rodada, o aro e os cristais saíram da cena. A exploração prosseguiu com o teclado e o analógico.
+
+A bancada reproduziu o desvio na referência e passou pelos 21 modos com mouse e toque na revisão. O percurso da entrada normal chegou à Pedra de movimento e iniciou **Salto leve** com **E**. A pintura temporária da Clara Camarão restaurou a marca anterior nos dois perfis. A comparação das variantes de pintura está na rodada anterior. A revisão do Claude para memória e áudio da abertura Unity foi integrada em `/metaverso/novo.html`. [PR da abertura no celular](https://github.com/vi-vini/viniverso.github.io/pull/16)
+
+Os testes de acesso recusaram o clique à distância, atrás de uma parede e durante o arrasto de câmera. A rota com `temporarios=0` abriu com os modos desativados. Na mesma câmera do laboratório, a cena com capim e água registrou 50 chamadas de desenho em ambas as revisões.
+
+O próximo teste é mirar e recolher cristais durante a troca de orientação em um aparelho físico, incluindo Safari. Os gestos de toque acima foram simulados.
+
 ## 3 de dezembro de 2026 · Custo de desenhar a pintura da Clara Camarão
 
 Em `4283bef`, o shader percorria os carimbos em todos os pixels da peça. A revisão calcula uma caixa com as posições e raios gravados na textura de cada peça. Pixels fora da caixa seguem direto para o material da escultura. A caixa acompanha a fila ao substituir carimbos e é recomposta ao restaurar a pintura depois da sessão temporária.
