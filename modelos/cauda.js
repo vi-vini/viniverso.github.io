@@ -179,21 +179,32 @@ export function caudaLiga(THREE, root, opc = {}) {
     }
   }
 
-  // movimento: onda lenta da base para a ponta, de lado e um pouco para cima/baixo
-  // "lado" escolhe para qual lado a cauda abre (+1 ou -1); o balanço vai do repouso até esse lado e volta,
-  // para não entrar no corpo quando a cauda já fica rente a ele. Com lado 0 balança para os dois lados.
-  const A = opc.amplitude ?? .05, Av = opc.vertical ?? .025, F = opc.freq ?? .32, fase = opc.fase ?? .55, LD = opc.lado ?? 0;
-  const e = new THREE.Euler(), q = new THREE.Quaternion();
+  // movimento: a ponta sobe devagar e volta ao repouso; de lado só um balanço leve.
+  // A subida gira cada osso num eixo horizontal perpendicular ao trecho que vai dele até a ponta,
+  // então "para cima" é sempre para cima no mundo, mesmo nos trechos curvos. O peso cresce para a ponta.
+  // Os dois movimentos vão do repouso a um lado e voltam (nunca passam para baixo nem para dentro do corpo).
+  const A = opc.amplitude ?? .012, Av = opc.vertical ?? .03, F = opc.freq ?? .18, fase = opc.fase ?? .35, LD = opc.lado ?? -1;
+  const up = new THREE.Vector3(0, 1, 0), wq = new THREE.Quaternion(), eixoSobe = [], eixoLado = new THREE.Vector3(0, 0, 1);
+  for (let k = 0; k < N; k++) {
+    const d = pts[N].clone().sub(pts[k]);
+    let ax = new THREE.Vector3().crossVectors(d, up);
+    if (ax.lengthSq() < 1e-10 * Math.max(1, d.lengthSq())) ax = k ? eixoSobe[k - 1].w.clone() : new THREE.Vector3(1, 0, 0);
+    ax.normalize();
+    ossos[k].getWorldQuaternion(wq);
+    eixoSobe.push({ w: ax.clone(), l: ax.clone().applyQuaternion(wq.clone().invert()) });
+  }
+  const suave = x => x * x * (3 - 2 * x);   // começo e fim sem tranco
+  const q = new THREE.Quaternion(), q2 = new THREE.Quaternion();
   let t = opc.t0 ?? Math.random() * 10;
   function tick(dt) {
     t += dt;
     for (let k = 0; k < N; k++) {
-      const p = Math.pow((k + 1) / N, 1.15);
-      let o = Math.sin(2 * Math.PI * F * t - k * fase) + .25 * Math.sin(2 * Math.PI * F * 2.3 * t - k * fase * 1.7 + 1.1);
-      if (LD) o = LD * (o + 1.25) / 2.5;   // 0..1 para o lado escolhido
-      const lado = A * p * o;
-      const sobe = Av * p * Math.sin(2 * Math.PI * F * .7 * t - k * fase * .8 + 2.0);
-      ossos[k].quaternion.copy(repouso[k]).multiply(q.setFromEuler(e.set(sobe, 0, lado)));
+      const u = (k + 1) / N, peso = u * u * u;                     // quase tudo na metade final
+      const fs = 2 * Math.PI * F * t - k * fase;
+      const sobe = Av * peso * suave((1 - Math.cos(fs)) / 2);       // 0 → 1 → 0
+      const lado = A * u * LD * suave((1 - Math.cos(fs * .62 + 1.3)) / 2);
+      q.setFromAxisAngle(eixoSobe[k].l, sobe).multiply(q2.setFromAxisAngle(eixoLado, lado));
+      ossos[k].quaternion.copy(repouso[k]).multiply(q);
     }
   }
   return { tick, ossos, vertices: mudou, tufo, comprimento: dmax };
