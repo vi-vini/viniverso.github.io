@@ -16,6 +16,9 @@ THREE.Mesh.prototype.raycast = acceleratedRaycast;
 
 const $ = (id) => document.getElementById(id);
 const Q = new URLSearchParams(location.search);
+const modoEscultura = Q.get("escultura");
+let estacaoEscultura;
+const laboratorio = Q.get("lab") === "base" || ["pecas"].includes(modoEscultura);
 const TOQUE_TELA = matchMedia("(hover: none), (pointer: coarse)").matches;
 
 // ---------------------------------------------------------------- personagens
@@ -28,7 +31,7 @@ const AVATARES = [
 ];
 const ALTURA = 1.8;
 // começa diante das letras, onde a introdução termina (o PlayerSpawnPoint da Unity fica dentro da galeria: -34, 0.16, 40)
-const SPAWN = new THREE.Vector3(-153.5, -48, 176.5);
+const SPAWN = laboratorio ? new THREE.Vector3(-159.5, -50, 185.5) : new THREE.Vector3(-153.5, -48, 176.5);
 const chave = (s) => (s || "").replace(/[^a-z0-9]/gi, "").toLowerCase();
 
 // ---------------------------------------------------------------- renderizador
@@ -103,6 +106,7 @@ async function iniciar() {
   intro = dadosIntro;
   prepararMundo(mundo.scene);
   prepararAvatares(avs.scene);
+  if (laboratorio) await prepararExperimentos().catch(erro => console.warn("laboratório", erro));
   // enxame de borboletas com VAT (OpenVAT do projeto Unity): todas numa única chamada de desenho
   criarEnxame({ quantidade: TOQUE_TELA ? 400 : 800, raio: 14, altura: [0.8, 9], tamanho: 0.45,
     // pontos onde a cena Unity tem borboletas (armadura borboleta), mais o entorno das letras
@@ -119,6 +123,22 @@ async function iniciar() {
   else if (estado === "selecao") { tIntro = intro.fimDaViagem; abrirSelecao(); }
   else comecarIntro();
   window.__ok = 1;
+}
+
+async function prepararExperimentos() {
+  const nivel = chao(SPAWN.x, SPAWN.y + 4, SPAWN.z, 12);
+  if (nivel === null) return;
+  if (["pecas"].includes(modoEscultura)) {
+    const [{ criarEstacao }, pecas] = await Promise.all([
+      import("./fx/estacao-escultura.js"),
+      modoEscultura === "pintar" ? null : import("./fx/pecas-escultura.js"),
+    ]);
+    estacaoEscultura = await criarEstacao({
+      carregador, ponto: new THREE.Vector3(SPAWN.x + -1.25, nivel, SPAWN.z + 4.55), tela, camera: cam, hud: $("hud"), chao,
+      criarSeparacao: pecas?.criarSeparacao, toque: TOQUE_TELA,
+    });
+    if (estacaoEscultura) cena.add(estacaoEscultura.malha);
+  }
 }
 
 function prepararMundo(raiz) {
@@ -420,6 +440,7 @@ function quadro() {
     if (estado !== "intro") { cam.rotateY(Math.sin(t * 0.35) * 0.012); cam.rotateX(Math.sin(t * 0.5) * 0.006); }
   }
   if (estado === "jogo") atualizarJogo(dt);
+  estacaoEscultura?.atualizar(dt, estado === "jogo" ? jogador.position : null);
   for (const a of animados) a(t);
   r.render(cena, cam);
   if (estado === "selecao") {
