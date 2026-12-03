@@ -5,6 +5,7 @@ import * as THREE from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
+import * as som from "./som.js";
 
 const U = window.metaversoUnity;
 const toque = matchMedia("(pointer: coarse)").matches;
@@ -31,7 +32,7 @@ const COR = {
 // ---------- renderizador e cena ----------
 const tela = $("abertura-cena");
 const renderer = new THREE.WebGLRenderer({ canvas: tela, antialias: true, powerPreference: "high-performance" });
-renderer.setPixelRatio(Math.min(devicePixelRatio, toque ? 1.6 : 2));
+renderer.setPixelRatio(Math.min(devicePixelRatio, toque ? 1.5 : 2));
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.05;
@@ -496,6 +497,7 @@ function mostrarLegenda() {
 function comecar() {
   if (estado !== "inicio") return;
   giroscopio.pedir(); // aproveita o toque: no iPhone o sensor só libera aqui
+  som.efeito.comecar();
   entrarSelecao();
 }
 function entrarSelecao() {
@@ -505,12 +507,18 @@ function entrarSelecao() {
   escolher(escolhido, true);
 }
 function escolher(i, primeira) {
+  const antes = escolhido;
   escolhido = (i + AVATARES.length) % AVATARES.length;
+  if (!primeira && antes !== escolhido) som.efeito.trocar();
+  som.tocar(AVATARES[escolhido].id, primeira ? 1.8 : 0.9);
+  som.preCarregar(AVATARES[(escolhido + 1) % AVATARES.length].id);
   irPara(poseSelecao(escolhido), primeira ? 1.8 : 0.9);
   mostrarLegenda();
 }
 function confirmarPersonagem() {
   estado = "menu";
+  som.efeito.escolher();
+  som.tocar("ambiente", 2);
   // o menu fica entre a câmera e as letras, virado para a câmera
   const pose = poseMenu();
   encaixar(grupoMenu, pose, U_PLACA * 3, U_PLACA * 1.84, 0.84, 0.5, -0.36, pose.dist * 0.7);
@@ -521,6 +529,7 @@ function confirmarPersonagem() {
   mostrarLegenda();
 }
 function voltarMenu() {
+  som.efeito.apertar();
   painel.visible = false; painelAtual = null;
   estado = "menu"; grupoMenu.visible = true;
   irPara(poseMenu(), 1.1);
@@ -528,6 +537,7 @@ function voltarMenu() {
 }
 function acionar(chave) {
   if (estado !== "menu") return;
+  som.efeito.apertar();
   if (chave === "jogar") return jogar();
   painelAtual = chave; paginaExtras = 0;
   formatoPainel();
@@ -558,19 +568,53 @@ async function jogar() {
   const carregou = new Promise((r) => {
     const ouvir = (t) => { if (/Unloading \d+ Unused Serialized files/.test(t)) r(); };
     window.__ouvintesUnity.push(ouvir);
-    setTimeout(r, 9000);
+    setTimeout(r, 12000);
   });
+  som.encerrar(2.4);
+  // No celular a galeria precisa de toda a memória: a cena 3D da abertura vira uma foto parada
+  // e é apagada antes de o Unity começar a carregar. No computador ela segue animando.
+  if (toque) liberarCena();
+  else irPara(poseLetras(0.9, 0), 3.5);
   U.enviar(`Select A${av.id}`, "LoadGameScene");
-  irPara(poseLetras(0.9, 0), 3.5);
   await carregou;
   await new Promise((r) => setTimeout(r, 500));
   $("abertura").classList.add("saindo");
   setTimeout(() => {
-    renderer.setAnimationLoop(null);
-    renderer.dispose();
+    liberarCena();
     $("abertura").remove();
     document.getElementById("unity-canvas").focus();
   }, 1500);
+}
+
+let cenaLiberada = false;
+function liberarCena() {
+  if (cenaLiberada) return;
+  cenaLiberada = true;
+  try {
+    renderer.render(cena, camera);
+    const foto = document.createElement("div");
+    foto.className = "foto";
+    foto.style.backgroundImage = `url(${tela.toDataURL("image/jpeg", 0.82)})`;
+    tela.before(foto);
+  } catch (e) {}
+  renderer.setAnimationLoop(null);
+  cena.traverse((o) => {
+    if (o.geometry) o.geometry.dispose();
+    for (const m of [o.material].flat()) {
+      if (!m) continue;
+      const soltar = (t) => {
+        t.dispose();
+        // as placas e o chão são desenhados em <canvas>: zerar o tamanho devolve a memória deles
+        if (t.image && t.image.getContext) { t.image.width = 0; t.image.height = 0; }
+      };
+      for (const v of Object.values(m)) if (v && v.isTexture) soltar(v);
+      if (m.uniforms) for (const u of Object.values(m.uniforms)) if (u.value && u.value.isTexture) soltar(u.value);
+      m.dispose();
+    }
+  });
+  renderer.dispose();
+  renderer.forceContextLoss();
+  tela.remove();
 }
 
 // ---------- ponteiro: placas, painel, personagens ----------
@@ -605,7 +649,9 @@ tela.addEventListener("pointermove", (e) => {
   let aponta = false;
   if (estado === "menu") {
     const h = raio.intersectObjects(placas, true)[0];
+    const antes = sobre;
     sobre = h ? placas.find((p) => p === h.object.parent.parent) : null;
+    if (sobre && sobre !== antes && e.pointerType === "mouse") som.efeito.passar();
     aponta = !!sobre;
   } else if (estado === "painel") {
     const uv = uvPainel(); aponta = !!(uv && itemPainelEm(uv));
@@ -621,7 +667,7 @@ tela.addEventListener("pointerdown", (e) => {
   if (estado === "painel") {
     const uv = uvPainel(); const it = uv && itemPainelEm(uv);
     if (it?.arrastar) { arrastandoPainel = it; it.arrastar(Math.max(0, Math.min(1, (uv.x * canvasPainel.width - it.x) / it.w))); tela.setPointerCapture(e.pointerId); }
-    else if (it?.clicar) it.clicar();
+    else if (it?.clicar) { som.efeito.apertar(); it.clicar(); }
     return;
   }
   if (estado === "selecao") {
@@ -655,6 +701,14 @@ function atualizarMundo() {
   $("mundo-texto").textContent = U.instancia ? "Mundo pronto" : `Carregando o mundo ${Math.round(p * 100)}%`;
   $("mundo").classList.toggle("pronto", !!U.instancia);
 }
+
+// ---------- som ----------
+// o primeiro toque (em qualquer lugar ou no botão de som) libera o áudio; aí entra o ambiente
+// do jogo, ou o tema do personagem se a escolha já estiver aberta
+som.criarBotao($("abertura"), () => {
+  if (estado === "selecao") som.tocar(AVATARES[escolhido].id, 1.6);
+  else if (estado !== "entrando") som.tocar("ambiente", estado === "intro" ? 3 : 2);
+});
 
 // ---------- laço ----------
 function redimensionar() {
@@ -743,4 +797,4 @@ renderer.setAnimationLoop(() => {
   renderer.render(cena, camera);
 });
 mostrarLegenda();
-window.__abertura = { info: { larguraLetras, alturaLetras, L, dCam, eixoTexto: eixoTexto.toArray() }, get estado() { return estado; }, comecar, escolher, confirmarPersonagem, acionar, voltarMenu, camera, cena };
+window.__abertura = { info: { larguraLetras, alturaLetras, L, dCam, eixoTexto: eixoTexto.toArray() }, get estado() { return estado; }, comecar, escolher, confirmarPersonagem, acionar, voltarMenu, camera, cena, som: som.info };
