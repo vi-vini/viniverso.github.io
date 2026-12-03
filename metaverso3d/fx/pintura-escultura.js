@@ -1,4 +1,4 @@
-import { Color, DataTexture, FloatType, Matrix4, RGBAFormat, Vector3 } from "three";
+import { Box3, Color, DataTexture, FloatType, Matrix4, RGBAFormat, Vector3 } from "three";
 
 // Pintura por pontos no shader da escultura.
 //
@@ -6,8 +6,8 @@ import { Color, DataTexture, FloatType, Matrix4, RGBAFormat, Vector3 } from "thr
 // isso custava de 70 ms (mão) a 420 ms (saia) por carimbo, e cada marca virava uma malha nova de até
 // 39 mil vértices. Aqui cada carimbo é só um ponto guardado numa textura de dados da peça atingida
 // (posição e normal no espaço da peça, raio); o fragment shader da peça tinge os pixels próximos.
-// Custo por carimbo: um raio (com BVH) e 8 floats. As marcas acompanham as peças quando elas se separam,
-// porque ficam no espaço local de cada uma.
+// As marcas acompanham as peças quando elas se separam porque ficam no espaço local de cada uma.
+// O shader só percorre os carimbos dos pixels que estiverem dentro da caixa da pintura.
 
 const ESPACO = 0.06; // distância mínima entre carimbos do mesmo traço (m)
 const RAIO = 0.13; // raio do carimbo no mundo (m)
@@ -23,10 +23,13 @@ function prepararPeca(malha, capacidade) {
   const dados = new Float32Array(capacidade * 2 * 4);
   const textura = new DataTexture(dados, 2, capacidade, RGBAFormat, FloatType);
   textura.needsUpdate = true;
+  const limites = new Box3();
   const uniforms = {
     pinturaDados: { value: textura },
     pinturaQtd: { value: 0 },
     pinturaInicio: { value: 0 },
+    pinturaMin: { value: limites.min },
+    pinturaMax: { value: limites.max },
     pinturaMiolo: { value: COR_MIOLO },
     pinturaBorda: { value: COR_BORDA },
   };
@@ -48,10 +51,12 @@ function prepararPeca(malha, capacidade) {
         uniform highp sampler2D pinturaDados;
         uniform int pinturaQtd;
         uniform int pinturaInicio;
+        uniform vec3 pinturaMin;
+        uniform vec3 pinturaMax;
         uniform vec3 pinturaMiolo;
         uniform vec3 pinturaBorda;`)
       .replace("#include <color_fragment>", `#include <color_fragment>
-        {
+        if (pinturaQtd > 0 && all(greaterThanEqual(vPintLocal, pinturaMin)) && all(lessThanEqual(vPintLocal, pinturaMax))) {
           vec3 nP = normalize(vPintNormal);
           for (int i = 0; i < ${capacidade}; i++) {
             if (i >= pinturaQtd) break;
@@ -67,11 +72,23 @@ function prepararPeca(malha, capacidade) {
           }
         }`);
   };
-  material.customProgramCacheKey = () => chave + "|pintura" + capacidade;
+  material.customProgramCacheKey = () => chave + "|pintura-limites" + capacidade;
   malha.material = material;
-  const estado = { dados, textura, uniforms, proximo: 0, capacidade };
+  const estado = { dados, textura, uniforms, proximo: 0, capacidade, limites };
   malha.userData.pintura = estado;
   return estado;
+}
+
+function incluirNosLimites(p, indice) {
+  const raio = p.dados[indice + 3];
+  _local.fromArray(p.dados, indice);
+  p.limites.expandByPoint(_local.addScalar(-raio));
+  p.limites.expandByPoint(_local.addScalar(2 * raio));
+}
+
+function recalcularLimites(p) {
+  p.limites.makeEmpty();
+  for (let i = 0; i < p.uniforms.pinturaQtd.value * 8; i += 8) incluirNosLimites(p, i);
 }
 
 export function criarPintura(limite) {
@@ -104,6 +121,7 @@ export function criarPintura(limite) {
           p.proximo = proximo;
           p.uniforms.pinturaQtd.value = qtd;
           p.uniforms.pinturaInicio.value = inicio;
+          recalcularLimites(p);
           p.textura.needsUpdate = true;
         }
         total = quantidade;
@@ -118,10 +136,15 @@ export function criarPintura(limite) {
       _local.copy(point).applyMatrix4(_inversa);
       _escala.setFromMatrixScale(malha.matrixWorld);
       const raio = RAIO / Math.max(_escala.x, _escala.y, _escala.z);
-      p.dados.set([_local.x, _local.y, _local.z, raio, face.normal.x, face.normal.y, face.normal.z, 0.91], p.proximo * 8);
+      const indice = p.proximo * 8;
+      p.dados.set([_local.x, _local.y, _local.z, raio, face.normal.x, face.normal.y, face.normal.z, 0.91], indice);
       p.proximo = (p.proximo + 1) % p.capacidade;
-      if (p.uniforms.pinturaQtd.value === p.capacidade) p.uniforms.pinturaInicio.value = p.proximo;
-      else {
+      if (p.uniforms.pinturaQtd.value === p.capacidade) {
+        p.uniforms.pinturaInicio.value = p.proximo;
+        // O limite antigo pode pertencer ao carimbo que acabou de sair.
+        recalcularLimites(p);
+      } else {
+        incluirNosLimites(p, indice);
         p.uniforms.pinturaQtd.value++;
         total++;
       }
@@ -135,6 +158,7 @@ export function criarPintura(limite) {
         p.proximo = 0;
         p.uniforms.pinturaQtd.value = 0;
         p.uniforms.pinturaInicio.value = 0;
+        p.limites.makeEmpty();
       }
       total = 0;
       ultimaMalha = null;
