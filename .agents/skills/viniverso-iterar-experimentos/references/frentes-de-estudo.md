@@ -2,6 +2,22 @@
 
 Estas frentes foram identificadas no código e no histórico do [repositório](https://github.com/vi-vini/viniverso.github.io). Consulte [os cinco vídeos e seus recursos](../../viniverso-estudar-experimentos/references/videos.md). Os ciclos a seguir ligam cada vídeo a um ponto do jogo. As frentes anteriores continuam disponíveis mais abaixo.
 
+## Rodada executada no mapa completo
+
+A branch [`experimento/integracao-threejs`](https://github.com/vi-vini/viniverso.github.io/tree/experimento/integracao-threejs) reúne os quatro efeitos jogáveis. Use `/metaverso3d/?estado=jogo&lab=1`. O laboratório começa junto da área de teste, com a Clara Camarão, capim e poça. Use `?estado=jogo&lab=base` na mesma rota para começar no mesmo ponto sem ativar os experimentos.
+
+| Estudo | Branch e opção | Verificação da rodada |
+| --- | --- | --- |
+| Inspeção de escultura | [`escultura-partes`](https://github.com/vi-vini/viniverso.github.io/tree/experimento/escultura-partes) · `escultura=pecas` | A Clara Camarão separa as dez peças e retorna à posição de origem. A interface fecha ao sair do alcance. |
+| Pintura por decals | [`decalques-escultura`](https://github.com/vi-vini/viniverso.github.io/tree/experimento/decalques-escultura) · `escultura=pintar` | Mouse e toque geram marcas. As marcas acompanham as peças na integração. O botão de limpar descarta as geometrias, com limite de 48 marcas no desktop e 24 no toque. |
+| Água reativa | [`agua-interativa`](https://github.com/vi-vini/viniverso.github.io/tree/experimento/agua-interativa) · `agua=ondas` | O GLB do mapa não contém o material de água esperado na primeira rodada. Uma poça experimental no terreno real recebeu as ondulações. Compare com `agua=base` para ver a mesma poça sem o efeito de passos. |
+| Vegetação reativa | [`vegetacao-reativa`](https://github.com/vi-vini/viniverso.github.io/tree/experimento/vegetacao-reativa) · `capim=pisadas` | A área usa uma malha instanciada, com 360 lâminas no desktop e 180 no perfil de toque. Compare `capim=vento` para isolar a resposta aos pés. |
+| Revelação de cena | [`mascara-tsl`](https://github.com/vi-vini/viniverso.github.io/tree/experimento/mascara-tsl) · `/quatro-momentos/mascara-tsl.html` | Arraste, toque ou use as setas no canvas. Alterne a caixa de seleção para comparar a composição. O caminho padrão usa WebGL2. `?gpu=webgpu` tenta usar um adaptador WebGPU adequado e preserva a alternativa WebGL2. |
+
+A sequência de integração foi executada em Chromium com WebGL2 por software e com os assets do Metaverso V. A troca de personagem foi exercitada no desktop, e a pintura e a água foram exercitadas também com viewport de celular e entrada por toque. A solicitação de uma textura antiga do FBX das borboletas (`TEXTURAS-META.png`) retorna 404 também na versão de referência. As medições de desempenho em aparelho físico e a confirmação com WebGPU em GPU real ainda estão pendentes.
+
+A máscara usa Three.js r187 em uma rota própria. Os efeitos do Metaverso V usam o renderer WebGL2 existente com Three.js r170. Cada recurso pode ser isolado pelos parâmetros acima. Na versão integrada, `agua=0`, `capim=0` ou `escultura=0` desativam individualmente os recursos quando usados junto de `lab=1`.
+
 ## Ciclos dos cinco vídeos
 
 Cada ciclo começa com uma comparação reproduzível e termina com um único comportamento isolado para avaliar no jogo. Abra a branch experimental a partir da base indicada quando começar a implementar.
