@@ -11,6 +11,9 @@ export const P = {
   halo: [[0, 4.8, 0.3, 1.3, 0.3, true], [0, 5.66, 0, 0.9, 0.15, false]],   // fracos: o bloom do visualizador faz o resto
   chama: { altura: 0.45, largura: 0.2, y: -0.2 },
   fumaca: { altura: 1.5, largura: 0.75, opacidade: 0.4 },
+  // lâminas dos machados: o mapa de emissão do GLB (vermelho escuro) vira metal incandescente.
+  // cores da rampa de calor, do mais frio ao mais quente; forca é a intensidade da emissão; pulso, a variação lenta
+  lamina: { cores: [[0.22, 0.01, 0.0], [0.62, 0.05, 0.005], [0.95, 0.2, 0.02], [1.0, 0.45, 0.09], [1.0, 0.68, 0.3]], curva: 1.35, forca: 1.9, pulso: 0.1, detalhe: 0.7 },
   luz: {
     // como no vídeo do Unreal: ambiente baixo, chave lateral que faz sombra, recortes fortes atrás (frio à esquerda,
     // quente à direita) e o fogo do capacete pintando peito e ombros
@@ -300,16 +303,64 @@ export default function criar({ THREE, scene, root, camera, renderer, key, leve,
     }
   });
 
+  // metal incandescente: refaz o mapa de emissão com uma rampa de calor. A emissão só existe nas ilhas de UV
+  // dos machados (fio da lâmina e ponta do espeto), então o material, que é dividido com outras peças, pode ser
+  // alterado inteiro. A textura é trocada no lugar (mesmo flipY), a original fica guardada para o dispose.
+  const brasa = (() => {
+    const mach = root.getObjectByName("machados"); if (!mach) return null;
+    let mat = null; mach.traverse((o) => { if (!mat && o.isMesh && o.material && o.material.emissiveMap) mat = o.material; });
+    const tx = mat && mat.emissiveMap, img = tx && tx.image;
+    if (!img || !img.width || typeof document === "undefined") return null;
+    try {
+      const w = img.width, h = img.height, cv = document.createElement("canvas"); cv.width = w; cv.height = h;
+      const cx = cv.getContext("2d", { willReadFrequently: true }); cx.drawImage(img, 0, 0);
+      const d = cx.getImageData(0, 0, w, h), px = d.data, n = w * h;
+      // detalhe do metal: o brilho da textura de cor (mesmas UVs) modula o calor, para riscos e marcas aparecerem
+      let det = null;
+      if (mat.map && mat.map.image && mat.map.image.width) {
+        const c2 = document.createElement("canvas"); c2.width = w; c2.height = h;
+        const x2 = c2.getContext("2d", { willReadFrequently: true }); x2.drawImage(mat.map.image, 0, 0, w, h);
+        const bd = x2.getImageData(0, 0, w, h).data; det = new Float32Array(n); let soma = 0, cont = 0;
+        for (let i = 0; i < n; i++) { const l = (bd[i * 4] * .3 + bd[i * 4 + 1] * .59 + bd[i * 4 + 2] * .11) / 255; det[i] = l; if (Math.max(px[i * 4], px[i * 4 + 1], px[i * 4 + 2]) > 4) { soma += l; cont++; } }
+        const med = cont ? soma / cont : 0.5; for (let i = 0; i < n; i++) det[i] = det[i] / Math.max(0.05, med);
+      }
+      // referência de "mais quente": percentil 99 do brilho dos pixels acesos
+      const hist = new Uint32Array(256); let acesos = 0;
+      for (let i = 0; i < n; i++) { const v = Math.max(px[i * 4], px[i * 4 + 1], px[i * 4 + 2]); if (v > 4) { hist[v]++; acesos++; } }
+      if (!acesos) return null;
+      let ref = 255; for (let v = 255, c = 0; v > 4; v--) { c += hist[v]; if (c >= acesos * 0.01) { ref = v; break; } }
+      const R = P.lamina, K = R.cores, nk = K.length - 1;
+      for (let i = 0; i < n; i++) {
+        const v = Math.max(px[i * 4], px[i * 4 + 1], px[i * 4 + 2]);
+        let q = Math.min(1, v / ref); q = Math.pow(q, R.curva);
+        if (det) q = Math.min(1, q * (1 - R.detalhe + R.detalhe * det[i]));
+        const u = q * nk, k = Math.min(nk - 1, Math.floor(u)), f = u - k, a = K[k], b = K[k + 1];
+        const e = Math.min(1, q * 1.6);   // as bordas do brilho apagam suave até o preto
+        for (let c = 0; c < 3; c++) px[i * 4 + c] = Math.round(255 * e * (a[c] + (b[c] - a[c]) * f));
+      }
+      cx.putImageData(d, 0, 0);
+      const antes = { img, i: mat.emissiveIntensity, cor: mat.emissive.clone() };
+      tx.image = cv; tx.needsUpdate = true;
+      mat.emissive.setRGB(1, 1, 1); mat.emissiveIntensity = R.forca;
+      return {
+        mat, tick(t) { mat.emissiveIntensity = R.forca * (1 + R.pulso * (0.6 * Math.sin(t * 1.1) + 0.4 * Math.sin(t * 2.7 + 1.3))); },
+        dispose() { tx.image = antes.img; tx.needsUpdate = true; mat.emissiveIntensity = antes.i; mat.emissive.copy(antes.cor); },
+      };
+    } catch (e) { console.warn("lâmina incandescente:", e); return null; }
+  })();
+
     function tick(dt, t) {
     for (const m of mats) m.uniforms.t.value = t;
     grupo.visible = !oculto && (!(cap && pai !== cap) || cap.visible);   // some junto com o capacete em "Ver peças" e em "Ver normais"
     const f = 0.82 + 0.18 * Math.sin(t * 11.0) * Math.sin(t * 7.3 + 1.0) + 0.08 * Math.sin(t * 23.0);
+    if (brasa) brasa.tick(t);
     fogo.intensity = L.fogo[1] * f; fogo4.intensity = L.colar[1] * (0.8 + 0.2 * f); fogo2.intensity = L.chamaLuz[1] * (0.7 + 0.3 * f);
   }
 
   function dispose() {
     if (grupo.parent) grupo.parent.remove(grupo); scene.remove(luzes);
     grupo.traverse((o) => { if (o.isMesh) { o.geometry.dispose(); o.material.dispose(); } });
+    if (brasa) brasa.dispose();
     for (const [o, i] of alheias) o.intensity = i;
     if (!imersivo) scene.background = antes.bg; scene.environmentIntensity = antes.env; renderer.toneMappingExposure = antes.exp;
     if (key && antes.key) { key.color.setHex(antes.key[0]); key.intensity = antes.key[1]; key.position.copy(antes.key[2]); }
