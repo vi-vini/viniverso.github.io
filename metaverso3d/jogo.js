@@ -17,7 +17,9 @@ THREE.Mesh.prototype.raycast = acceleratedRaycast;
 
 const $ = (id) => document.getElementById(id);
 const Q = new URLSearchParams(location.search);
-const ondasAgua = Q.get("agua") === "ondas" ? criarOndasAgua() : null;
+const modoAgua = Q.get("agua");
+const ondasAgua = modoAgua === "ondas" ? criarOndasAgua() : null;
+const laboratorio = Q.get("lab") === "base" || ["ondas", "base"].includes(modoAgua);
 const TOQUE_TELA = matchMedia("(hover: none), (pointer: coarse)").matches;
 
 // ---------------------------------------------------------------- personagens
@@ -30,7 +32,7 @@ const AVATARES = [
 ];
 const ALTURA = 1.8;
 // começa diante das letras, onde a introdução termina (o PlayerSpawnPoint da Unity fica dentro da galeria: -34, 0.16, 40)
-const SPAWN = new THREE.Vector3(-153.5, -48, 176.5);
+const SPAWN = laboratorio ? new THREE.Vector3(-159.5, -50, 185.5) : new THREE.Vector3(-153.5, -48, 176.5);
 const chave = (s) => (s || "").replace(/[^a-z0-9]/gi, "").toLowerCase();
 
 // ---------------------------------------------------------------- renderizador
@@ -105,6 +107,7 @@ async function iniciar() {
   intro = dadosIntro;
   prepararMundo(mundo.scene);
   prepararAvatares(avs.scene);
+  if (laboratorio) await prepararExperimentos().catch(erro => console.warn("laboratório", erro));
   // enxame de borboletas com VAT (OpenVAT do projeto Unity): todas numa única chamada de desenho
   criarEnxame({ quantidade: TOQUE_TELA ? 400 : 800, raio: 14, altura: [0.8, 9], tamanho: 0.45,
     // pontos onde a cena Unity tem borboletas (armadura borboleta), mais o entorno das letras
@@ -121,6 +124,19 @@ async function iniciar() {
   else if (estado === "selecao") { tIntro = intro.fimDaViagem; abrirSelecao(); }
   else comecarIntro();
   window.__ok = 1;
+}
+
+async function prepararExperimentos() {
+  const nivel = chao(SPAWN.x, SPAWN.y + 4, SPAWN.z, 12);
+  if (nivel === null) return;
+  if (["ondas", "base"].includes(modoAgua)) {
+    const { criarPoca } = await import("./fx/poca-experimental.js");
+    const poca = criarPoca({ centro: new THREE.Vector3(SPAWN.x + 0.6, nivel, SPAWN.z + 2.3), chao });
+    if (poca) {
+      ondasAgua?.registrar(poca, poca.material);
+      cena.add(poca);
+    }
+  }
 }
 
 function prepararMundo(raiz) {
