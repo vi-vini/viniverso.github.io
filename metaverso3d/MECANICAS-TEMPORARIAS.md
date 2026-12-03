@@ -1,12 +1,24 @@
 # Mecânicas temporárias do Metaverso V
 
-Abra `/metaverso3d/?estado=jogo&lab=1&temporarios=1`. Escolha uma mecânica e use **Ativar** ou **E**. **Encerrar** e **Esc** interrompem o ciclo. No celular, use os botões e o toque no cenário. `efeito=salto-leve`, por exemplo, pode ser acrescentado à URL para selecionar um modo ao abrir.
+Em `/metaverso3d/`, siga em frente da entrada do jogo até os objetos luminosos perto da Clara Camarão. Aproxime-se e clique no objeto ou pressione **E** quando aparecer o nome dele. No celular, toque no próprio objeto ou no botão **Interagir**. O primeiro modo começa na hora e o painel do objeto permite escolher seus outros modos.
 
-Cada rodada dura de 8 a 20 segundos, aceita uma mecânica por vez e termina ao trocar de personagem, trocar de modo, encerrar pelo controle ou ocultar a página. Contadores indicam ações como recolher luzes, cruzar um portal ou sortear o valor do dado. Os modificadores de movimento são locais ao ciclo. A estação guarda o estado da Clara Camarão e restaura sua pintura ou posição ao terminar.
+| Objeto no cenário | Modo inicial | Modos disponíveis |
+| --- | --- | --- |
+| Farol de luz | Vaga-lumes de trilha | 5 de luz e partículas |
+| Pedra de movimento | Salto leve | 5 de movimento e física |
+| Arco de formas | Túnel de trama | 4 de espaço e formas |
+| Prisma de lentes | Ecos ocultos | 5 de lentes e composição |
+| Clara Camarão | Escultura em suspensão | Escultura em suspensão e Pintura efêmera |
+
+Cada rodada dura de 8 a 24 segundos e aceita uma mecânica por vez. **Encerrar**, **E** e **Esc** interrompem a rodada. Trocar de personagem ou de modo também a encerra. Contadores indicam ações como recolher luzes, cruzar um portal ou sortear o valor do dado. A Clara Camarão recupera a pintura e a posição anteriores ao fim da sessão.
+
+Nos **Ecos ocultos**, o cursor direciona a lente no desktop. No celular, gire a câmera para mirar com a lente no centro da tela. Aproxime-se dos cristais enquanto estiverem visíveis para recolhê-los.
 
 Os modos abaixo são adaptações originais para o jogo. Os projetos fornecem referências de comportamento e renderização. Materiais, transições e simulações aqui usam a versão WebGL2 existente do Metaverso V.
 
-Para verificar o ciclo de vida de todos os modos disponíveis na cena, abra o laboratório, aguarde o carregamento e rode no console do navegador:
+`/metaverso3d/?estado=jogo&lab=1` começa perto dos objetos. Para abrir o painel de teste com a lista completa, acrescente `&painel=1` ou use a rota anterior com `&temporarios=1`. `&efeito=salto-leve` seleciona o modo na abertura. `temporarios=0` desativa os pontos de acesso e as mecânicas temporárias.
+
+Abra o laboratório e rode no console para conferir se cada modo tem um ponto de acesso e se a cena recupera seu estado ao encerrar a rodada.
 
 ```js
 const { testarMecanicasTemporarias } = await import("../tests/mecanicas-temporarias.mjs");
@@ -29,7 +41,7 @@ console.table(await testarMecanicasTemporarias());
 | 10. Code Art Sprites | **Sinal de luz.** Um sprite gerado no navegador acompanha um objetivo de percurso. | [Projeto](https://github.com/bobbyroe/code-art-sprites) |
 | 11. Dynamic 3D Art | **Polígonos reativos.** A composição muda conforme o jogador se aproxima. | [Projeto](https://github.com/bobbyroe/Dynamic-3D-Art) |
 | 12. Vertex Earth | **Globo de orientação** e **Constelação de mira.** Pontos representam posição relativa ou alvos para conectar. | [Projeto](https://github.com/bobbyroe/vertex-earth) |
-| 13. Transition Effect | **Janela cromática.** Uma máscara móvel destaca uma região do cenário por alguns segundos. | [Projeto](https://github.com/bobbyroe/transition-effect) |
+| 13. Transition Effect | **Janela cromática** destaca a cena. **Ecos ocultos** usa a máscara para revelar e coletar cristais no mundo. | [Projeto](https://github.com/bobbyroe/transition-effect) |
 | 14. Metaballs with Physics | **Gotas em fusão.** Esferas iluminadas se aproximam e se afastam seguindo a entrada. A fusão usa sobreposição de volumes simples. | [Projeto](https://github.com/bobbyroe/Metaballs-with-Physics) |
 | 15. Interactive Exploding Model | **Escultura em suspensão.** As peças da Clara Camarão se afastam e recuperam o estado anterior. | [Projeto](https://github.com/bobbyroe/interactive-exploding-model) |
 | 16. Pretty Polygons | **Polígonos reativos.** Formas giratórias respondem à exploração do mosaico. | [Projeto](https://github.com/bobbyroe/pretty-polygons) |
@@ -61,5 +73,5 @@ console.table(await testarMecanicasTemporarias());
 | 14. Pintura com raycaster | **Pintura efêmera.** O pincel usa os controles de pintura integrados na Clara e devolve as marcas anteriores. | [7:52](https://youtu.be/1sCM20JLDqc?t=472) |
 | 15. Trilhas e pós-processamento | **Rastro fosforescente.** Pontos de passos formam uma pós-imagem de geometria temporária. | [8:24](https://youtu.be/1sCM20JLDqc?t=504) |
 | 16. Mãos com MediaPipe | **Constelação de mira** responde ao apontamento local. A entrada por webcam fica como estudo separado. | [8:58](https://youtu.be/1sCM20JLDqc?t=538) |
-| 17. Máscara de cena | **Janela cromática** segue a entrada no Metaverso. A revelação de uma segunda cena tem um protótipo separado em `/quatro-momentos/mascara-tsl.html`. | [10:08](https://youtu.be/1sCM20JLDqc?t=608) |
+| 17. Máscara de cena | **Ecos ocultos** revela cristais quando a lente aponta para eles. O laboratório de composição de cenas em TSL segue em `/quatro-momentos/mascara-tsl.html`. | [10:08](https://youtu.be/1sCM20JLDqc?t=608) |
 | 18. Reflexos e composição | **Lente de vidro.** Compara transmissão no desktop com o material translúcido de menor custo no perfil de toque. | [10:41](https://youtu.be/1sCM20JLDqc?t=641) |

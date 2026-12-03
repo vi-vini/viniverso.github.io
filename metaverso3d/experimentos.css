@@ -99,3 +99,37 @@
   pointer-events: none;
   background: radial-gradient(circle 16vmin at var(--janela-x, 50%) var(--janela-y, 50%), transparent 70%, #dbc2ff66 97%, #23143a94 100%);
 }
+
+#acesso-mecanica {
+  position: absolute;
+  left: 50%;
+  bottom: calc(73px + var(--seguro-b));
+  transform: translateX(-50%);
+  min-height: 44px;
+  max-width: min(210px, 55vw);
+  color: #fff1cd;
+  background: #20172aea;
+  border-color: #dabd82;
+}
+
+#hud.visivel #acesso-mecanica {
+  pointer-events: auto;
+}
+
+#acesso-mecanica:focus-visible {
+  outline: 2px solid #f7d9a7;
+  outline-offset: 3px;
+}
+
+.borda-ecos {
+  position: fixed;
+  left: var(--janela-x, 50%);
+  top: var(--janela-y, 50%);
+  width: var(--diametro-ecos, 43vmin);
+  aspect-ratio: 1;
+  transform: translate(-50%, -50%);
+  border: 1px solid #cbffedc7;
+  border-radius: 50%;
+  box-shadow: 0 0 15px #a9f1d048, inset 0 0 12px #a9f1d02e;
+  pointer-events: none;
+}

@@ -2,7 +2,7 @@ import { Box3, Group, Raycaster, Vector2, Vector3 } from "three";
 
 const ALCANCE = 8;
 
-export async function criarEstacao({ carregador, ponto, tela, camera, hud, chao, criarSeparacao, criarPintura, toque }) {
+export async function criarEstacao({ carregador, ponto, tela, camera, hud, chao, criarSeparacao, criarPintura, toque, controlesLivres = true }) {
   const y = chao(ponto.x, ponto.y + 2, ponto.z, 5);
   if (y === null) return null;
 
@@ -55,6 +55,10 @@ export async function criarEstacao({ carregador, ponto, tela, camera, hud, chao,
   separar?.setAttribute("aria-pressed", "false");
   const pintar = pintura && botao("Pintar", () => definirPintura(!pintando));
   pintar?.setAttribute("aria-pressed", "false");
+  if (!controlesLivres) {
+    if (separar) separar.hidden = true;
+    if (pintar) pintar.hidden = true;
+  }
   const limpar = pintura && botao("Limpar pintura", () => { pintura.limpar(); limpar.hidden = true; });
   if (limpar) limpar.hidden = true;
 
@@ -141,7 +145,7 @@ export async function criarEstacao({ carregador, ponto, tela, camera, hud, chao,
         if (temporario !== "pintura") definirPintura(false);
         if (separacao?.aberta && temporario !== "pecas") definirSeparacao(false);
       }
-      painel.hidden = !perto;
+      painel.hidden = !perto || !(controlesLivres || temporario === "pintura");
       separacao?.atualizar(dt);
     },
   };

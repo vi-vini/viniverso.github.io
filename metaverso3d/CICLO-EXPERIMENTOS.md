@@ -1,5 +1,20 @@
 # Rodadas do Metaverso V
 
+## 3 de dezembro de 2026 · Mecânicas acessadas por objetos no mapa
+
+A referência desta rodada foi `5ebd14ba`, com vinte modos iniciados pelo painel do laboratório. Em `/metaverso3d/`, o Farol de luz, a Pedra de movimento, o Arco de formas, o Prisma de lentes e a Clara Camarão passaram a iniciar suas próprias rodadas ao se aproximar e interagir por clique, toque ou **E**. O painel fica associado ao objeto, com os modos daquela família, e volta a fechar após encerrar a rodada e sair do alcance. A seleção usa um raio curto de colisão e distingue o toque do arrasto de câmera. A rota de bancada com `lab=1&temporarios=1` mantém o painel aberto.
+
+No fluxo normal, o personagem caminhou do ponto inicial até a Pedra de movimento e abriu **Salto leve** com **E**. O teste de seleção 3D abriu cada um dos cinco pontos e conferiu os 21 modos. O clique direto no Farol, o toque direto no Prisma e o botão **Interagir** foram verificados. Um arrasto de câmera de 22 px, um obstáculo no caminho do raio e um clique à distância foram recusados. O teste de restauração conferiu a pintura guardada da Clara. Ao simular falha no GLB da escultura, os outros quatro objetos e seus 19 modos continuaram disponíveis.
+
+| Cenário medido | Referência | Revisão |
+| --- | ---: | ---: |
+| Laboratório parado no ponto inicial, com capim, água e Clara | 40 chamadas de desenho | 50 |
+| Câmera fixa no primeiro alvo de Ecos ocultos, camada desligada e ligada | 77 chamadas de desenho | 79 |
+
+A primeira linha compara as duas revisões em `/metaverso3d/?estado=jogo&lab=1&temporarios=1`, com Ojidu em `(-159,5; -50,93; 185,5)`, Three.js r170, viewport de 940 × 620 e WebGL2 por software via ANGLE/SwiftShader. Os quatro aros dos objetos usam uma chamada instanciada. A segunda linha isola **Ecos ocultos** na mesma revisão. Ao ligar a camada, 8.736 pixels mudaram dentro da lente e nenhum fora dela. Um cristal recolhido dentro da lente somou um ponto. Os 21 grupos passaram pelo teste de ativação e limpeza. [Catálogo e bancada](MECANICAS-TEMPORARIAS.md)
+
+Os testes de toque usaram Chromium com 390 × 844 e entrada simulada. O próximo ponto de teste é medir a resposta do toque e o custo combinado dos objetos, capim e água em aparelho físico, além do tempo de quadro e do primeiro carimbo da Clara. A prévia da abertura do Claude usa a rota `/metaverso/novo.html` com a build do Unity e segue em sua própria revisão. [PR da abertura](https://github.com/vi-vini/viniverso.github.io/pull/15)
+
 ## 3 de dezembro de 2026 · Mecânicas temporárias dos dois catálogos
 
 A partir de `e1ebd888`, o laboratório passou a reunir vinte modos organizados por luz, física, espaço, lentes e Clara Camarão. Cada modo tem duração, controle de ativação e encerramento. À expiração, o grupo da cena é removido e os recursos próprios são liberados. Os controles temporários da Clara restauram a separação ou pintura que existiam antes.

@@ -7,6 +7,12 @@ export async function testarMecanicasTemporarias(jogo = window.jogo) {
   }
   if (temporarios.ativo) throw new Error("Encerre a mecânica em andamento antes de iniciar a bancada.");
 
+  const modos = new Set(temporarios.catalogo.map(def => def.id));
+  const acessos = jogo.acessos?.postos.flatMap(posto => posto.modos) ?? [];
+  if (acessos.length !== modos.size || new Set(acessos).size !== modos.size || acessos.some(id => !modos.has(id))) {
+    throw new Error("Cada modo disponível deve ter um ponto de acesso no cenário.");
+  }
+
   const escolha = document.querySelector("#temporarios-escolha");
   const anterior = escolha.value;
   const filtro = jogo.r.domElement.style.filter;
@@ -21,7 +27,8 @@ export async function testarMecanicasTemporarias(jogo = window.jogo) {
         throw new Error("Sessão inválida para " + def.id);
       }
       temporarios.encerrar();
-      if (temporarios.ativo || grupo.parent || grupo.children.length || jogo.r.domElement.style.filter !== filtro) {
+      if (temporarios.ativo || grupo.parent || grupo.children.length || jogo.r.domElement.style.filter !== filtro
+        || document.querySelector(".borda-ecos")) {
         throw new Error("Falha na limpeza de " + def.id);
       }
       rodadas.push({ id: def.id, duracao: def.duracao });

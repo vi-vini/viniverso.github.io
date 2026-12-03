@@ -18,15 +18,20 @@ THREE.Mesh.prototype.raycast = acceleratedRaycast;
 const $ = (id) => document.getElementById(id);
 const Q = new URLSearchParams(location.search);
 const pacoteLaboratorio = Q.get("lab") === "1";
-const habilitarTemporarios = Q.get("temporarios") === "1";
+const modoTemporarios = Q.get("temporarios");
+const habilitarTemporarios = modoTemporarios !== "0";
 let temporarios = null;
+let acessos = null;
 const modoAgua = Q.get("agua") ?? (pacoteLaboratorio ? "ondas" : "");
 const ondasAgua = modoAgua === "ondas" ? criarOndasAgua() : null;
 const modoCapim = Q.get("capim") ?? (pacoteLaboratorio ? "pisadas" : "");
 let vegetacao;
-const modoEscultura = Q.get("escultura") ?? (pacoteLaboratorio || habilitarTemporarios ? "completa" : "");
+const esculturaLaboratorio = Q.get("escultura") ?? (pacoteLaboratorio || modoTemporarios === "1" ? "completa" : null);
+const modoEscultura = esculturaLaboratorio ?? (habilitarTemporarios ? "completa" : "");
 let estacaoEscultura;
-const laboratorio = Q.get("lab") === "base" || ["ondas", "base"].includes(modoAgua) || ["vento", "pisadas"].includes(modoCapim) || ["pecas", "pintar", "completa"].includes(modoEscultura);
+const laboratorio = Q.get("lab") === "base"
+  || ["ondas", "base"].includes(modoAgua) || ["vento", "pisadas"].includes(modoCapim)
+  || ["pecas", "pintar", "completa"].includes(esculturaLaboratorio);
 const TOQUE_TELA = matchMedia("(hover: none), (pointer: coarse)").matches;
 
 // ---------------------------------------------------------------- personagens
@@ -39,7 +44,8 @@ const AVATARES = [
 ];
 const ALTURA = 1.8;
 // começa diante das letras, onde a introdução termina (o PlayerSpawnPoint da Unity fica dentro da galeria: -34, 0.16, 40)
-const SPAWN = laboratorio ? new THREE.Vector3(-159.5, -50, 185.5) : new THREE.Vector3(-153.5, -48, 176.5);
+const PONTO_LABORATORIO = new THREE.Vector3(-159.5, -50, 185.5);
+const SPAWN = laboratorio ? PONTO_LABORATORIO : new THREE.Vector3(-153.5, -48, 176.5);
 const chave = (s) => (s || "").replace(/[^a-z0-9]/gi, "").toLowerCase();
 
 // ---------------------------------------------------------------- renderizador
@@ -114,13 +120,9 @@ async function iniciar() {
   intro = dadosIntro;
   prepararMundo(mundo.scene);
   prepararAvatares(avs.scene);
-  if (laboratorio) await prepararExperimentos().catch(erro => console.warn("laboratório", erro));
-  if (habilitarTemporarios) {
-    const { criarTemporarios } = await import("./fx/temporarios/index.js");
-    temporarios = criarTemporarios({
-      cena, camera: cam, jogador, tela, hud: $("hud"), toque: TOQUE_TELA,
-      pontoChao: chao, estacao: estacaoEscultura, inicial: Q.get("efeito"),
-    });
+  if (laboratorio || habilitarTemporarios) {
+    const preparar = prepararRegiao().catch(erro => console.warn("laboratório", erro));
+    if (laboratorio) await preparar;
   }
   // enxame de borboletas com VAT (OpenVAT do projeto Unity): todas numa única chamada de desenho
   criarEnxame({ quantidade: TOQUE_TELA ? 400 : 800, raio: 14, altura: [0.8, 9], tamanho: 0.45,
@@ -140,12 +142,39 @@ async function iniciar() {
   window.__ok = 1;
 }
 
+async function prepararRegiao() {
+  await prepararExperimentos().catch(erro => console.warn("laboratório", erro));
+  if (!habilitarTemporarios) return;
+  const [{ criarTemporarios }, { criarAcessos }] = await Promise.all([
+    import("./fx/temporarios/index.js"), import("./fx/temporarios/acessos.js"),
+  ]);
+  const hud = $("hud");
+  temporarios = criarTemporarios({
+    cena, camera: cam, jogador, tela, hud, toque: TOQUE_TELA, pontoChao: chao, visivelDaCamera,
+    estacao: estacaoEscultura, inicial: Q.get("efeito"), menu: (Q.get("painel") ?? modoTemporarios) === "1",
+    acionarProximo: () => acessos?.acionarProximo(),
+    ignorarPonteiro: evento => analog.id === evento.pointerId,
+  });
+  const origem = PONTO_LABORATORIO.clone();
+  const nivel = chao(origem.x, origem.y + 4, origem.z, 12);
+  if (nivel !== null) {
+    origem.y = nivel;
+    acessos = criarAcessos({
+      cena, camera: cam, jogador, tela, hud, temporarios, origem,
+      pontoChao: chao, visivelDaCamera, estacao: estacaoEscultura, toque: TOQUE_TELA,
+    });
+  }
+  temporarios.mostrar(estado === "jogo");
+  acessos?.mostrar(estado === "jogo");
+}
+
 async function prepararExperimentos() {
-  const nivel = chao(SPAWN.x, SPAWN.y + 4, SPAWN.z, 12);
+  const { x, y, z } = PONTO_LABORATORIO;
+  const nivel = chao(x, y + 4, z, 12);
   if (nivel === null) return;
   if (["ondas", "base"].includes(modoAgua)) {
     const { criarPoca } = await import("./fx/poca-experimental.js");
-    const poca = criarPoca({ centro: new THREE.Vector3(SPAWN.x + 0.6, nivel, SPAWN.z + 2.3), chao });
+    const poca = criarPoca({ centro: new THREE.Vector3(x + 0.6, nivel, z + 2.3), chao });
     if (poca) {
       ondasAgua?.registrar(poca, poca.material);
       cena.add(poca);
@@ -154,7 +183,7 @@ async function prepararExperimentos() {
   if (["vento", "pisadas"].includes(modoCapim)) {
     const { criarVegetacao } = await import("./fx/vegetacao-reativa.js");
     vegetacao = criarVegetacao({
-      centro: new THREE.Vector3(SPAWN.x + -2.45, nivel, SPAWN.z + 1.85), chao, quantidade: TOQUE_TELA ? 180 : 360, pisadas: modoCapim === "pisadas",
+      centro: new THREE.Vector3(x - 2.45, nivel, z + 1.85), chao, quantidade: TOQUE_TELA ? 180 : 360, pisadas: modoCapim === "pisadas",
     });
     cena.add(vegetacao.malha);
   }
@@ -165,8 +194,9 @@ async function prepararExperimentos() {
       modoEscultura === "pecas" ? null : import("./fx/pintura-escultura.js"),
     ]);
     estacaoEscultura = await criarEstacao({
-      carregador, ponto: new THREE.Vector3(SPAWN.x + -1.25, nivel, SPAWN.z + 4.55), tela, camera: cam, hud: $("hud"), chao,
+      carregador, ponto: new THREE.Vector3(x - 1.25, nivel, z + 4.55), tela, camera: cam, hud: $("hud"), chao,
       criarSeparacao: pecas?.criarSeparacao, criarPintura: pintura?.criarPintura, toque: TOQUE_TELA,
+      controlesLivres: laboratorio,
     });
     if (estacaoEscultura) cena.add(estacaoEscultura.malha);
   }
@@ -273,6 +303,7 @@ let anguloPalco = 0, popPalco = 1, selecaoDoJogo = false;
 function abrirSelecao() {
   const voltando = estado === "jogo";
   temporarios?.mostrar(false);
+  acessos?.mostrar(false);
   selecaoDoJogo = voltando;
   estado = "selecao"; if (!voltando) { fovBase = 40; ajustarFov(); }
   mostrar("toque", false); mostrar("hud", false); mostrar("analogico", false); mostrar("botaoPulo", false);
@@ -334,6 +365,16 @@ const vel = new THREE.Vector3();
 let noChao = false, guinada = 0, inclinacao = 0.28, distCam = 5.5, passo = 0, primeiraVez = true;
 const camAlvo = new THREE.Vector3(), camPos = new THREE.Vector3();
 const ray = new THREE.Raycaster(); ray.firstHitOnly = true;
+const vetorVisao = new THREE.Vector3();
+
+function visivelDaCamera(ponto) {
+  vetorVisao.subVectors(ponto, cam.position);
+  const distancia = vetorVisao.length();
+  if (distancia <= 0.17) return true;
+  ray.set(cam.position, vetorVisao.multiplyScalar(1 / distancia));
+  ray.far = distancia - 0.15;
+  return ray.intersectObjects(solidos, false).length === 0;
+}
 
 function entrarNoJogo() {
   mostrar("selecao", false); mostrar("toque", false); mostrar("pular", false);
@@ -348,8 +389,10 @@ function entrarNoJogo() {
   estado = "jogo"; fovBase = 55; ajustarFov();
   mostrar("hud"); if (TOQUE_TELA) mostrar("botaoPulo");
   temporarios?.mostrar(true);
+  acessos?.mostrar(true);
   const dica = $("dica");
   dica.textContent = TOQUE_TELA ? "arraste à esquerda para andar · à direita para olhar" : "WASD para andar · arraste para olhar · espaço pula · shift corre";
+  if (habilitarTemporarios) dica.textContent += TOQUE_TELA ? " · toque nos objetos sinalizados" : " · clique ou use E perto dos objetos sinalizados";
   dica.style.opacity = 1; setTimeout(() => (dica.style.opacity = 0), 6000);
 }
 $("trocar").onclick = () => abrirSelecao();
@@ -379,6 +422,7 @@ tela.addEventListener("pointerdown", (e) => {
   if (estado !== "jogo") return;
   tela.setPointerCapture(e.pointerId);
   if (estacaoEscultura?.iniciarPonteiro(e)) return;
+  acessos?.apontarInicio(e);
   if (e.pointerType === "touch" && e.clientX < innerWidth * 0.45 && analog.id === null) {
     analog.id = e.pointerId; analog.x0 = e.clientX; analog.y0 = e.clientY; analog.v.set(0, 0);
     pad.style.left = e.clientX + "px"; pad.style.top = e.clientY + "px"; mostrar("analogico");
@@ -387,6 +431,7 @@ tela.addEventListener("pointerdown", (e) => {
 });
 tela.addEventListener("pointermove", (e) => {
   if (estacaoEscultura?.moverPonteiro(e)) return;
+  acessos?.apontarMovimento(e);
   if (e.pointerId === analog.id) {
     const dx = e.clientX - analog.x0, dy = e.clientY - analog.y0, R = 50, m = Math.hypot(dx, dy), k = m > R ? R / m : 1;
     analog.v.set((dx * k) / R, (dy * k) / R);
@@ -400,6 +445,7 @@ tela.addEventListener("pointermove", (e) => {
 });
 const soltar = (e) => {
   estacaoEscultura?.soltarPonteiro(e);
+  acessos?.apontarFim(e);
   if (e.pointerId === analog.id) { analog.id = null; analog.v.set(0, 0); mostrar("analogico", false); }
   olhares.delete(e.pointerId);
 };
@@ -486,6 +532,7 @@ function quadro() {
   if (estado === "jogo") {
     temporarios?.atualizar(dt);
     atualizarJogo(dt);
+    acessos?.atualizar(t);
   }
   vegetacao?.atualizar(t, estado === "jogo" ? jogador.position : null);
   estacaoEscultura?.atualizar(dt, estado === "jogo" ? jogador.position : null);
@@ -503,4 +550,4 @@ function quadro() {
 requestAnimationFrame(quadro);
 
 iniciar().catch((e) => { $("cargaTexto").textContent = "erro ao carregar: " + e.message; console.error(e); });
-window.jogo = { THREE, cena, cam, r, jogador, modelos, solidos, poseIntro: (t) => { tIntro = t; }, get estado() { return estado; }, get temporarios() { return temporarios; }, abrirSelecao, entrarNoJogo, tecla, mostrarAvatar, girar: (a) => { anguloPalco = a; window.__congelar = 1; } };
+window.jogo = { THREE, cena, cam, r, jogador, modelos, solidos, poseIntro: (t) => { tIntro = t; }, get estado() { return estado; }, get temporarios() { return temporarios; }, get acessos() { return acessos; }, abrirSelecao, entrarNoJogo, tecla, mostrarAvatar, girar: (a) => { anguloPalco = a; window.__congelar = 1; } };
