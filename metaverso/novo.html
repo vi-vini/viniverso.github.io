@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<title>Metaverso V</title>
+<link rel="shortcut icon" href="TemplateData/favicon.ico">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,100..900&family=Hanken+Grotesk:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="abertura/abertura.css">
+<script>
+// O GitHub não aceita arquivos acima de 100 MB: os dados foram cortados em 8 partes
+// e são juntados aqui, antes de chegar ao Unity. O progresso do download vai para a abertura.
+(function () {
+  const orig = window.fetch.bind(window), PARTES = 8, TOTAL = 183098530;
+  window.__mundoBaixado = 0;
+  window.fetch = async function (url, op) {
+    const u = typeof url === "string" ? url : url.url;
+    if (!/BuildGORN\.data(\?|$)/.test(u)) return orig(url, op);
+    const pedacos = [];
+    for (let i = 1; i <= PARTES; i++) {
+      const r = await orig(u.replace(/BuildGORN\.data/, "BuildGORN.data.part" + i));
+      if (!r.ok) return r;
+      const leitor = r.body.getReader(), partes = [];
+      for (;;) {
+        const { done, value } = await leitor.read();
+        if (done) break;
+        partes.push(value);
+        window.__mundoBaixado += value.length / TOTAL;
+      }
+      pedacos.push(new Blob(partes));
+    }
+    return new Response(new Blob(pedacos), { status: 200, headers: { "Content-Type": "application/octet-stream", "Content-Length": String(TOTAL) } });
+  };
+
+  // Volume geral: o Unity liga todos os sons em audioContext.destination; aqui o destino passa
+  // por um ganho que a tela de Opções controla.
+  const Base = window.AudioContext || window.webkitAudioContext;
+  if (Base) {
+    let volume = 1;
+    try { const v = parseFloat(localStorage.getItem("metaverso.volume")); if (!isNaN(v)) volume = v; } catch (e) {}
+    const contextos = [];
+    class ContextoComVolume extends Base {
+      constructor(...a) {
+        super(...a);
+        this.__geral = super.createGain ? Base.prototype.createGain.call(this) : null;
+        if (this.__geral) { this.__geral.gain.value = volume; this.__geral.connect(super.destination); }
+        contextos.push(this);
+      }
+      get destination() { return this.__geral || super.destination; }
+    }
+    window.AudioContext = ContextoComVolume;
+    if (window.webkitAudioContext) window.webkitAudioContext = ContextoComVolume;
+    window.__metaversoVolume = {
+      get valor() { return volume; },
+      set valor(v) {
+        volume = Math.max(0, Math.min(1, v));
+        for (const c of contextos) if (c.__geral) c.__geral.gain.setTargetAtTime(volume, c.currentTime, 0.05);
+        try { localStorage.setItem("metaverso.volume", String(volume)); } catch (e) {}
+      },
+    };
+  }
+})();
+</script>
+</head>
+<body>
+<canvas id="unity-canvas" tabindex="-1"></canvas>
+<div id="abertura">
+  <canvas id="abertura-cena" aria-hidden="true"></canvas>
+  <div class="marca">Metaverso V <span>· 10 Dimensões</span></div>
+  <div class="mundo" id="mundo" aria-live="polite">
+    <span id="mundo-texto">Preparando o mundo</span>
+    <i><b id="mundo-barra"></b></i>
+  </div>
+  <div class="legenda" id="legenda"></div>
+  <nav class="acessivel" id="acessivel" aria-label="Menu do Metaverso V"></nav>
+</div>
+<div id="unity-aviso" role="alert"></div>
+<script>
+  const canvas = document.querySelector("#unity-canvas");
+  const config = {
+    arguments: [],
+    dataUrl: "Build/BuildGORN.data",
+    frameworkUrl: "Build/BuildGORN.framework.js",
+    codeUrl: "Build/BuildGORN.wasm",
+    streamingAssetsUrl: "StreamingAssets",
+    companyName: "10D",
+    productName: "Metaverso V",
+    productVersion: "5.0",
+    showBanner(msg, tipo) {
+      if (tipo !== "error") return;
+      const aviso = document.querySelector("#unity-aviso");
+      aviso.textContent = msg;
+      aviso.classList.add("visivel");
+    },
+  };
+  if (/iPhone|iPad|iPod|Android/i.test(navigator.userAgent)) config.devicePixelRatio = Math.min(window.devicePixelRatio, 2);
+
+  // O Unity carrega por trás da abertura; a abertura chama o menu dele por SendMessage.
+  let resolverPronto;
+  window.metaversoUnity = {
+    instancia: null,
+    progresso: 0,
+    pronto: new Promise((r) => (resolverPronto = r)),
+    enviar(objeto, metodo, valor) {
+      if (!this.instancia) return false;
+      if (valor === undefined) this.instancia.SendMessage(objeto, metodo);
+      else this.instancia.SendMessage(objeto, metodo, valor);
+      return true;
+    },
+  };
+  // Mensagens do Unity no console avisam quando a cena do mundo terminou de carregar.
+  const logOriginal = console.log.bind(console);
+  window.__ouvintesUnity = [];
+  console.log = function (...a) {
+    try { const t = String(a[0]); for (const f of window.__ouvintesUnity) f(t); } catch (e) {}
+    return logOriginal(...a);
+  };
+
+  const script = document.createElement("script");
+  script.src = "Build/BuildGORN.loader.js";
+  script.onload = () => {
+    createUnityInstance(canvas, config, (p) => { window.metaversoUnity.progresso = p; })
+      .then((instancia) => {
+        window.metaversoUnity.instancia = instancia;
+        window.__unity = instancia;
+        resolverPronto(instancia);
+      })
+      .catch((msg) => config.showBanner(String(msg), "error"));
+  };
+  document.body.appendChild(script);
+</script>
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+} }
+</script>
+<script type="module" src="abertura/abertura.js"></script>
+</body>
+</html>
