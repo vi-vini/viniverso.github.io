@@ -1,0 +1,119 @@
+import { Box3, Group, Raycaster, Vector2, Vector3 } from "three";
+
+const ALCANCE = 8;
+
+export async function criarEstacao({ carregador, ponto, tela, camera, hud, chao, criarSeparacao, criarPintura, toque }) {
+  const y = chao(ponto.x, ponto.y + 2, ponto.z, 5);
+  if (y === null) return null;
+
+  const { scene: obra } = await carregador.loadAsync(new URL("../../modelos/clara-camarao.glb", import.meta.url).href);
+  const malhas = [];
+  obra.traverse(o => { if (o.isMesh) malhas.push(o); });
+  if (!malhas.length) return null;
+
+  const limites = new Box3().setFromObject(obra);
+  const tamanho = limites.getSize(new Vector3());
+  const centro = limites.getCenter(new Vector3());
+  const escala = 1.9 / tamanho.y;
+  if (!Number.isFinite(escala)) return null;
+  const modelo = new Group();
+  modelo.scale.setScalar(escala);
+  modelo.position.set(-centro.x * escala, -limites.min.y * escala, -centro.z * escala);
+  modelo.add(obra);
+  const estacao = new Group();
+  estacao.name = "Estação Clara Camarão";
+  estacao.position.set(ponto.x, y + 0.04, ponto.z);
+  estacao.add(modelo);
+  estacao.updateMatrixWorld(true);
+
+  const separacao = criarSeparacao?.(modelo, malhas);
+  const pintura = criarPintura?.(toque ? 24 : 48);
+  const painel = document.createElement("div");
+  painel.className = "controles-escultura";
+  painel.hidden = true;
+  painel.setAttribute("role", "group");
+  painel.setAttribute("aria-label", "Clara Camarão");
+  hud.append(painel);
+
+  function botao(texto, acao) {
+    const elemento = document.createElement("button");
+    elemento.type = "button";
+    elemento.className = "pilula";
+    elemento.textContent = texto;
+    elemento.addEventListener("click", acao);
+    painel.append(elemento);
+    return elemento;
+  }
+
+  let ponteiro = null;
+  let pintando = false;
+  const separar = separacao && botao("Separar peças", () => {
+    separacao.definir(!separacao.aberta);
+    separar.textContent = separacao.aberta ? "Recompor peças" : "Separar peças";
+    separar.setAttribute("aria-pressed", String(separacao.aberta));
+  });
+  separar?.setAttribute("aria-pressed", "false");
+  const pintar = pintura && botao("Pintar", () => definirPintura(!pintando));
+  pintar?.setAttribute("aria-pressed", "false");
+  const limpar = pintura && botao("Limpar pintura", () => { pintura.limpar(); limpar.hidden = true; });
+  if (limpar) limpar.hidden = true;
+
+  function definirPintura(valor) {
+    pintando = valor;
+    ponteiro = null;
+    if (pintar) {
+      pintar.textContent = valor ? "Encerrar pintura" : "Pintar";
+      pintar.setAttribute("aria-pressed", String(valor));
+    }
+  }
+
+  const uv = new Vector2();
+  const raio = new Raycaster();
+  raio.firstHitOnly = true;
+  function acertar(evento) {
+    const ret = tela.getBoundingClientRect();
+    uv.set(2 * (evento.clientX - ret.left) / ret.width - 1, 1 - 2 * (evento.clientY - ret.top) / ret.height);
+    raio.setFromCamera(uv, camera);
+    return raio.intersectObjects(malhas, false)[0];
+  }
+
+  function carimbar(alvo) {
+    if (!alvo) return;
+    pintura.pintar(alvo, raio.ray.direction);
+    limpar.hidden = pintura.quantidade === 0;
+  }
+
+  return {
+    malha: estacao,
+    iniciarPonteiro(evento) {
+      if (!pintando || painel.hidden || ponteiro !== null || evento.button !== 0) return false;
+      const alvo = acertar(evento);
+      if (!alvo) return false;
+      ponteiro = evento.pointerId;
+      pintura.comecarTraco();
+      carimbar(alvo);
+      return true;
+    },
+    moverPonteiro(evento) {
+      if (evento.pointerId !== ponteiro) return false;
+      carimbar(acertar(evento));
+      return true;
+    },
+    soltarPonteiro(evento) {
+      if (evento.pointerId === ponteiro) ponteiro = null;
+    },
+    atualizar(dt, pes) {
+      const perto = pes && pes.distanceToSquared(estacao.position) < ALCANCE * ALCANCE;
+      if (!perto && !painel.hidden) {
+        definirPintura(false);
+        if (separacao?.aberta) {
+          separacao.definir(false);
+          separar.textContent = "Separar peças";
+          separar.setAttribute("aria-pressed", "false");
+        }
+      }
+      painel.hidden = !perto;
+      separacao?.atualizar(dt);
+    },
+  };
+}
