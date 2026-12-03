@@ -1,0 +1,31 @@
+.layout-montagem { display: grid; grid-template-columns: minmax(17rem, 22rem) minmax(0, 1fr); gap: 1.2rem; align-items: start; }
+.layout-montagem[data-visita] { display: block; }
+.layout-montagem > * { min-width: 0; }
+.painel-montagem { background: #fffdf9; border: 1px solid var(--linha); border-radius: .45rem; padding: 1rem; margin-bottom: 1rem; }
+.painel-montagem h2 { font-size: 1.25rem; }
+.painel-montagem p { margin: .65rem 0; font-size: .94rem; }
+.painel-montagem p:last-child { margin-bottom: 0; }
+.painel-montagem label { display: grid; gap: .35rem; margin-top: .8rem; font-size: .9rem; font-weight: 650; }
+.painel-montagem input { min-width: 0; width: 100%; font: inherit; color: inherit; }
+.painel-montagem input[type="number"] { min-height: 2.65rem; padding: .45rem; border: 1px solid var(--linha); border-radius: .3rem; background: white; }
+.painel-montagem input[type="file"] { font-weight: 400; }
+.painel-montagem select { width: 100%; }
+.painel-montagem details { border-top: 1px solid var(--linha); margin-top: .9rem; padding-top: .75rem; }
+.painel-montagem summary { cursor: pointer; font-weight: 650; }
+.campos-medidas { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .5rem; }
+.campos-obra { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.acoes-montagem { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: .8rem; align-items: center; }
+.acoes-montagem [aria-pressed="true"] { background: #e3f1ea; border-color: #146651; }
+#remover-obra { margin-top: .8rem; }
+.cabecalho-vista { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: .5rem; margin-bottom: .8rem; }
+.cabecalho-vista output { color: #485048; font-variant-numeric: tabular-nums; }
+.moldura-montagem { background: #eae4d9; height: clamp(18rem, 54svh, 40rem); overflow: hidden; border-radius: .3rem; }
+.layout-planta-montagem { display: grid; grid-template-columns: minmax(0, 3fr) minmax(10rem, 2fr); gap: 1rem; align-items: center; margin-top: .7rem; }
+#planta-montagem { width: 100%; height: 15rem; display: block; cursor: crosshair; background: #f2eee6; border-radius: .3rem; }
+#planta-montagem text { paint-order: stroke; stroke: #fffdf9; stroke-width: .15; }
+
+@media (max-width: 780px) {
+  .layout-montagem { grid-template-columns: minmax(0, 1fr); }
+  .layout-planta-montagem { grid-template-columns: minmax(0, 1fr); }
+  #planta-montagem { height: 12rem; }
+}

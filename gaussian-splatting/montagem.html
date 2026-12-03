@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval' 'sha256-GYPOGGbpKtmVWQfr9qdX+fSAA3F67L1wI7kt5xp27YA='; style-src 'self'; worker-src 'self'; connect-src 'self' blob: data:; img-src 'self' blob: data:; object-src 'none'; base-uri 'none'; form-action 'none'; frame-src 'none'">
+  <title>Montar exposição · Viniverso</title>
+  <link rel="stylesheet" href="./estilo.css">
+  <link rel="stylesheet" href="./montagem.css">
+  <script type="importmap">{"imports":{"three":"./vendor/three-0.180.0/build/three.module.min.js","three/addons/":"./vendor/three-0.180.0/addons/"}}</script>
+  <script type="module" src="./montagem.js"></script>
+</head>
+<body>
+  <header>
+    <a class="marca" href="../">Viniverso</a>
+    <a id="voltar" href="./">Scans 3D</a>
+  </header>
+  <main>
+    <div class="titulo">
+      <h1 id="titulo-montagem">Montar exposição</h1>
+      <p id="descricao-montagem">Defina a sala em metros e confira como suas esculturas aparecem de diferentes pontos.</p>
+    </div>
+    <p id="estado-projeto" role="status" hidden></p>
+    <div class="layout-montagem">
+      <aside id="edicao-montagem" aria-label="Editar exposição">
+        <section class="painel-montagem" aria-labelledby="titulo-medidas">
+          <h2 id="titulo-medidas">Medidas da sala</h2>
+          <div class="campos-medidas">
+            <label>Largura (m)<input id="largura" type="number" min="0.01" step="any"></label>
+            <label>Profundidade (m)<input id="profundidade" type="number" min="0.01" step="any"></label>
+            <label>Pé-direito (m)<input id="altura" type="number" min="0.01" step="any"></label>
+          </div>
+          <p id="estado-medidas" role="status"></p>
+          <details>
+            <summary>Estimar a partir de um scan</summary>
+            <label>Eixo vertical da exportação
+              <select id="eixo-captura">
+                <option value="y">Y para cima</option>
+                <option value="-y">Y para baixo</option>
+                <option value="z">Z para cima</option>
+              </select>
+            </label>
+            <label>Captura PLY ou SPLAT <input id="arquivo-captura" type="file" accept=".ply,.splat"></label>
+            <p id="estado-captura" role="status">O arquivo é processado no seu dispositivo.</p>
+            <div id="calibracao" hidden>
+              <label>Medida de referência
+                <select id="eixo-referencia">
+                  <option value="largura">Largura</option>
+                  <option value="profundidade">Profundidade</option>
+                  <option value="altura">Pé-direito</option>
+                </select>
+              </label>
+              <label>Distância real (m) <input id="medida-real" type="number" min="0.01" step="any"></label>
+              <div class="acoes-montagem">
+                <button id="escalar-caixa" type="button">Aplicar escala</button>
+                <button id="conferir-medida" type="button">Conferir medida</button>
+              </div>
+              <p id="estado-calibracao" role="status"></p>
+            </div>
+          </details>
+        </section>
+        <section class="painel-montagem" aria-labelledby="titulo-obras">
+          <h2 id="titulo-obras">Esculturas</h2>
+          <div class="acoes-montagem">
+            <button id="adicionar-clara" type="button">Adicionar Clara Camarão</button>
+          </div>
+          <label>Importar esculturas em GLB <input id="arquivos-obras" type="file" accept=".glb" multiple></label>
+          <div id="editar-obra" hidden>
+            <label>Obra selecionada <select id="obra-selecionada"></select></label>
+            <div class="campos-medidas campos-obra">
+              <label>X (m)<input id="obra-x" type="number" min="0" step="any"></label>
+              <label>Z (m)<input id="obra-z" type="number" min="0" step="any"></label>
+              <label>Altura (m)<input id="obra-altura" type="number" min="0.01" step="any"></label>
+              <label>Rotação (°)<input id="obra-azimute" type="number" step="any"></label>
+            </div>
+            <button id="remover-obra" type="button">Retirar da sala</button>
+          </div>
+        </section>
+        <section class="painel-montagem" aria-labelledby="titulo-projeto">
+          <h2 id="titulo-projeto">Projeto</h2>
+          <div class="acoes-montagem">
+            <button id="baixar-caixa" type="button">Baixar caixa GLB</button>
+            <button id="baixar-projeto" type="button">Salvar projeto JSON</button>
+          </div>
+          <label>Abrir projeto JSON <input id="abrir-projeto" type="file" accept=".json"></label>
+        </section>
+      </aside>
+      <div class="previsualizacao-montagem">
+        <section class="painel-montagem" aria-labelledby="titulo-vista">
+          <div class="cabecalho-vista">
+            <h2 id="titulo-vista">Sala em 3D</h2>
+            <output id="dimensoes-montagem"></output>
+          </div>
+          <div class="moldura-montagem">
+            <canvas id="cena-montagem" tabindex="0" aria-label="Sala simplificada com as esculturas"></canvas>
+          </div>
+          <p id="estado-vista" role="status" hidden></p>
+          <div id="vistas-montagem" class="acoes-montagem" aria-label="Ponto de vista" role="group">
+            <button type="button" data-vista="montagem" aria-pressed="true">Vista de montagem</button>
+            <button type="button" data-vista="entrada" aria-pressed="false">Da entrada</button>
+            <button type="button" data-vista="outro" aria-pressed="false">Do outro lado</button>
+            <button type="button" id="movimento-montagem" aria-describedby="estado-movimento-montagem" hidden>Usar movimento do celular</button>
+          </div>
+          <p id="estado-movimento-montagem" role="status" hidden></p>
+          <p id="estado-obras-montagem" role="status" hidden></p>
+        </section>
+        <section id="painel-planta" class="painel-montagem" aria-labelledby="titulo-planta-montagem">
+          <h2 id="titulo-planta-montagem">Posições na planta</h2>
+          <div class="layout-planta-montagem">
+            <svg id="planta-montagem" role="img" aria-label="Planta da caixa com posições dos pontos de vista e das obras"></svg>
+            <div>
+              <label>Ao tocar na planta
+                <select id="editar-posicao">
+                  <option value="entrada">Posicionar a entrada</option>
+                  <option value="outro">Posicionar o outro lado</option>
+                  <option value="obra">Mover a obra selecionada</option>
+                </select>
+              </label>
+              <div class="campos-medidas campos-obra">
+                <label>X (m)<input id="ponto-x" type="number" min="0" step="any"></label>
+                <label>Z (m)<input id="ponto-z" type="number" min="0" step="any"></label>
+              </div>
+              <p id="visita-arquivos" hidden>Os GLBs locais ficam neste dispositivo. O projeto JSON conserva as posições.</p>
+              <div id="links-visita" class="acoes-montagem">
+                <a id="visita-entrada" class="acao secundaria">Visitar da entrada</a>
+                <a id="visita-outro" class="acao secundaria">Visitar do outro lado</a>
+              </div>
+            </div>
+          </div>
+        </section>
+      </div>
+    </div>
+  </main>
+</body>
+</html>
