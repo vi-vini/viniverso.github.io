@@ -50,16 +50,19 @@ export async function criarEstacao({ carregador, ponto, tela, camera, hud, chao,
 
   let ponteiro = null;
   let pintando = false;
-  const separar = separacao && botao("Separar peças", () => {
-    separacao.definir(!separacao.aberta);
-    separar.textContent = separacao.aberta ? "Recompor peças" : "Separar peças";
-    separar.setAttribute("aria-pressed", String(separacao.aberta));
-  });
+  let temporario = null;
+  const separar = separacao && botao("Separar peças", () => definirSeparacao(!separacao.aberta));
   separar?.setAttribute("aria-pressed", "false");
   const pintar = pintura && botao("Pintar", () => definirPintura(!pintando));
   pintar?.setAttribute("aria-pressed", "false");
   const limpar = pintura && botao("Limpar pintura", () => { pintura.limpar(); limpar.hidden = true; });
   if (limpar) limpar.hidden = true;
+
+  function definirSeparacao(aberta) {
+    separacao.definir(aberta);
+    separar.textContent = aberta ? "Recompor peças" : "Separar peças";
+    separar.setAttribute("aria-pressed", String(aberta));
+  }
 
   function definirPintura(valor) {
     pintando = valor;
@@ -88,6 +91,32 @@ export async function criarEstacao({ carregador, ponto, tela, camera, hud, chao,
 
   return {
     malha: estacao,
+    aceitaTemporario(tipo) { return tipo === "pecas" ? !!separacao : !!pintura; },
+    iniciarTemporario(tipo) {
+      temporario = tipo;
+      if (tipo === "pecas") {
+        const anterior = separacao.aberta;
+        separar.disabled = true;
+        definirSeparacao(true);
+        return () => {
+          temporario = null;
+          separar.disabled = false;
+          definirSeparacao(anterior);
+        };
+      }
+      const anterior = pintando;
+      const restaurar = pintura.suspender();
+      pintar.disabled = true;
+      limpar.hidden = true;
+      definirPintura(true);
+      return () => {
+        temporario = null;
+        pintar.disabled = false;
+        restaurar();
+        limpar.hidden = pintura.quantidade === 0;
+        definirPintura(anterior);
+      };
+    },
     iniciarPonteiro(evento) {
       if (!pintando || painel.hidden || ponteiro !== null || evento.button !== 0) return false;
       const alvo = acertar(evento);
@@ -108,12 +137,9 @@ export async function criarEstacao({ carregador, ponto, tela, camera, hud, chao,
     atualizar(dt, pes) {
       const perto = pes && pes.distanceToSquared(estacao.position) < ALCANCE * ALCANCE;
       if (!perto && !painel.hidden) {
-        definirPintura(false);
-        if (separacao?.aberta) {
-          separacao.definir(false);
-          separar.textContent = "Separar peças";
-          separar.setAttribute("aria-pressed", "false");
-        }
+        ponteiro = null;
+        if (temporario !== "pintura") definirPintura(false);
+        if (separacao?.aberta && temporario !== "pecas") definirSeparacao(false);
       }
       painel.hidden = !perto;
       separacao?.atualizar(dt);

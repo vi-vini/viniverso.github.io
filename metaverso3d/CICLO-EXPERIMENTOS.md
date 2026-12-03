@@ -1,5 +1,15 @@
 # Rodadas do Metaverso V
 
+## 3 de dezembro de 2026 · Mecânicas temporárias dos dois catálogos
+
+A partir de `e1ebd888`, o laboratório passou a reunir vinte modos organizados por luz, física, espaço, lentes e Clara Camarão. Cada modo tem duração, controle de ativação e encerramento. À expiração, o grupo da cena é removido e os recursos próprios são liberados. Os controles temporários da Clara restauram a separação ou pintura que existiam antes.
+
+A rota é `/metaverso3d/?estado=jogo&lab=1&temporarios=1`. A documentação liga os 23 projetos e os 18 tópicos dos vídeos aos modos jogáveis e às investigações técnicas que ainda podem render novas rodadas. [Catálogo de mecânicas e teste no navegador](MECANICAS-TEMPORARIAS.md)
+
+No mapa completo em Chromium com WebGL2 por software, os vinte modos passaram pela ativação e encerramento no desktop e na bancada com perfil móvel. O fluxo de desktop também verificou a tecla E, Escape, a expiração, a troca de personagem e a restauração de pintura. Uma sessão móvel separada confirmou o botão por toque e o painel em 390 px. A rota padrão foi aberta para conferir que o painel aparece apenas com o parâmetro do laboratório.
+
+As próximas rodadas devem medir o custo de quadro de cada família e aprofundar os estudos de máscaras, transições e física nos pontos em que o catálogo indica uma técnica ainda em aberto. O teste de desempenho em aparelho físico permanece pendente.
+
 ## 3 de dezembro de 2026 · Primeiro carimbo na Clara Camarão
 
 A pintura por shader veio de [`experimento/integracao-otimizada`](https://github.com/vi-vini/viniverso.github.io/tree/experimento/integracao-otimizada) no commit `afa8ea8b`. A referência de recorte geométrico com BVH foi [`experimento/desempenho-threejs`](https://github.com/vi-vini/viniverso.github.io/tree/experimento/desempenho-threejs) no commit `285c1d8c`. A branch do ciclo preserva as versões de capim e da borda da poça da integração otimizada.

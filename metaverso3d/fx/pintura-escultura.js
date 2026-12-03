@@ -90,6 +90,25 @@ export function criarPintura(limite) {
       }
     },
     comecarTraco() { ultimaMalha = null; },
+    suspender() {
+      const anterior = Array.from(pecas, malha => {
+        const p = malha.userData.pintura;
+        return { p, dados: p.dados.slice(), proximo: p.proximo, qtd: p.uniforms.pinturaQtd.value, inicio: p.uniforms.pinturaInicio.value };
+      });
+      const quantidade = total;
+      this.limpar();
+      return () => {
+        this.limpar();
+        for (const { p, dados, proximo, qtd, inicio } of anterior) {
+          p.dados.set(dados);
+          p.proximo = proximo;
+          p.uniforms.pinturaQtd.value = qtd;
+          p.uniforms.pinturaInicio.value = inicio;
+          p.textura.needsUpdate = true;
+        }
+        total = quantidade;
+      };
+    },
     pintar({ object: malha, point, face }) {
       if (!face || (ultimaMalha === malha && ultimaPosicao.distanceToSquared(point) < ESPACO * ESPACO)) return;
       const p = prepararPeca(malha, capacidade);

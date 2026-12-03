@@ -18,11 +18,13 @@ THREE.Mesh.prototype.raycast = acceleratedRaycast;
 const $ = (id) => document.getElementById(id);
 const Q = new URLSearchParams(location.search);
 const pacoteLaboratorio = Q.get("lab") === "1";
+const habilitarTemporarios = Q.get("temporarios") === "1";
+let temporarios = null;
 const modoAgua = Q.get("agua") ?? (pacoteLaboratorio ? "ondas" : "");
 const ondasAgua = modoAgua === "ondas" ? criarOndasAgua() : null;
 const modoCapim = Q.get("capim") ?? (pacoteLaboratorio ? "pisadas" : "");
 let vegetacao;
-const modoEscultura = Q.get("escultura") ?? (pacoteLaboratorio ? "completa" : "");
+const modoEscultura = Q.get("escultura") ?? (pacoteLaboratorio || habilitarTemporarios ? "completa" : "");
 let estacaoEscultura;
 const laboratorio = Q.get("lab") === "base" || ["ondas", "base"].includes(modoAgua) || ["vento", "pisadas"].includes(modoCapim) || ["pecas", "pintar", "completa"].includes(modoEscultura);
 const TOQUE_TELA = matchMedia("(hover: none), (pointer: coarse)").matches;
@@ -113,6 +115,13 @@ async function iniciar() {
   prepararMundo(mundo.scene);
   prepararAvatares(avs.scene);
   if (laboratorio) await prepararExperimentos().catch(erro => console.warn("laboratório", erro));
+  if (habilitarTemporarios) {
+    const { criarTemporarios } = await import("./fx/temporarios/index.js");
+    temporarios = criarTemporarios({
+      cena, camera: cam, jogador, tela, hud: $("hud"), toque: TOQUE_TELA,
+      pontoChao: chao, estacao: estacaoEscultura, inicial: Q.get("efeito"),
+    });
+  }
   // enxame de borboletas com VAT (OpenVAT do projeto Unity): todas numa única chamada de desenho
   criarEnxame({ quantidade: TOQUE_TELA ? 400 : 800, raio: 14, altura: [0.8, 9], tamanho: 0.45,
     // pontos onde a cena Unity tem borboletas (armadura borboleta), mais o entorno das letras
@@ -263,6 +272,7 @@ AVATARES.forEach((_, i) => { const p = document.createElement("i"); p.onclick = 
 let anguloPalco = 0, popPalco = 1, selecaoDoJogo = false;
 function abrirSelecao() {
   const voltando = estado === "jogo";
+  temporarios?.mostrar(false);
   selecaoDoJogo = voltando;
   estado = "selecao"; if (!voltando) { fovBase = 40; ajustarFov(); }
   mostrar("toque", false); mostrar("hud", false); mostrar("analogico", false); mostrar("botaoPulo", false);
@@ -337,6 +347,7 @@ function entrarNoJogo() {
   }
   estado = "jogo"; fovBase = 55; ajustarFov();
   mostrar("hud"); if (TOQUE_TELA) mostrar("botaoPulo");
+  temporarios?.mostrar(true);
   const dica = $("dica");
   dica.textContent = TOQUE_TELA ? "arraste à esquerda para andar · à direita para olhar" : "WASD para andar · arraste para olhar · espaço pula · shift corre";
   dica.style.opacity = 1; setTimeout(() => (dica.style.opacity = 0), 6000);
@@ -351,7 +362,12 @@ function chao(x, y, z, alcance) {
 
 // ---- entrada
 const tecla = {};
-addEventListener("keydown", (e) => { tecla[e.code] = true; if (e.code === "Space" && estado === "jogo") querPular = true; });
+addEventListener("keydown", (e) => {
+  if (e.target?.closest?.("input, select, textarea, [contenteditable=true]")) return;
+  if (e.code === "Space" && e.target?.closest?.("button")) return;
+  tecla[e.code] = true;
+  if (e.code === "Space" && estado === "jogo") querPular = true;
+});
 addEventListener("keyup", (e) => { tecla[e.code] = false; });
 let querPular = false;
 $("botaoPulo").addEventListener("pointerdown", (e) => { e.stopPropagation(); querPular = true; });
@@ -400,7 +416,8 @@ function atualizarJogo(dt) {
   if (analog.id !== null) mv.copy(analog.v);
   const forca = Math.min(1, mv.length());
   const correr = tecla.ShiftLeft || tecla.ShiftRight || (analog.id !== null && forca > 0.92);
-  const veloc = (correr ? 9 : 4.5) * forca;
+  const movimento = temporarios?.movimento;
+  const veloc = (correr ? 9 : 4.5) * forca * (movimento?.velocidade ?? 1);
 
   // direção no mundo relativa à câmera
   if (forca > 0.05) {
@@ -428,9 +445,9 @@ function atualizarJogo(dt) {
   }
 
   // vertical
-  if (querPular && noChao) { vel.y = 7.5; noChao = false; }
+  if (querPular && noChao) { vel.y = 7.5 * (movimento?.impulso ?? 1); noChao = false; }
   querPular = false;
-  vel.y -= 22 * dt;
+  vel.y -= 22 * dt * (movimento?.gravidade ?? 1);
   jogador.position.y += vel.y * dt;
   const y = chao(jogador.position.x, jogador.position.y + 1.2, jogador.position.z, 1.2 + (noChao ? 0.6 : 0.05) + Math.max(0, -vel.y * dt));
   if (y !== null && vel.y <= 0 && jogador.position.y <= y + (noChao ? 0.6 : 0.02)) { jogador.position.y = y; vel.y = 0; noChao = true; }
@@ -466,7 +483,10 @@ function quadro() {
     poseIntro(Math.min(tIntro, intro.fimDaViagem), cam);
     if (estado !== "intro") { cam.rotateY(Math.sin(t * 0.35) * 0.012); cam.rotateX(Math.sin(t * 0.5) * 0.006); }
   }
-  if (estado === "jogo") atualizarJogo(dt);
+  if (estado === "jogo") {
+    temporarios?.atualizar(dt);
+    atualizarJogo(dt);
+  }
   vegetacao?.atualizar(t, estado === "jogo" ? jogador.position : null);
   estacaoEscultura?.atualizar(dt, estado === "jogo" ? jogador.position : null);
   ondasAgua?.atualizar(t, estado === "jogo" ? jogador.position : null);
@@ -483,4 +503,4 @@ function quadro() {
 requestAnimationFrame(quadro);
 
 iniciar().catch((e) => { $("cargaTexto").textContent = "erro ao carregar: " + e.message; console.error(e); });
-window.jogo = { THREE, cena, cam, r, jogador, modelos, solidos, poseIntro: (t) => { tIntro = t; }, get estado() { return estado; }, abrirSelecao, entrarNoJogo, tecla, mostrarAvatar, girar: (a) => { anguloPalco = a; window.__congelar = 1; } };
+window.jogo = { THREE, cena, cam, r, jogador, modelos, solidos, poseIntro: (t) => { tIntro = t; }, get estado() { return estado; }, get temporarios() { return temporarios; }, abrirSelecao, entrarNoJogo, tecla, mostrarAvatar, girar: (a) => { anguloPalco = a; window.__congelar = 1; } };
