@@ -37,6 +37,16 @@
   color: #fcf1de;
 }
 
+@media (orientation: landscape) and (max-height: 500px) and (pointer: coarse) {
+  #temporarios-painel {
+    --margem-painel: max(12px, env(safe-area-inset-left, 0px));
+    top: calc(64px + var(--seguro-t));
+    left: var(--margem-painel);
+    width: min(340px, calc(37vw - var(--margem-painel)));
+    padding: 8px;
+  }
+}
+
 #temporarios-painel label {
   display: block;
   margin-bottom: 6px;

@@ -16,6 +16,12 @@ function testarMiraDosEcos(tela, temporarios) {
   if (Math.hypot(aro.left + aro.width / 2 - x, aro.top + aro.height / 2 - y) > 1) {
     throw new Error("O aro dos Ecos ocultos saiu da posição da lente.");
   }
+  if (matchMedia("(orientation: landscape) and (max-height: 500px) and (pointer: coarse)").matches) {
+    const painel = document.querySelector("#temporarios-painel").getBoundingClientRect();
+    if (painel.left < x && x < painel.right && painel.top < y && y < painel.bottom) {
+      throw new Error("O painel de mecânicas cobre o centro da lente no toque.");
+    }
+  }
 }
 
 export async function testarMecanicasTemporarias(jogo = window.jogo) {

@@ -1,5 +1,22 @@
 # Rodadas do Metaverso V
 
+## 3 de dezembro de 2026 · Painel de mecânicas no celular deitado
+
+Em `388d59b`, o painel de mecânicas cobria o centro de **Ecos ocultos** em telas horizontais estreitas. Em 667 × 375, o painel ia de x=20 a x=360 e o botão **Encerrar** recebia o toque no centro da lente, em x=333,5 e y=187,5. A revisão compacta o painel à esquerda em telas de toque com até 500 px de altura na horizontal, respeitando a margem de segurança da tela.
+
+| Viewport em pixels CSS | Elemento no centro da lente, referência → revisão | Painel sobre o aro, referência → revisão |
+| --- | --- | --- |
+| 390 × 844 | Cenário → cenário | Livre → livre |
+| 667 × 375 | Botão Encerrar → cenário | Sobreposto → livre |
+| 568 × 320 | Botão Encerrar → cenário | Sobreposto → livre |
+| 844 × 390 | Cenário → cenário | Sobreposto → livre |
+
+O teste carregou `/metaverso3d/?estado=jogo&lab=1` pelo servidor da prévia com os cinco objetos. A Pedra de movimento iniciou e encerrou **Salto leve** com toque simulado e teclado. Com `&efeito=ecos-ocultos`, a sessão ficou ativa durante a troca entre os quatro tamanhos de tela. O arrasto no centro atingiu o canvas, e **Encerrar** removeu a lente após a rotação. O Chromium usou Three.js r170 e WebGL2 por software via ANGLE/SwiftShader. A prévia serviu os modelos e as bibliotecas Three.js e three-mesh-bvh do próprio endereço.
+
+A bancada detectou o bloqueio na referência e passou pelos 21 modos no desktop, no retrato e na paisagem com toque simulado. O percurso da entrada normal chegou à Pedra de movimento. Os testes também verificaram o clique nos objetos, o bloqueio por parede e distância, o arrasto da câmera e a restauração das marcas da Clara ao sair da pintura temporária. A comparação de carimbos, chamadas e aparência das variantes de pintura está na rodada de `4632662`.
+
+O próximo teste é girar um iPhone com **Ecos ocultos** em andamento, mirar e recolher um cristal e depois encerrar o modo. O PR do Claude com dados menores para a prévia do Unity trabalha em `/metaverso/novo.html`. [PR do carregamento no celular](https://github.com/vi-vini/viniverso.github.io/pull/17)
+
 ## 3 de dezembro de 2026 · Mira de Ecos ocultos no toque
 
 Em `4632662`, o arrasto no lado direito deslocava o aro até o dedo enquanto a máscara que revela os cristais seguia no centro da tela. A revisão usa o centro da máscara para posicionar o aro. No toque, a câmera passa pelos cristais com o aro centrado. No desktop, a máscara e o aro seguem juntos o cursor.
