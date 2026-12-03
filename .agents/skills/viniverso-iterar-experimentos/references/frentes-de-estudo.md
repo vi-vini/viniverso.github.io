@@ -1,6 +1,20 @@
 # Frentes verificadas no Viniverso
 
-Estas frentes foram identificadas no código e no histórico do [repositório](https://github.com/vi-vini/viniverso.github.io). As rodadas abaixo são propostas de implementação. O catálogo de vídeos fica na skill de estudo e não há associação confirmada com estas frentes.
+Estas frentes foram identificadas no código e no histórico do [repositório](https://github.com/vi-vini/viniverso.github.io). Consulte [os cinco vídeos e seus recursos](../../viniverso-estudar-experimentos/references/videos.md). Os ciclos a seguir ligam cada vídeo a um ponto do jogo. As frentes anteriores continuam disponíveis mais abaixo.
+
+## Ciclos dos cinco vídeos
+
+Cada ciclo começa com uma comparação reproduzível e termina com um único comportamento isolado para avaliar no jogo. Abra a branch experimental a partir da base indicada quando começar a implementar.
+
+| Estudo | Base e destino | Rodadas de aperfeiçoamento | Como comparar |
+| --- | --- | --- | --- |
+| **Inspeção de escultura por peças** | `main` → `experimento/escultura-partes`. Use `fury-pecas` como referência de peças e examine a escultura escolhida no Metaverso V. | Escolha uma escultura com peças nomeadas → destaque e afaste as peças ao interagir → ajuste distância e tempo de retorno. Partículas opcionais só depois de validar a leitura das peças. | A mesma escultura recompõe a pose depois de interações repetidas. A câmera, o toque e a colisão continuam previsíveis. |
+| **Revelação de uma camada de cena com TSL** | `experimento/cena1-nanite` → `experimento/mascara-tsl`. O protótipo de referência já usa Three.js r187 e WebGPU. | Renderize duas camadas sem máscara → misture pela máscara de um objeto interativo → meça os passes e teste uma revelação simplificada no WebGL2 do destino. | A área revelada acompanha o objeto e se fecha ao sair. Registre custo dos passes e teste o caminho sem WebGPU. |
+| **Pintura por decals** | `main` → `experimento/decalques-escultura`. Compare com a pintura em textura da branch `leviathan-vc` antes de escolher como salvar traços. | Faça um carimbo em uma malha estática com `Raycaster` e `DecalGeometry` → arraste para pintar com espaçamento entre traços → acrescente limpar e limite de decals. | Registre acerto do traço, latência, draw calls e descarte ao limpar. Teste cliques, toque, bordas da malha e gestos de câmera. |
+| **Água reativa** | `main` → `experimento/agua-interativa`. A água existente foi introduzida no ciclo `loop-rodada2`. | Detecte o contato dos pés com a superfície → adicione anéis temporários atrás de `?agua=ondas` → compare distância, duração e custo antes de experimentar cáusticas ou simulação por textura. | O primeiro contato e novos passos geram anéis apenas na superfície atingida. Verifique repouso, saída, reentrada, p95 e contagem de chamadas de desenho. |
+| **Vegetação com vento e pisoteio** | `main` → `experimento/vegetacao-reativa`. Aproveite a experiência de instanciamento de `loop-vat-enxame` e `loop-rodada3`. | Espalhe lâminas em uma área delimitada do terreno → mova as pontas no shader → use a posição do jogador para dobrar as lâminas próximas e ajuste a densidade por perfil. | Repita o trajeto e confira distância, recuperação, ausência de lâminas em caminhos e draw calls da camada. Compare densidades com o mesmo seed. |
+
+Para a primeira composição, percorra um trecho curto com vegetação, água e uma escultura. O mesmo movimento já usado pelo jogo aciona a água e a vegetação. O toque ou clique deliberado seleciona a escultura. Teste a máscara TSL em separado até medir custo e compatibilidade.
 
 ## Enxame VAT que reage à aproximação
 
