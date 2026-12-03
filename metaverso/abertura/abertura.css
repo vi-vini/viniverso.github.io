@@ -109,3 +109,7 @@ body { font: 16px/1.5 "Hanken Grotesk", system-ui, sans-serif; -webkit-tap-highl
 @keyframes aproximar { to { transform: scale(1.07); } }
 @media (prefers-reduced-motion: reduce) { .botao-som[data-modo="liberar"]::after, #abertura .foto { animation: none; } }
 #unity-aviso button { margin-left: 6px; min-height: 36px; padding: 0 14px; border-radius: 999px; border: 0; background: var(--creme); color: #3a0e15; font: 600 14px/1 "Hanken Grotesk", sans-serif; cursor: pointer; }
+
+/* o Unity desenha escondido até a galeria abrir (o menu antigo dele nunca aparece) */
+#unity-canvas { visibility: hidden; }
+#unity-canvas.visivel { visibility: visible; }
