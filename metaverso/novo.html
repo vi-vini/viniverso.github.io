@@ -9,60 +9,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,100..900&family=Hanken+Grotesk:wght@400;500;600&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="abertura/abertura.css">
-<script>
-// O GitHub não aceita arquivos acima de 100 MB: os dados foram cortados em 8 partes
-// e são juntados aqui, antes de chegar ao Unity. O progresso do download vai para a abertura.
-(function () {
-  const orig = window.fetch.bind(window), PARTES = 8, TOTAL = 183098530;
-  window.__mundoBaixado = 0;
-  window.fetch = async function (url, op) {
-    const u = typeof url === "string" ? url : url.url;
-    if (!/BuildGORN\.data(\?|$)/.test(u)) return orig(url, op);
-    const pedacos = [];
-    for (let i = 1; i <= PARTES; i++) {
-      const r = await orig(u.replace(/BuildGORN\.data/, "BuildGORN.data.part" + i));
-      if (!r.ok) return r;
-      const leitor = r.body.getReader(), partes = [];
-      for (;;) {
-        const { done, value } = await leitor.read();
-        if (done) break;
-        partes.push(value);
-        window.__mundoBaixado += value.length / TOTAL;
-      }
-      pedacos.push(new Blob(partes));
-    }
-    return new Response(new Blob(pedacos), { status: 200, headers: { "Content-Type": "application/octet-stream", "Content-Length": String(TOTAL) } });
-  };
-
-  // Volume geral: o Unity liga todos os sons em audioContext.destination; aqui o destino passa
-  // por um ganho que a tela de Opções controla.
-  const Base = window.AudioContext || window.webkitAudioContext;
-  if (Base) {
-    let volume = 1;
-    try { const v = parseFloat(localStorage.getItem("metaverso.volume")); if (!isNaN(v)) volume = v; } catch (e) {}
-    const contextos = [];
-    class ContextoComVolume extends Base {
-      constructor(...a) {
-        super(...a);
-        this.__geral = super.createGain ? Base.prototype.createGain.call(this) : null;
-        if (this.__geral) { this.__geral.gain.value = volume; this.__geral.connect(super.destination); }
-        contextos.push(this);
-      }
-      get destination() { return this.__geral || super.destination; }
-    }
-    window.AudioContext = ContextoComVolume;
-    if (window.webkitAudioContext) window.webkitAudioContext = ContextoComVolume;
-    window.__metaversoVolume = {
-      get valor() { return volume; },
-      set valor(v) {
-        volume = Math.max(0, Math.min(1, v));
-        for (const c of contextos) if (c.__geral) c.__geral.gain.setTargetAtTime(volume, c.currentTime, 0.05);
-        try { localStorage.setItem("metaverso.volume", String(volume)); } catch (e) {}
-      },
-    };
-  }
-})();
-</script>
+<script src="abertura/base.js"></script>
 </head>
 <body>
 <canvas id="unity-canvas" tabindex="-1"></canvas>
@@ -91,11 +38,18 @@
     showBanner(msg, tipo) {
       if (tipo !== "error") return;
       const aviso = document.querySelector("#unity-aviso");
-      aviso.textContent = msg;
+      aviso.replaceChildren(document.createTextNode("O mundo não carregou. " + msg + " "));
+      const b = document.createElement("button");
+      b.textContent = "Tentar de novo"; b.onclick = () => location.reload();
+      aviso.append(b);
       aviso.classList.add("visivel");
     },
   };
-  if (/iPhone|iPad|iPod|Android/i.test(navigator.userAgent)) config.devicePixelRatio = Math.min(window.devicePixelRatio, 2);
+  // Sem o cache do Unity no IndexedDB: guardar os 183 MB lá cria mais uma cópia na memória
+  // (o que fechava a aba no iPhone). O navegador já guarda as partes no cache comum dele.
+  config.cacheControl = () => "no-store";
+  // celular: menos pixels para o Unity desenhar e guardar
+  if (/iPhone|iPad|iPod|Android/i.test(navigator.userAgent)) config.devicePixelRatio = Math.min(window.devicePixelRatio, 1.5);
 
   // O Unity carrega por trás da abertura; a abertura chama o menu dele por SendMessage.
   let resolverPronto;
@@ -123,6 +77,8 @@
   script.onload = () => {
     createUnityInstance(canvas, config, (p) => { window.metaversoUnity.progresso = p; })
       .then((instancia) => {
+        // o código do jogo já foi compilado; a cópia de 28 MB do .wasm não é mais usada
+        try { instancia.Module.wasmBinary = null; } catch (e) {}
         window.metaversoUnity.instancia = instancia;
         window.__unity = instancia;
         resolverPronto(instancia);
