@@ -26,12 +26,15 @@ function prepararPeca(malha, capacidade) {
   const uniforms = {
     pinturaDados: { value: textura },
     pinturaQtd: { value: 0 },
+    pinturaInicio: { value: 0 },
     pinturaMiolo: { value: COR_MIOLO },
     pinturaBorda: { value: COR_BORDA },
   };
   // material próprio por peça: cada uma guarda seus pontos; o programa é compartilhado pela chave
-  const material = malha.material.clone();
-  const anterior = material.onBeforeCompile;
+  const original = malha.material;
+  const material = original.clone();
+  const anterior = original.onBeforeCompile;
+  const chave = original.customProgramCacheKey();
   material.onBeforeCompile = function (shader, renderer) {
     anterior?.call(this, shader, renderer);
     Object.assign(shader.uniforms, uniforms);
@@ -44,6 +47,7 @@ function prepararPeca(malha, capacidade) {
         varying vec3 vPintNormal;
         uniform highp sampler2D pinturaDados;
         uniform int pinturaQtd;
+        uniform int pinturaInicio;
         uniform vec3 pinturaMiolo;
         uniform vec3 pinturaBorda;`)
       .replace("#include <color_fragment>", `#include <color_fragment>
@@ -51,17 +55,18 @@ function prepararPeca(malha, capacidade) {
           vec3 nP = normalize(vPintNormal);
           for (int i = 0; i < ${capacidade}; i++) {
             if (i >= pinturaQtd) break;
-            vec4 a = texelFetch(pinturaDados, ivec2(0, i), 0);
+            int linha = pinturaInicio + i;
+            if (linha >= ${capacidade}) linha -= ${capacidade};
+            vec4 a = texelFetch(pinturaDados, ivec2(0, linha), 0);
             float d = length(vPintLocal - a.xyz) / a.w;
             if (d >= 1.0) continue;
-            vec4 b = texelFetch(pinturaDados, ivec2(1, i), 0);
+            vec4 b = texelFetch(pinturaDados, ivec2(1, linha), 0);
             float lado = smoothstep(0.05, 0.35, dot(nP, b.xyz));
             float alfa = (1.0 - smoothstep(0.62, 1.0, d)) * lado * b.w;
             diffuseColor.rgb = mix(diffuseColor.rgb, mix(pinturaMiolo, pinturaBorda, smoothstep(0.2, 0.65, d)), alfa);
           }
         }`);
   };
-  const chave = material.customProgramCacheKey();
   material.customProgramCacheKey = () => chave + "|pintura" + capacidade;
   malha.material = material;
   const estado = { dados, textura, uniforms, proximo: 0, capacidade };
@@ -78,8 +83,14 @@ export function criarPintura(limite) {
 
   return {
     get quantidade() { return total; },
+    preparar(malhas) {
+      for (const malha of malhas) {
+        prepararPeca(malha, capacidade);
+        pecas.add(malha);
+      }
+    },
     comecarTraco() { ultimaMalha = null; },
-    pintar({ object: malha, point, face }, direcao) {
+    pintar({ object: malha, point, face }) {
       if (!face || (ultimaMalha === malha && ultimaPosicao.distanceToSquared(point) < ESPACO * ESPACO)) return;
       const p = prepararPeca(malha, capacidade);
       pecas.add(malha);
@@ -88,12 +99,14 @@ export function criarPintura(limite) {
       _local.copy(point).applyMatrix4(_inversa);
       _escala.setFromMatrixScale(malha.matrixWorld);
       const raio = RAIO / Math.max(_escala.x, _escala.y, _escala.z);
-      const i = p.proximo % p.capacidade;
-      p.dados.set([_local.x, _local.y, _local.z, raio, face.normal.x, face.normal.y, face.normal.z, 0.91], i * 8);
-      p.proximo++;
-      p.uniforms.pinturaQtd.value = Math.min(p.proximo, p.capacidade);
+      p.dados.set([_local.x, _local.y, _local.z, raio, face.normal.x, face.normal.y, face.normal.z, 0.91], p.proximo * 8);
+      p.proximo = (p.proximo + 1) % p.capacidade;
+      if (p.uniforms.pinturaQtd.value === p.capacidade) p.uniforms.pinturaInicio.value = p.proximo;
+      else {
+        p.uniforms.pinturaQtd.value++;
+        total++;
+      }
       p.textura.needsUpdate = true;
-      total++;
       ultimaPosicao.copy(point);
       ultimaMalha = malha;
     },
@@ -102,6 +115,7 @@ export function criarPintura(limite) {
         const p = malha.userData.pintura;
         p.proximo = 0;
         p.uniforms.pinturaQtd.value = 0;
+        p.uniforms.pinturaInicio.value = 0;
       }
       total = 0;
       ultimaMalha = null;

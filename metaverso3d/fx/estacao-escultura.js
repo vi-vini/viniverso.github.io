@@ -11,7 +11,7 @@ export async function criarEstacao({ carregador, ponto, tela, camera, hud, chao,
   obra.traverse(o => { if (o.isMesh) malhas.push(o); });
   if (!malhas.length) return null;
   // BVH nas peças: o raio da pintura e da seleção cai de ~22 ms (força bruta em 314 mil triângulos) para ~0,1 ms
-  for (const m of malhas) m.geometry.computeBoundsTree?.();
+  if (criarPintura) for (const m of malhas) m.geometry.computeBoundsTree?.();
 
   const limites = new Box3().setFromObject(obra);
   const tamanho = limites.getSize(new Vector3());
@@ -30,6 +30,7 @@ export async function criarEstacao({ carregador, ponto, tela, camera, hud, chao,
 
   const separacao = criarSeparacao?.(modelo, malhas);
   const pintura = criarPintura?.(toque ? 96 : 256); // pontos por peça (a versão por decalques aguentava 24/48 marcas no total)
+  pintura?.preparar(malhas);
   const painel = document.createElement("div");
   painel.className = "controles-escultura";
   painel.hidden = true;
@@ -81,7 +82,7 @@ export async function criarEstacao({ carregador, ponto, tela, camera, hud, chao,
 
   function carimbar(alvo) {
     if (!alvo) return;
-    pintura.pintar(alvo, raio.ray.direction);
+    pintura.pintar(alvo);
     limpar.hidden = pintura.quantidade === 0;
   }
 
