@@ -19,6 +19,22 @@ export function criarPoca({ centro, chao }) {
     color: new Color(0x267679), emissive: new Color(0x143b45), emissiveIntensity: 0.5,
     roughness: 0.29, metalness: 0.13, side: DoubleSide, opacity: 0.83, transparent: true, depthWrite: false,
   });
+  // borda que se dissolve no chão e reflexo de céu nos ângulos rasantes: a poça deixa de parecer um adesivo
+  material.onBeforeCompile = (shader) => {
+    shader.vertexShader = shader.vertexShader
+      .replace("#include <common>", "#include <common>\nvarying vec2 pocaLocal;")
+      .replace("#include <begin_vertex>", "#include <begin_vertex>\npocaLocal = position.xz;");
+    shader.fragmentShader = shader.fragmentShader
+      .replace("#include <common>", "#include <common>\nvarying vec2 pocaLocal;")
+      .replace("#include <color_fragment>", `#include <color_fragment>
+        float rPoca = length(pocaLocal);
+        diffuseColor.rgb *= mix(0.72, 1.0, smoothstep(0.0, 0.85, rPoca));
+        diffuseColor.a *= 1.0 - smoothstep(0.78, 1.0, rPoca);`)
+      .replace("#include <emissivemap_fragment>", `#include <emissivemap_fragment>
+        float rasante = pow(1.0 - abs(dot(normalize(vViewPosition), vec3(viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)))), 3.0);
+        totalEmissiveRadiance += vec3(0.42, 0.55, 0.6) * rasante * 0.6;`);
+  };
+  material.customProgramCacheKey = () => "poca-borda";
   const malha = new Mesh(geometria, material);
   malha.name = "Poça experimental";
   malha.position.set(melhor.x, melhor.topo + 0.045, melhor.z);
