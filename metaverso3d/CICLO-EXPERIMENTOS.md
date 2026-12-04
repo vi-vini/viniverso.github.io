@@ -1,5 +1,22 @@
 # Rodadas do Metaverso V
 
+## 4 de dezembro de 2026 · Um passe para a poça
+
+Em `34ca13d`, o Three.js desenhava a poça transparente em dois passes, um por face. A revisão desenha os dois lados em um passe porque a superfície é plana. A onda continua aparecendo ao pisar na água.
+
+| Perfil com onda, capim e saia pintada | Chamadas da poça, referência → revisão | Chamadas da cena, referência → revisão | Triângulos enviados, referência → revisão |
+| --- | ---: | ---: | ---: |
+| Desktop, 940 × 620, 360 lâminas | 2 → 1 | 49 → 48 | 609.600 → 609.552 |
+| Toque simulado, 667 × 375, 180 lâminas | 2 → 1 | 55 → 54 | 534.592 → 534.544 |
+
+O teste usou `/metaverso3d/?estado=jogo&lab=1`, Three.js r170 e Chromium com WebGL2 por software via ANGLE/SwiftShader. A câmera ficou fixa em x=-157,6, y=-47,06 e z=184. A cena tinha um carimbo na saia e uma onda gerada pelo contato do personagem com a poça. A comparação RGB resultou em zero diferenças entre os passes nos dois perfis. A própria onda alterou 3.369 pixels no desktop e 1.252 no toque simulado quando comparada com a água parada.
+
+Em 12 pares intercalados, a mediana do envio do quadro em JavaScript foi de 2,0 para 1,6 ms no desktop e de 1,7 para 1,6 ms no toque simulado. O tempo total com leitura de um pixel oscilou. As medianas de referência e revisão foram 641,8 e 665,7 ms no desktop e 385,8 e 381,9 ms no perfil de toque. A redução confirmada é de uma chamada e 48 triângulos por quadro com a poça visível.
+
+A bancada passou pelos 21 modos em desktop, retrato e paisagem. O percurso normal iniciou **Salto leve** com **E**. Os testes cobriram clique e toque diretos, bloqueio por distância e parede, arrasto da câmera e retorno da pintura anterior da Clara Camarão após a rodada temporária.
+
+O próximo teste é medir o quadro completo com água, capim e pintura em aparelho físico. A comparação dos carimbos e da aparência das variantes de pintura está na rodada de `4632662`. O PR do Claude para entrada do personagem sem rede trata da build Unity em `/metaverso/`. [PR da entrada no iPhone](https://github.com/vi-vini/viniverso.github.io/pull/18)
+
 ## 3 de dezembro de 2026 · Painel de mecânicas no celular deitado
 
 Em `388d59b`, o painel de mecânicas cobria o centro de **Ecos ocultos** em telas horizontais estreitas. Em 667 × 375, o painel ia de x=20 a x=360 e o botão **Encerrar** recebia o toque no centro da lente, em x=333,5 e y=187,5. A revisão compacta o painel à esquerda em telas de toque com até 500 px de altura na horizontal, respeitando a margem de segurança da tela.

@@ -18,6 +18,8 @@ export function criarPoca({ centro, chao }) {
   const material = new MeshStandardMaterial({
     color: new Color(0x267679), emissive: new Color(0x143b45), emissiveIntensity: 0.5,
     roughness: 0.29, metalness: 0.13, side: DoubleSide, opacity: 0.83, transparent: true, depthWrite: false,
+    // A superfície plana pode desenhar os dois lados no mesmo passe.
+    forceSinglePass: true,
   });
   // borda que se dissolve no chão e reflexo de céu nos ângulos rasantes: a poça deixa de parecer um adesivo
   material.onBeforeCompile = (shader) => {
