@@ -56,7 +56,7 @@ for exp in experimentos:
     galeria = medida["picos"].get("galeria", {})
     volta = {
         "nome": nome, "quando": medida["quando"], "args": exp["args"], "mudancas": geracao["mudancas"],
-        "download_MB": round(total / 1048576, 1),
+        "download_MB": round(total / 1e6, 1),
         "entrou_na_sala": medida["naSala"],
         "segundos_ate_galeria": round(medida["marcos"].get("galeria_visivel", 0) - medida["marcos"].get("jogar", 0), 1),
         "pico_renderer_MB": round(galeria.get("picoRendMB", 0)),
