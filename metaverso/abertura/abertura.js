@@ -567,6 +567,22 @@ async function enviarQuandoExistir(objeto, metodo, limite = 30000) {
   }
 }
 
+// Jogo sozinho: os dados do site ligam o modo offline do Photon (não há mais sala com quem joga no
+// Meta Quest). O NetworkManager da cena pede JoinLobby, que não existe offline, e ficaria esperando na
+// câmera de carregamento; aqui seguimos como se o lobby tivesse respondido. A árvore de crescimento
+// avisa no console quando a sala (local) abriu, e aí o personagem já está na galeria.
+async function entrarNaSala() {
+  let entrou = false;
+  const ouvir = (t) => { if (/Growth Tree state loaded/.test(t)) entrou = true; };
+  window.__ouvintesUnity.push(ouvir);
+  for (let tentativa = 0; tentativa < 8 && !entrou; tentativa++) {
+    U.enviar("NetworkManager", "OnJoinedLobby");
+    for (let k = 0; k < 6 && !entrou; k++) await dormir(250);
+  }
+  window.__ouvintesUnity.splice(window.__ouvintesUnity.indexOf(ouvir), 1);
+  return entrou;
+}
+
 async function jogar() {
   estado = "entrando";
   mostrarLegenda();
@@ -596,8 +612,11 @@ async function jogar() {
   });
   await enviarQuandoExistir(`Select A${av.id}`, "LoadGameScene");
   await carregou;
-  await dormir(400);
+  if (texto()) texto().textContent = "Entrando na galeria";
+  await entrarNaSala();
+  await dormir(300);
   U.mostrar();
+  document.body.classList.add("jogando"); // no celular em pé, aparece o aviso para girar (o jogo é deitado)
   som.encerrar(2.4);
   $("abertura").classList.add("saindo");
   setTimeout(() => {

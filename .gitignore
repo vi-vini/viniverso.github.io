@@ -27,3 +27,7 @@ test-results/
 Thumbs.db
 .vscode/
 .idea/
+
+# testes do loop de aperfeiçoamento do Metaverso V
+metaverso/Build/BuildGORN-teste.data.part*
+__pycache__/
