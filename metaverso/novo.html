@@ -28,7 +28,7 @@
   const canvas = document.querySelector("#unity-canvas");
   const config = {
     arguments: [],
-    dataUrl: "Build/BuildGORN.data",
+    dataUrl: "Build/" + window.__metaversoDados,
     frameworkUrl: "Build/BuildGORN.framework.js",
     codeUrl: "Build/BuildGORN.wasm",
     streamingAssetsUrl: "StreamingAssets",
@@ -49,14 +49,32 @@
   // (o que fechava a aba no iPhone). O navegador já guarda as partes no cache comum dele.
   config.cacheControl = () => "no-store";
   // celular: menos pixels para o Unity desenhar e guardar
-  if (/iPhone|iPad|iPod|Android/i.test(navigator.userAgent)) config.devicePixelRatio = Math.min(window.devicePixelRatio, 1.5);
+  if (window.__metaversoCelular) config.devicePixelRatio = Math.min(window.devicePixelRatio, 1.5);
 
-  // O Unity carrega por trás da abertura; a abertura chama o menu dele por SendMessage.
-  let resolverPronto;
+  // No computador o Unity carrega por trás da abertura desde o início. No celular ele só começa
+  // quando a pessoa aperta Jogar (a abertura chama iniciar()), com o mundo já baixado.
+  // A tela do Unity fica invisível até a galeria abrir: o menu antigo nunca aparece.
+  let resolverPronto, iniciado = false;
   window.metaversoUnity = {
     instancia: null,
     progresso: 0,
     pronto: new Promise((r) => (resolverPronto = r)),
+    iniciar() {
+      if (iniciado) return this.pronto;
+      iniciado = true;
+      const comecar = () => createUnityInstance(canvas, config, (p) => { window.metaversoUnity.progresso = p; })
+        .then((instancia) => {
+          // o código do jogo já foi compilado; a cópia de 28 MB do .wasm não é mais usada
+          try { instancia.Module.wasmBinary = null; } catch (e) {}
+          window.metaversoUnity.instancia = instancia;
+          window.__unity = instancia;
+          resolverPronto(instancia);
+        })
+        .catch((msg) => config.showBanner(String(msg), "error"));
+      if (window.createUnityInstance) comecar(); else carregador.then(comecar);
+      return this.pronto;
+    },
+    mostrar() { canvas.classList.add("visivel"); },
     enviar(objeto, metodo, valor) {
       if (!this.instancia) return false;
       if (valor === undefined) this.instancia.SendMessage(objeto, metodo);
@@ -65,27 +83,22 @@
     },
   };
   // Mensagens do Unity no console avisam quando a cena do mundo terminou de carregar.
-  const logOriginal = console.log.bind(console);
   window.__ouvintesUnity = [];
-  console.log = function (...a) {
-    try { const t = String(a[0]); for (const f of window.__ouvintesUnity) f(t); } catch (e) {}
-    return logOriginal(...a);
-  };
+  for (const nivel of ["log", "warn", "error"]) {
+    const orig = console[nivel].bind(console);
+    console[nivel] = function (...a) {
+      try { const t = String(a[0]); for (const f of window.__ouvintesUnity) f(t); } catch (e) {}
+      return orig(...a);
+    };
+  }
 
-  const script = document.createElement("script");
-  script.src = "Build/BuildGORN.loader.js";
-  script.onload = () => {
-    createUnityInstance(canvas, config, (p) => { window.metaversoUnity.progresso = p; })
-      .then((instancia) => {
-        // o código do jogo já foi compilado; a cópia de 28 MB do .wasm não é mais usada
-        try { instancia.Module.wasmBinary = null; } catch (e) {}
-        window.metaversoUnity.instancia = instancia;
-        window.__unity = instancia;
-        resolverPronto(instancia);
-      })
-      .catch((msg) => config.showBanner(String(msg), "error"));
-  };
-  document.body.appendChild(script);
+  const carregador = new Promise((ok, erro) => {
+    const script = document.createElement("script");
+    script.src = "Build/BuildGORN.loader.js";
+    script.onload = ok; script.onerror = erro;
+    document.body.appendChild(script);
+  });
+  if (!window.__metaversoCelular) window.metaversoUnity.iniciar();
 </script>
 <script type="importmap">
 { "imports": {

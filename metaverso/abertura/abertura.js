@@ -551,33 +551,54 @@ function acionar(chave) {
   mostrarLegenda();
 }
 
+const dormir = (ms) => new Promise((r) => setTimeout(r, ms));
+// manda uma mensagem ao Unity e confere se o objeto existe (enquanto a cena carrega ele ainda não existe)
+async function enviarQuandoExistir(objeto, metodo, limite = 30000) {
+  const t0 = performance.now();
+  for (;;) {
+    let faltou = false;
+    const ouvir = (t) => { if (t.includes("SendMessage") && t.includes(objeto) && /not found/i.test(t)) faltou = true; };
+    window.__ouvintesUnity.push(ouvir);
+    U.enviar(objeto, metodo);
+    await dormir(350);
+    window.__ouvintesUnity.splice(window.__ouvintesUnity.indexOf(ouvir), 1);
+    if (!faltou || performance.now() - t0 > limite) return !faltou;
+    await dormir(500);
+  }
+}
+
 async function jogar() {
   estado = "entrando";
   mostrarLegenda();
   const texto = () => $("entrando-texto");
+  const celular = window.__metaversoCelular;
+  // No celular a galeria precisa de toda a memória: a cena 3D da abertura vira uma foto parada
+  // e é apagada antes de o Unity começar. No computador ela segue animando enquanto carrega.
+  if (celular) { liberarCena(); U.iniciar(); }
+  else irPara(poseLetras(0.9, 0), 3.5);
   if (!U.instancia) {
-    const tick = setInterval(() => { if (texto()) texto().textContent = `Carregando o mundo ${Math.round(progressoMundo() * 100)}%`; }, 300);
+    const tick = setInterval(() => {
+      if (!texto()) return;
+      texto().textContent = celular ? `Preparando a galeria ${Math.round(U.progresso * 100)}%` : `Carregando o mundo ${Math.round(progressoMundo() * 100)}%`;
+    }, 300);
     await U.pronto;
     clearInterval(tick);
   }
   if (texto()) texto().textContent = "Abrindo a galeria";
   const av = AVATARES[escolhido];
   // mesmo caminho dos botões do menu do Unity: Jogar abre o seletor; Select A{n} define o avatar e carrega a cena
-  U.enviar("B_Play", "ShowNextScreen");
-  await new Promise((r) => setTimeout(r, 900));
+  await enviarQuandoExistir("B_Play", "ShowNextScreen");
+  await dormir(600);
   const carregou = new Promise((r) => {
-    const ouvir = (t) => { if (/Unloading \d+ Unused Serialized files/.test(t)) r(); };
+    const ouvir = (t) => { if (/Unloading \d+ Unused Serialized files/.test(t)) r(true); };
     window.__ouvintesUnity.push(ouvir);
-    setTimeout(r, 12000);
+    setTimeout(() => r(false), 90000);
   });
-  som.encerrar(2.4);
-  // No celular a galeria precisa de toda a memória: a cena 3D da abertura vira uma foto parada
-  // e é apagada antes de o Unity começar a carregar. No computador ela segue animando.
-  if (toque) liberarCena();
-  else irPara(poseLetras(0.9, 0), 3.5);
-  U.enviar(`Select A${av.id}`, "LoadGameScene");
+  await enviarQuandoExistir(`Select A${av.id}`, "LoadGameScene");
   await carregou;
-  await new Promise((r) => setTimeout(r, 500));
+  await dormir(400);
+  U.mostrar();
+  som.encerrar(2.4);
   $("abertura").classList.add("saindo");
   setTimeout(() => {
     liberarCena();
@@ -694,13 +715,19 @@ addEventListener("keydown", (e) => {
 });
 
 // ---------- progresso do mundo (download das partes + inicialização do Unity) ----------
-function progressoMundo() { return Math.min(1, (window.__mundoBaixado || 0) * 0.9 + (U.instancia ? 0.1 : 0)); }
-function atualizarMundo() {
-  const p = progressoMundo();
-  $("mundo-barra").style.width = Math.round(p * 100) + "%";
-  $("mundo-texto").textContent = U.instancia ? "Mundo pronto" : `Carregando o mundo ${Math.round(p * 100)}%`;
-  $("mundo").classList.toggle("pronto", !!U.instancia);
+function progressoMundo() {
+  if (window.__metaversoCelular) return Math.min(1, window.__mundoBaixado || 0);
+  return Math.min(1, (window.__mundoBaixado || 0) * 0.9 + (U.instancia ? 0.1 : 0));
 }
+function atualizarMundo() {
+  const p = progressoMundo(), pronto = window.__metaversoCelular ? p >= 0.999 : !!U.instancia;
+  $("mundo-barra").style.width = Math.round(p * 100) + "%";
+  $("mundo-texto").textContent = pronto ? "Mundo pronto" : `Carregando o mundo ${Math.round(p * 100)}%`;
+  $("mundo").classList.toggle("pronto", pronto);
+}
+
+// celular: o mundo começa a baixar agora que a abertura já carregou o que precisava
+if (window.__metaversoPreBaixar) setTimeout(window.__metaversoPreBaixar, 800);
 
 // ---------- som ----------
 // o primeiro toque (em qualquer lugar ou no botão de som) libera o áudio; aí entra o ambiente

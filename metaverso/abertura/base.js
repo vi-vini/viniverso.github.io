@@ -1,59 +1,110 @@
-// Roda antes do Unity. Três coisas:
-// 1. Junta as 8 partes dos dados do mundo num só fluxo, sem guardar cópias na memória
-//    (no iPhone, cada cópia de 183 MB conta para o limite que fecha a aba).
-// 2. Um único contexto de áudio para a página: a abertura o destrava no primeiro toque e o Unity
-//    o reaproveita, então o som do jogo já entra liberado (o iPhone só libera áudio dentro de um toque).
-// 3. Volume geral e mudo, controlados pela abertura e guardados no aparelho.
+// Roda antes do Unity. Quatro coisas:
+// 1. Escolhe a versão dos dados: a original no computador, a leve no celular (texturas ASTC etc.).
+// 2. Junta as partes dos dados num só fluxo, sem cópias extras na memória.
+// 3. No celular, baixa o mundo durante a abertura e guarda as partes fora da página (Blob); o Unity
+//    só começa quando a pessoa aperta Jogar, depois de a cena 3D da abertura ser apagada, para
+//    os dois nunca ocuparem a memória do iPhone ao mesmo tempo.
+// 4. Um único contexto de áudio, volume geral e mudo (o Unity reaproveita o som já liberado).
 (function () {
+  const celular = /iPhone|iPad|iPod|Android/i.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+  window.__metaversoCelular = celular;
+
   // ---------- dados do mundo ----------
+  // ?dados=original força a versão original; ?dados=celular força a leve em qualquer aparelho.
+  const DADOS = {
+    "BuildGORN.data": { partes: 8, total: 183098530 },
+    "BuildGORN-celular.data": { partes: 5, total: 111488672 },
+  };
+  const pedido = new URLSearchParams(location.search).get("dados");
+  const escolha = pedido || (celular ? "celular" : "original");
+  const ARQUIVO = escolha === "original" || !DADOS["BuildGORN-" + escolha + ".data"] ? "BuildGORN.data" : "BuildGORN-" + escolha + ".data";
+  window.__metaversoDados = ARQUIVO;
+
   const original = window.fetch.bind(window);
-  const PARTES = 8, TOTAL = 183098530;
   const espera = (ms) => new Promise((r) => setTimeout(r, ms));
   window.__mundoBaixado = 0;
+  const contar = (n) => { window.__mundoBaixado = Math.min(1, window.__mundoBaixado + n / DADOS[ARQUIVO].total); };
+
+  // lê uma parte em blocos; se a rede cair no meio, retoma do byte em que parou (Range)
+  async function* blocosDaParte(endereco) {
+    let lidos = 0, falhas = 0;
+    for (;;) {
+      try {
+        const r = await original(endereco, lidos ? { headers: { Range: "bytes=" + lidos + "-" } } : {});
+        if (!r.ok) throw new Error(endereco + ": HTTP " + r.status);
+        let pular = lidos && r.status === 200 ? lidos : 0; // servidor ignorou o Range
+        const leitor = r.body.getReader();
+        for (;;) {
+          const { done, value } = await leitor.read();
+          if (done) return;
+          let bloco = value;
+          if (pular) { const k = Math.min(pular, bloco.length); pular -= k; bloco = bloco.subarray(k); if (!bloco.length) continue; }
+          lidos += bloco.length; falhas = 0;
+          yield bloco;
+        }
+      } catch (erro) {
+        if (++falhas > 5) throw erro;
+        await espera(1200 * falhas);
+      }
+    }
+  }
+
+  // celular: as partes já baixadas ficam em Blobs até o Unity pedir
+  const guardadas = []; // promessas de Blob, uma por parte
+  let preBaixando = false;
+  window.__metaversoPreBaixar = function () {
+    if (preBaixando || !celular) return;
+    preBaixando = true;
+    const { partes } = DADOS[ARQUIVO];
+    let cadeia = Promise.resolve();
+    for (let i = 1; i <= partes; i++) {
+      cadeia = cadeia.then(async () => {
+        const blocos = [];
+        for await (const b of blocosDaParte("Build/" + ARQUIVO + ".part" + i)) { blocos.push(b); contar(b.length); }
+        return new Blob(blocos);
+      });
+      guardadas.push(cadeia);
+      cadeia = cadeia.catch(() => null);
+    }
+    // o código do jogo (28 MB) também vem antes, para o cache do navegador
+    original("Build/BuildGORN.wasm").then(async (r) => { const l = r.body.getReader(); while (!(await l.read()).done); }).catch(() => {});
+  };
 
   window.fetch = function (url, opcoes) {
     const endereco = typeof url === "string" ? url : url.url;
-    if (!/BuildGORN\.data(\?|$)/.test(endereco)) return original(url, opcoes);
+    const achado = /(BuildGORN(?:-[a-z]+)?\.data)(\?|$)/.exec(endereco);
+    if (!achado || !DADOS[achado[1]]) return original(url, opcoes);
+    const arquivo = achado[1], { partes, total } = DADOS[arquivo];
 
-    let parte = 0, leitor = null, lidosDaParte = 0, pular = 0;
-    // abre a parte atual; se a rede cair no meio, retoma do byte em que parou
-    async function abrir(tentativa) {
-      tentativa = tentativa || 0;
-      try {
-        const cabecalhos = lidosDaParte ? { Range: "bytes=" + lidosDaParte + "-" } : undefined;
-        const r = await original(endereco.replace(/BuildGORN\.data/, "BuildGORN.data.part" + parte), { headers: cabecalhos, cache: "default" });
-        if (!r.ok) throw new Error("parte " + parte + ": HTTP " + r.status);
-        pular = lidosDaParte && r.status === 200 ? lidosDaParte : 0; // servidor ignorou o Range
-        leitor = r.body.getReader();
-      } catch (erro) {
-        if (tentativa >= 5) throw erro;
-        await espera(1200 * (tentativa + 1));
-        return abrir(tentativa + 1);
+    let parte = 0, fonte = null;
+    async function proximaFonte() {
+      parte++;
+      const guardada = arquivo === ARQUIVO && guardadas[parte - 1];
+      if (guardada) {
+        const blob = await guardada.catch(() => null);
+        guardadas[parte - 1] = null; // solta o Blob assim que o Unity copiar
+        if (blob) {
+          const leitor = blob.stream().getReader();
+          return (async function* () { for (;;) { const { done, value } = await leitor.read(); if (done) return; yield value; } })();
+        }
       }
+      return (async function* () { for await (const b of blocosDaParte(endereco.replace(arquivo, arquivo + ".part" + parte))) { contar(b.length); yield b; } })();
     }
     const corpo = new ReadableStream({
       async pull(controle) {
         for (;;) {
-          if (!leitor) {
-            if (parte >= PARTES) { controle.close(); return; }
-            parte++; lidosDaParte = 0;
-            await abrir();
+          if (!fonte) {
+            if (parte >= partes) { controle.close(); return; }
+            fonte = await proximaFonte();
           }
-          let lido;
-          try { lido = await leitor.read(); }
-          catch (erro) { leitor = null; await abrir(); continue; } // mesma parte, a partir de lidosDaParte
-          if (lido.done) { leitor = null; continue; }
-          let bloco = lido.value;
-          if (pular) { const k = Math.min(pular, bloco.length); pular -= k; bloco = bloco.subarray(k); if (!bloco.length) continue; }
-          lidosDaParte += bloco.length;
-          window.__mundoBaixado = Math.min(1, window.__mundoBaixado + bloco.length / TOTAL);
-          controle.enqueue(bloco);
+          const { done, value } = await fonte.next();
+          if (done) { fonte = null; continue; }
+          controle.enqueue(value);
           return;
         }
       },
-      cancel() { if (leitor) leitor.cancel(); },
     });
-    return Promise.resolve(new Response(corpo, { status: 200, headers: { "Content-Type": "application/octet-stream", "Content-Length": String(TOTAL) } }));
+    return Promise.resolve(new Response(corpo, { status: 200, headers: { "Content-Type": "application/octet-stream", "Content-Length": String(total) } }));
   };
 
   // ---------- áudio ----------
@@ -69,10 +120,9 @@
 
   // A galeria carrega 26 sons e o Unity guarda todos já decodificados: ~950 s de áudio,
   // uns 330 MB em estéreo 44–48 kHz, sozinhos perto do limite de memória de uma aba no iPhone.
-  // No celular cada som é decodificado em 32 kHz e misturado para mono (~120 MB), um de cada vez
+  // No celular cada som é decodificado em 24 kHz e misturado para mono (~80 MB), um de cada vez
   // para não juntar vários na memória ao mesmo tempo. No computador nada muda.
-  const celular = /iPhone|iPad|iPod|Android/i.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
-  const TAXA_CELULAR = 32000;
+  const TAXA_CELULAR = 24000;
   const Offline = window.OfflineAudioContext || window.webkitOfflineAudioContext;
   let filaDecodificacao = Promise.resolve();
   const decodificados = { n: 0, mb: 0 }; // para conferir a memória dos sons
