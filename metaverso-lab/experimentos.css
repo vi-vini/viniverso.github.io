@@ -1,0 +1,145 @@
+#hud .controles-escultura {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+  position: absolute;
+  top: calc(14px + var(--seguro-t));
+  left: 14px;
+  max-width: calc(100% - 134px);
+}
+
+#hud .controles-escultura[hidden] {
+  display: none;
+}
+
+#hud .controles-escultura button {
+  min-height: 42px;
+}
+
+#hud.visivel .controles-escultura button {
+  pointer-events: auto;
+}
+
+#hud .controles-escultura button[aria-pressed="true"] {
+  border-color: var(--verde);
+  color: var(--verde);
+}
+
+#temporarios-painel {
+  position: absolute;
+  top: calc(118px + var(--seguro-t));
+  left: clamp(12px, 3vw, 32px);
+  width: min(340px, calc(100vw - 24px));
+  padding: 12px;
+  border: 1px solid #aa8ef157;
+  border-radius: 12px;
+  background: #161321ed;
+  color: #fcf1de;
+}
+
+@media (orientation: landscape) and (max-height: 500px) and (pointer: coarse) {
+  #temporarios-painel {
+    --margem-painel: max(12px, env(safe-area-inset-left, 0px));
+    top: calc(64px + var(--seguro-t));
+    left: var(--margem-painel);
+    width: min(340px, calc(37vw - var(--margem-painel)));
+    padding: 8px;
+  }
+}
+
+#temporarios-painel label {
+  display: block;
+  margin-bottom: 6px;
+  font-size: .82rem;
+  color: #d9c3ff;
+}
+
+#temporarios-painel .temporarios-controles {
+  display: flex;
+  gap: 8px;
+}
+
+#hud.visivel #temporarios-painel :is(select, button) {
+  pointer-events: auto;
+}
+
+#temporarios-painel select {
+  flex: 1;
+  min-width: 0;
+  min-height: 42px;
+  padding: 0 7px;
+  border: 1px solid #9983ba;
+  border-radius: 7px;
+  color: inherit;
+  background: #281e3d;
+  font: inherit;
+}
+
+#temporarios-painel :is(button, select):focus-visible {
+  outline: 2px solid #aeedd0;
+  outline-offset: 2px;
+}
+
+#temporarios-painel .pilula {
+  min-height: 42px;
+  padding-inline: 10px;
+  white-space: nowrap;
+}
+
+#temporarios-painel p {
+  margin: 8px 0 0;
+  font-size: .82rem;
+  line-height: 1.34;
+}
+
+#temporarios-estado:empty {
+  display: none;
+}
+
+#temporarios-tempo {
+  width: 100%;
+  height: 5px;
+  margin-top: 9px;
+  accent-color: #a8efd5;
+}
+
+.janela-cromatica {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  background: radial-gradient(circle 16vmin at var(--janela-x, 50%) var(--janela-y, 50%), transparent 70%, #dbc2ff66 97%, #23143a94 100%);
+}
+
+#acesso-mecanica {
+  position: absolute;
+  left: 50%;
+  bottom: calc(73px + var(--seguro-b));
+  transform: translateX(-50%);
+  min-height: 44px;
+  max-width: min(210px, 55vw);
+  color: #fff1cd;
+  background: #20172aea;
+  border-color: #dabd82;
+}
+
+#hud.visivel #acesso-mecanica {
+  pointer-events: auto;
+}
+
+#acesso-mecanica:focus-visible {
+  outline: 2px solid #f7d9a7;
+  outline-offset: 3px;
+}
+
+.borda-ecos {
+  position: fixed;
+  left: var(--janela-x, 50%);
+  top: var(--janela-y, 50%);
+  width: var(--diametro-ecos, 43vmin);
+  aspect-ratio: 1;
+  transform: translate(-50%, -50%);
+  border: 1px solid #cbffedc7;
+  border-radius: 50%;
+  box-shadow: 0 0 15px #a9f1d048, inset 0 0 12px #a9f1d02e;
+  pointer-events: none;
+}
