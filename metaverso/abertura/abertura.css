@@ -113,3 +113,12 @@ body { font: 16px/1.5 "Hanken Grotesk", system-ui, sans-serif; -webkit-tap-highl
 /* o Unity desenha escondido até a galeria abrir (o menu antigo dele nunca aparece) */
 #unity-canvas { visibility: hidden; }
 #unity-canvas.visivel { visibility: visible; }
+
+/* o jogo desenha em 16:9; com o celular em pé a imagem ficaria esticada */
+#girar { display: none; position: fixed; inset: 0; z-index: 20; place-items: center; align-content: center; gap: 12px;
+  background: rgba(26, 20, 44, 0.94); color: var(--creme); text-align: center; padding: 24px; }
+#girar svg { width: 72px; height: 72px; color: var(--agua); animation: girar 2.4s ease-in-out infinite; }
+#girar p { margin: 0; font: 600 19px/1.3 Archivo, sans-serif; font-stretch: 108%; }
+@media (orientation: portrait) and (pointer: coarse) { body.jogando #girar { display: grid; } }
+@keyframes girar { 0%, 30% { transform: rotate(0deg); } 60%, 100% { transform: rotate(-90deg); } }
+@media (prefers-reduced-motion: reduce) { #girar svg { animation: none; } }

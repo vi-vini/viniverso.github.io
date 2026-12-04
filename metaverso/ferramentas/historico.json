@@ -1,0 +1,85 @@
+[
+ {
+  "nome": "atual",
+  "quando": "2026-12-04T01:13:34.997Z",
+  "args": [],
+  "mudancas": [
+   "Photon: StartInOfflineMode ligado (região era 'sa')",
+   "teleporte HighResTeleport desligado (cena só da versão VR)",
+   "texturas: 112.9 MB -> 18.3 MB (ASTC, lado máx. 1024)",
+   "sons: 17.0 MB -> 4.3 MB",
+   "névoa: 0.0010 -> 0.005",
+   "câmeras até 550.0 m; árvores até 402 m; capim 45 m a 60%; qualidade Medium",
+   "câmera dos personagens: 960x540 -> 640x360 (5 personagens)",
+   "blend shapes: 1 quadro a cada 2: 117 MB -> 58 MB"
+  ],
+  "download_MB": 113.3,
+  "entrou_na_sala": true,
+  "segundos_ate_galeria": 16.9,
+  "pico_renderer_MB": 955,
+  "heap_unity_MB": 476,
+  "gpu_MB": 1068,
+  "audio_decodificado_MB": 79,
+  "fps_pagina": 6.6,
+  "erros": 1
+ },
+ {
+  "nome": "mais-leve",
+  "quando": "2026-12-04T01:18:18.119Z",
+  "args": [
+   "--lado-max",
+   "768",
+   "--blend",
+   "3",
+   "--render",
+   "512x288"
+  ],
+  "mudancas": [
+   "Photon: StartInOfflineMode ligado (região era 'sa')",
+   "teleporte HighResTeleport desligado (cena só da versão VR)",
+   "texturas: 112.9 MB -> 12.4 MB (ASTC, lado máx. 768)",
+   "sons: 17.0 MB -> 4.3 MB",
+   "névoa: 0.0010 -> 0.005",
+   "câmeras até 550.0 m; árvores até 402 m; capim 45 m a 60%; qualidade Medium",
+   "câmera dos personagens: 960x540 -> 512x288 (5 personagens)",
+   "blend shapes: 1 quadro a cada 3: 117 MB -> 39 MB"
+  ],
+  "download_MB": 97.0,
+  "entrou_na_sala": true,
+  "segundos_ate_galeria": 14.1,
+  "pico_renderer_MB": 911,
+  "heap_unity_MB": 476,
+  "gpu_MB": 858,
+  "audio_decodificado_MB": 79,
+  "fps_pagina": 8.8,
+  "erros": 1
+ },
+ {
+  "nome": "mais-bonito",
+  "quando": "2026-12-04T01:19:24.236Z",
+  "args": [
+   "--blend",
+   "1",
+   "--render",
+   "768x432"
+  ],
+  "mudancas": [
+   "Photon: StartInOfflineMode ligado (região era 'sa')",
+   "teleporte HighResTeleport desligado (cena só da versão VR)",
+   "texturas: 112.9 MB -> 18.3 MB (ASTC, lado máx. 1024)",
+   "sons: 17.0 MB -> 4.3 MB",
+   "névoa: 0.0010 -> 0.005",
+   "câmeras até 550.0 m; árvores até 402 m; capim 45 m a 60%; qualidade Medium",
+   "câmera dos personagens: 960x540 -> 768x432 (5 personagens)"
+  ],
+  "download_MB": 152.0,
+  "entrou_na_sala": true,
+  "segundos_ate_galeria": 14.6,
+  "pico_renderer_MB": 1041,
+  "heap_unity_MB": 516,
+  "gpu_MB": 1089,
+  "audio_decodificado_MB": 79,
+  "fps_pagina": 6.2,
+  "erros": 1
+ }
+]

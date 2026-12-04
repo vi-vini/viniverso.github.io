@@ -10,14 +10,18 @@
   window.__metaversoCelular = celular;
 
   // ---------- dados do mundo ----------
-  // ?dados=original força a versão original; ?dados=celular força a leve em qualquer aparelho.
+  // Duas versões, geradas da build original por ferramentas/gerar.py; as duas jogam sozinhas (sem Photon).
+  // ?dados=celular ou ?dados=pc força uma delas em qualquer aparelho.
   const DADOS = {
-    "BuildGORN.data": { partes: 8, total: 183098530 },
-    "BuildGORN-celular.data": { partes: 5, total: 111488672 },
+    "BuildGORN-pc.data": { partes: 7, total: 175841530 },
+    "BuildGORN-celular.data": { partes: 5, total: 113297321 },
   };
-  const pedido = new URLSearchParams(location.search).get("dados");
-  const escolha = pedido || (celular ? "celular" : "original");
-  const ARQUIVO = escolha === "original" || !DADOS["BuildGORN-" + escolha + ".data"] ? "BuildGORN.data" : "BuildGORN-" + escolha + ".data";
+  const busca = new URLSearchParams(location.search);
+  const pedido = busca.get("dados");
+  // ferramentas/loop.py testa versões novas com ?dados=teste&partes=N&total=BYTES
+  if (pedido === "teste" && busca.get("partes") && busca.get("total")) DADOS["BuildGORN-teste.data"] = { partes: +busca.get("partes"), total: +busca.get("total") };
+  const escolha = DADOS["BuildGORN-" + pedido + ".data"] ? pedido : (celular ? "celular" : "pc");
+  const ARQUIVO = "BuildGORN-" + escolha + ".data";
   window.__metaversoDados = ARQUIVO;
 
   const original = window.fetch.bind(window);
