@@ -131,6 +131,7 @@ canvas.addEventListener('pointerup',release);canvas.addEventListener('pointercan
 
 function findShoulders(root){let left=null,right=null;root.traverse(o=>{if(!o.isBone)return;const n=o.name.toLowerCase();if(/(leftshoulder|leftarm)$/.test(n))left=o;if(/(rightshoulder|rightarm)$/.test(n))right=o;});return left&&right?[left,right]:null;}
 function clearImported(){if(mixer)mixer.stopAllAction();mixer=null;shoulders=null;if(model){scene.remove(model);model.traverse(o=>{if(o.geometry)o.geometry.dispose();if(o.material){for(const m of Array.isArray(o.material)?o.material:[o.material])m.dispose();}});model=null;}figure.visible=true;}
+function clearCache(){if(!cache)return;scene.remove(cache.mesh);cache.mesh.geometry.dispose();cache.mesh.material.dispose();cache=null;}
 async function loadModel(file){
   if(!file)return;
   if(!/\.(fbx|glb)$/i.test(file.name))throw Error('Use um arquivo .fbx ou .glb.');
@@ -142,7 +143,7 @@ async function loadModel(file){
     const root=fbx?loaded:loaded.scene,clips=fbx?loaded.animations:loaded.animations;
     root.updateMatrixWorld(true);const box=new THREE.Box3().setFromObject(root),height=box.max.y-box.min.y;
     if(!Number.isFinite(height)||height<=0)throw Error('Modelo sem geometria visível.');
-    clearImported();cache=null;cloth.visible=true;
+    clearImported();clearCache();cloth.visible=true;
     const wrapper=new THREE.Group();wrapper.add(root);
     const scale=2.2/height;wrapper.scale.setScalar(scale);
     wrapper.position.set(-(box.min.x+box.max.x)*scale/2,-box.min.y*scale,-(box.min.z+box.max.z)*scale/2);
@@ -163,7 +164,7 @@ function loadCache(file){
     if(data.faces.some(face=>face.length!==3||face.some(i=>!Number.isInteger(i)||i<0||i>=vertexCount)))throw Error('Faces NeDO inválidas.');
     const vertices=new Float32Array(vertexCount*3),faces=data.faces.flat();
     const meshGeometry=new THREE.BufferGeometry();meshGeometry.setAttribute('position',new THREE.BufferAttribute(vertices,3));meshGeometry.setIndex(faces);
-    if(cache) {scene.remove(cache.mesh);cache.mesh.geometry.dispose();cache.mesh.material.dispose();}
+    clearCache();
     cache={mesh:new THREE.Mesh(meshGeometry,new THREE.MeshStandardMaterial({color:'#b7c9d3',side:THREE.DoubleSide,roughness:.7})),frames:data.frames,fps:data.fps};
     cache.mesh.frustumCulled=false;scene.add(cache.mesh);cacheTime=0;cloth.visible=false;figure.visible=false;if(model)model.visible=false;
     const bounds=new THREE.Box3();for(const p of data.frames[0])bounds.expandByPoint(tmp.set(...p));
@@ -176,7 +177,7 @@ for(const [id,fn] of [['modelo',loadModel],['cache',loadCache]])$(id).addEventLi
 $('vento').addEventListener('input',event=>{wind=Number(event.target.value)/100;$('ventoValor').textContent=`${event.target.value}%`;});
 $('pausa').onclick=()=>{playing=!playing;$('pausa').textContent=playing?'Pausar':'Continuar';status(playing?'Animação retomada.':'Animação pausada.');};
 $('reiniciar').onclick=()=>{if(cache){cacheTime=0;status('Simulação reiniciada.');}else{resetCloth();status('Tecido reiniciado.');}};
-$('remover').onclick=()=>{if(cache){scene.remove(cache.mesh);cache.mesh.geometry.dispose();cache.mesh.material.dispose();cache=null;}clearImported();cloth.visible=true;figure.visible=true;orbit.target.set(0,1.25,0);camera.position.set(3.4,2.4,-5.2);resetCloth();status('Cena padrão restaurada.');};
+$('remover').onclick=()=>{clearCache();clearImported();cloth.visible=true;figure.visible=true;orbit.target.set(0,1.25,0);camera.position.set(3.4,2.4,-5.2);resetCloth();status('Cena padrão restaurada.');};
 function resize(){const w=innerWidth,h=innerHeight;renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix();}
 addEventListener('resize',resize);resize();
 let last=performance.now(),accumulator=0,elapsed=0;

@@ -21,6 +21,9 @@ python laboratorio-tecido/export_nedo.py outputs/ballet/rollout.npz ballet.nedo.
 
 Use `--stride` para limitar quadros e `--scale` se o asset original não estiver em metros. O conversor exige NumPy e lê o arquivo sem `pickle`. Limites do visualizador: 900 quadros, 25 mil vértices, 50 mil faces e 45 MB por JSON. Para produção, um formato binário comprimido será necessário.
 
-## Verificação desta rodada
+## Verificação desta rodada · 6/12/2026
 
-Teste manual recomendado: cena padrão, arrasto do tecido, vento, pausa, reset, importação FBX/GLB Mixamo e importação de um `rollout.npz` convertido. Conferir desktop e toque. A simulação NeDO completa depende de CUDA e de um modelo Mixamo/caches fornecidos para validar o resultado final em personagem real.
+- Referência: a câmera inicial estava diante do personagem e escondia a capa. Depois de posicioná-la atrás, a capa ficou visível tanto em 1280×800 quanto em 390×844. Capturas feitas com Chromium e GPU por software (SwiftShader); aparência e desempenho em aparelho físico ainda pendentes.
+- O navegador carregou 525 vértices na capa, sem erro de JavaScript. Arrasto e soltura foram confirmados com mouse e eventos de toque. Pausa, vento em 75%, reinício e restauração da cena passaram.
+- Um `rollout.npz` sintético de 3 quadros e 4 vértices foi convertido pelo script e aberto no navegador. Um GLB sintético com 1 animação também foi importado. Esses fixtures verificam o formato e a importação; falta testar com um arquivo Mixamo real e uma simulação NeDO real.
+- Falha encontrada: importar GLB após abrir cache deixava a malha do cache na cena. A troca agora libera a geometria e o material do cache. Próximo teste: sincronização da capa com ossos de ombro de um Mixamo real e custo da simulação em celular físico.
