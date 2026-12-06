@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Laboratório de tecido · Viniverso</title>
+  <link rel="stylesheet" href="style.css">
+  <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
+</head>
+<body>
+  <canvas id="cena" aria-label="Cena 3D com tecido interativo"></canvas>
+  <header><span class="marca">V / LAB</span><span>TECIDO EM MOVIMENTO</span><a href="../">voltar ao site ↗</a></header>
+  <main>
+    <section class="painel" aria-label="Controles do laboratório">
+      <p class="sobretitulo">ESTUDO 01 · TECIDOS</p>
+      <h1>Vista o movimento.</h1>
+      <p>Arraste o tecido para interagir. Importe um personagem animado da Mixamo ou assista a uma simulação feita no NeDO.</p>
+      <div class="acoes">
+        <label class="botao primario">Importar FBX / GLB<input id="modelo" type="file" accept=".fbx,.glb" hidden></label>
+        <label class="botao">Abrir simulação NeDO<input id="cache" type="file" accept=".json,.nedo.json" hidden></label>
+      </div>
+      <label class="controle">Vento <input id="vento" type="range" min="0" max="100" value="32"><output id="ventoValor">32%</output></label>
+      <div class="acoes pequenas"><button id="pausa">Pausar</button><button id="reiniciar">Reiniciar tecido</button><button id="remover">Cena padrão</button></div>
+      <p id="estado" role="status" aria-live="polite">Carregando cena…</p>
+      <p class="nota">Arraste fora do tecido para girar a câmera. A animação importada acompanha o personagem; o tecido ao vivo é uma aproximação interativa. Simulações NeDO são reproduzidas a partir de arquivos exportados.</p>
+    </section>
+  </main>
+  <script type="module" src="main.js"></script>
+</body>
+</html>
