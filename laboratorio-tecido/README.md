@@ -5,7 +5,7 @@ Rota experimental: `/laboratorio-tecido/` nesta branch. Não modifica a rota do 
 ## Uso
 
 - Arraste a capa com mouse ou toque; arraste o fundo para girar a câmera.
-- **Importar FBX / GLB** aceita um personagem com animação Mixamo embutida. Se encontrar os ossos dos ombros, a capa acompanha os pontos de fixação. Sem esses ossos, fica na posição padrão. Texturas externas de FBX não são carregadas a partir de um arquivo isolado.
+- **Importar FBX / GLB** aceita um personagem com animação Mixamo embutida. **Importar animação** aplica um segundo FBX/GLB ao personagem já carregado quando os nomes dos ossos ou nós coincidem. Se encontrar os ossos dos ombros, a capa acompanha os pontos de fixação. Sem esses ossos, fica na posição padrão. Texturas externas de FBX não são carregadas a partir de um arquivo isolado.
 - **Abrir simulação NeDO** aceita o JSON gerado pelo conversor abaixo e reproduz os vértices simulados. Essa reprodução é uma cena separada: uma animação Mixamo arbitrária não corresponde automaticamente a uma simulação NeDO pré-calculada.
 - Pause, ajuste o vento e reinicie. **Cena padrão** descarta os imports da memória.
 
@@ -27,3 +27,10 @@ Use `--stride` para limitar quadros e `--scale` se o asset original não estiver
 - O navegador carregou 525 vértices na capa, sem erro de JavaScript. Arrasto e soltura foram confirmados com mouse e eventos de toque. Pausa, vento em 75%, reinício e restauração da cena passaram.
 - Um `rollout.npz` sintético de 3 quadros e 4 vértices foi convertido pelo script e aberto no navegador. Um GLB sintético com 1 animação também foi importado. Esses fixtures verificam o formato e a importação; falta testar com um arquivo Mixamo real e uma simulação NeDO real.
 - Falha encontrada: importar GLB após abrir cache deixava a malha do cache na cena. A troca agora libera a geometria e o material do cache. Próximo teste: sincronização da capa com ossos de ombro de um Mixamo real e custo da simulação em celular físico.
+
+### Rodada seguinte · importação de animação separada
+
+- Referência: após abrir o mesmo GLB sintético nos perfis 1280×800 e 390×844, não existia controle para importar uma segunda animação (`#animacao`: 0 em ambos).
+- Mudança: segundo seletor FBX/GLB que lê o primeiro clip, valida se alguma trilha encontra seu nó no personagem carregado e troca a ação do mixer sem descartar a malha ou a capa. Um arquivo incompatível mantém a animação anterior.
+- Parâmetros de teste: Chromium com SwiftShader; mesmo GLB sintético com uma trilha de translação usado como modelo e como animação. Próximo teste: animação FBX Mixamo real com esqueleto equivalente, mais interação com toque em aparelho físico.
+- Resultado: a animação foi aplicada nos dois perfis sem erro de JavaScript. Importá-la antes do personagem mostrou uma instrução clara; um GLB sintético com nó incompatível foi recusado e o personagem continuou na cena. No perfil móvel, o toque ainda conseguiu agarrar a capa. Não houve medição de GPU física nesta rodada.

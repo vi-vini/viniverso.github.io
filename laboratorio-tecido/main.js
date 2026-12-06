@@ -153,6 +153,27 @@ async function loadModel(file){
     status(`${file.name} importado · ${clips.length} animação(ões) · ${shoulders?'ombros conectados':'capa em posição padrão'}.`);
   }finally{URL.revokeObjectURL(url);}
 }
+async function loadAnimation(file){
+  if(!file)return;
+  if(!model)throw Error('Importe um personagem antes da animação.');
+  if(!/\.(fbx|glb)$/i.test(file.name))throw Error('Use uma animação .fbx ou .glb.');
+  if(file.size>60e6)throw Error('Arquivo grande demais; limite de 60 MB.');
+  const url=URL.createObjectURL(file);
+  try{
+    const loaded=await (/\.fbx$/i.test(file.name)?new FBXLoader():new GLTFLoader()).loadAsync(url);
+    const root=model.children[0],clips=loaded.animations||[];
+    if(!clips.length)throw Error('Este arquivo não contém animação.');
+    const clip=clips[0];
+    const matching=clip.tracks.filter(track=>{
+      const name=THREE.PropertyBinding.parseTrackName(track.name).nodeName;
+      return !name||root.name===name||!!root.getObjectByName(name);
+    });
+    if(!matching.length)throw Error('A animação não corresponde aos ossos ou nós do personagem.');
+    mixer?.stopAllAction();mixer=new THREE.AnimationMixer(root);
+    mixer.clipAction(new THREE.AnimationClip(clip.name,clip.duration,matching)).play();
+    status(`${file.name} aplicada · ${matching.length} ${matching.length===1?'trilha ligada':'trilhas ligadas'} ao personagem.`);
+  }finally{URL.revokeObjectURL(url);}
+}
 function loadCache(file){
   if(!file)return Promise.resolve();
   if(file.size>45e6)throw Error('Cache grande demais; exporte menos quadros ou vértices (45 MB).');
@@ -173,7 +194,7 @@ function loadCache(file){
   });
 }
 function showCache(time){const frame=cache.frames[Math.floor(time*cache.fps)%cache.frames.length],array=cache.mesh.geometry.attributes.position.array;for(let i=0;i<frame.length;i++){array[3*i]=frame[i][0];array[3*i+1]=frame[i][1];array[3*i+2]=frame[i][2];}cache.mesh.geometry.attributes.position.needsUpdate=true;cache.mesh.geometry.computeVertexNormals();}
-for(const [id,fn] of [['modelo',loadModel],['cache',loadCache]])$(id).addEventListener('change',async event=>{try{await fn(event.target.files?.[0]);}catch(error){console.error(error);status(error.message||'Não foi possível abrir o arquivo.');}event.target.value='';});
+for(const [id,fn] of [['modelo',loadModel],['animacao',loadAnimation],['cache',loadCache]])$(id).addEventListener('change',async event=>{try{await fn(event.target.files?.[0]);}catch(error){console.error(error);status(error.message||'Não foi possível abrir o arquivo.');}event.target.value='';});
 $('vento').addEventListener('input',event=>{wind=Number(event.target.value)/100;$('ventoValor').textContent=`${event.target.value}%`;});
 $('pausa').onclick=()=>{playing=!playing;$('pausa').textContent=playing?'Pausar':'Continuar';status(playing?'Animação retomada.':'Animação pausada.');};
 $('reiniciar').onclick=()=>{if(cache){cacheTime=0;status('Simulação reiniciada.');}else{resetCloth();status('Tecido reiniciado.');}};
