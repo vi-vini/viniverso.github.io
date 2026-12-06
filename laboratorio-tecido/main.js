@@ -188,7 +188,7 @@ function loadCache(file){
     const meshGeometry=new THREE.BufferGeometry();meshGeometry.setAttribute('position',new THREE.BufferAttribute(vertices,3));meshGeometry.setIndex(faces);
     clearCache();
     cache={mesh:new THREE.Mesh(meshGeometry,new THREE.MeshStandardMaterial({color:'#b7c9d3',side:THREE.DoubleSide,roughness:.7})),frames:data.frames,fps:data.fps};
-    cache.mesh.frustumCulled=false;scene.add(cache.mesh);cacheTime=0;cloth.visible=false;figure.visible=false;if(model)model.visible=false;
+    cache.mesh.frustumCulled=false;scene.add(cache.mesh);cacheTime=0;showCache(0);cloth.visible=false;figure.visible=false;if(model)model.visible=false;
     const bounds=new THREE.Box3();for(const p of data.frames[0])bounds.expandByPoint(tmp.set(...p));
     const center=bounds.getCenter(new THREE.Vector3());orbit.target.copy(center);camera.position.copy(center).add(new THREE.Vector3(2.6,1.7,3.8).multiplyScalar(Math.max(.6,bounds.getSize(tmp).length()/3)));
     status(`Simulação NeDO · ${data.frames.length} quadros · ${vertexCount} vértices.`);
@@ -198,7 +198,7 @@ function showCache(time){const frame=cache.frames[Math.floor(time*cache.fps)%cac
 for(const [id,fn] of [['modelo',loadModel],['animacao',loadAnimation],['cache',loadCache]])$(id).addEventListener('change',async event=>{try{await fn(event.target.files?.[0]);}catch(error){console.error(error);status(error.message||'Não foi possível abrir o arquivo.');}event.target.value='';});
 $('vento').addEventListener('input',event=>{wind=Number(event.target.value)/100;$('ventoValor').textContent=`${event.target.value}%`;});
 $('pausa').onclick=()=>{playing=!playing;$('pausa').textContent=playing?'Pausar':'Continuar';status(playing?'Animação retomada.':'Animação pausada.');};
-$('reiniciar').onclick=()=>{if(cache){cacheTime=0;status('Simulação reiniciada.');}else{resetCloth();status('Tecido reiniciado.');}};
+$('reiniciar').onclick=()=>{if(cache){cacheTime=0;showCache(0);status('Simulação reiniciada.');}else{resetCloth();status('Tecido reiniciado.');}};
 $('remover').onclick=()=>{clearCache();clearImported();cloth.visible=true;figure.visible=true;focusFigure();resetCloth();status('Cena padrão restaurada.');};
 function resize(){const w=innerWidth,h=innerHeight;renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix();}
 addEventListener('resize',resize);resize();

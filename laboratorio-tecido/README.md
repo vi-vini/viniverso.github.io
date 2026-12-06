@@ -41,3 +41,10 @@ Use `--stride` para limitar quadros e `--scale` se o asset original não estiver
 - Mudança: a importação de personagem restaura o alvo e a posição da câmera usados no modo de tecido ao vivo. O botão **Cena padrão** usa a mesma função para evitar divergência.
 - Repetição: mesmos arquivos, viewport e navegador Chromium com SwiftShader. Antes/depois da sequência, os pixels coral ficaram em 44.984/44.689 no desktop e 14.974/15.067 no perfil móvel; nenhum erro de JavaScript. A diferença pequena é causada pelo movimento da capa durante a captura.
 - Limitação e próximo teste: ainda falta conferir o enquadramento de FBX Mixamo real com alturas e orientações diversas, bem como o desempenho em GPU de celular físico. O cache NeDO continua sendo apenas reproduzido no navegador.
+
+### Rodada seguinte · cache visível com pausa
+
+- Referência: com reprodução pausada antes de abrir o mesmo cache sintético NeDO (3 quadros, 4 vértices), a geometria iniciava em zero. No recorte da cena, havia 0 pixels claros tanto em 1280×800 quanto em 390×844; após **Continuar**, apareceram 73.454 e 22.958 pixels, respectivamente.
+- Mudança: `showCache(0)` agora preenche o primeiro quadro ao carregar e ao pressionar **Reiniciar**, mesmo com a reprodução pausada. O solucionador ao vivo continua separado da reprodução dos quadros NeDO.
+- Repetição: mesmo arquivo, viewports e Chromium com SwiftShader. O cache pausado apresentou 59.577 pixels claros no desktop e 22.958 no perfil móvel, sem erros de JavaScript. Em um cache sintético de 100 quadros, o quadro posterior deslocado ficou invisível (0 pixels) e **Reiniciar** restaurou o primeiro quadro (59.577/22.958 pixels), ainda pausado.
+- Próximo teste: abrir e reiniciar uma saída real de `infer.py` convertida, com muitas faces, e medir memória/tempo de carregamento em aparelho físico. A execução neural NeDO requer CUDA fora do navegador.
