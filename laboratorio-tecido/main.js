@@ -40,6 +40,7 @@ for (const side of [-1,1]) {
 let model = null, mixer = null, shoulders = null, cache = null, cacheTime = 0, playing = true;
 let wind = Number($('vento').value)/100;
 const status = message => { $('estado').textContent = message; };
+function focusFigure(){orbit.target.set(0,1.25,0);camera.position.set(3.4,2.4,-5.2);orbit.update();}
 
 const W = 20, H = 24, count = (W+1)*(H+1);
 const pos = new Float32Array(count*3), previous = new Float32Array(count*3);
@@ -149,7 +150,7 @@ async function loadModel(file){
     wrapper.position.set(-(box.min.x+box.max.x)*scale/2,-box.min.y*scale,-(box.min.z+box.max.z)*scale/2);
     scene.add(wrapper);model=wrapper;figure.visible=false;shoulders=findShoulders(root);
     if(clips.length){mixer=new THREE.AnimationMixer(root);mixer.clipAction(clips[0]).play();}
-    resetCloth();
+    resetCloth();focusFigure();
     status(`${file.name} importado · ${clips.length} animação(ões) · ${shoulders?'ombros conectados':'capa em posição padrão'}.`);
   }finally{URL.revokeObjectURL(url);}
 }
@@ -198,7 +199,7 @@ for(const [id,fn] of [['modelo',loadModel],['animacao',loadAnimation],['cache',l
 $('vento').addEventListener('input',event=>{wind=Number(event.target.value)/100;$('ventoValor').textContent=`${event.target.value}%`;});
 $('pausa').onclick=()=>{playing=!playing;$('pausa').textContent=playing?'Pausar':'Continuar';status(playing?'Animação retomada.':'Animação pausada.');};
 $('reiniciar').onclick=()=>{if(cache){cacheTime=0;status('Simulação reiniciada.');}else{resetCloth();status('Tecido reiniciado.');}};
-$('remover').onclick=()=>{clearCache();clearImported();cloth.visible=true;figure.visible=true;orbit.target.set(0,1.25,0);camera.position.set(3.4,2.4,-5.2);resetCloth();status('Cena padrão restaurada.');};
+$('remover').onclick=()=>{clearCache();clearImported();cloth.visible=true;figure.visible=true;focusFigure();resetCloth();status('Cena padrão restaurada.');};
 function resize(){const w=innerWidth,h=innerHeight;renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix();}
 addEventListener('resize',resize);resize();
 let last=performance.now(),accumulator=0,elapsed=0;

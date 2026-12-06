@@ -34,3 +34,10 @@ Use `--stride` para limitar quadros e `--scale` se o asset original não estiver
 - Mudança: segundo seletor FBX/GLB que lê o primeiro clip, valida se alguma trilha encontra seu nó no personagem carregado e troca a ação do mixer sem descartar a malha ou a capa. Um arquivo incompatível mantém a animação anterior.
 - Parâmetros de teste: Chromium com SwiftShader; mesmo GLB sintético com uma trilha de translação usado como modelo e como animação. Próximo teste: animação FBX Mixamo real com esqueleto equivalente, mais interação com toque em aparelho físico.
 - Resultado: a animação foi aplicada nos dois perfis sem erro de JavaScript. Importá-la antes do personagem mostrou uma instrução clara; um GLB sintético com nó incompatível foi recusado e o personagem continuou na cena. No perfil móvel, o toque ainda conseguiu agarrar a capa. Não houve medição de GPU física nesta rodada.
+
+### Rodada seguinte · retorno da câmera após cache NeDO
+
+- Referência: com o mesmo GLB sintético e um cache NeDO sintético transladado 100 unidades em X, a sequência **modelo → cache → modelo** deixava a câmera no cache. No recorte da cena, os pixels coral da capa caíram de 45.471 para 0 em 1280×800 e de 14.935 para 0 em 390×844.
+- Mudança: a importação de personagem restaura o alvo e a posição da câmera usados no modo de tecido ao vivo. O botão **Cena padrão** usa a mesma função para evitar divergência.
+- Repetição: mesmos arquivos, viewport e navegador Chromium com SwiftShader. Antes/depois da sequência, os pixels coral ficaram em 44.984/44.689 no desktop e 14.974/15.067 no perfil móvel; nenhum erro de JavaScript. A diferença pequena é causada pelo movimento da capa durante a captura.
+- Limitação e próximo teste: ainda falta conferir o enquadramento de FBX Mixamo real com alturas e orientações diversas, bem como o desempenho em GPU de celular físico. O cache NeDO continua sendo apenas reproduzido no navegador.
