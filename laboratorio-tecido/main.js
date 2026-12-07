@@ -115,6 +115,9 @@ function simulate(dt,time) {
       if(d<r&&d>1e-5){const s=r/d;pos[i]=dx*s;pos[i+1]=1.46+dy*s;pos[i+2]=dz*s;}
     }
   }
+}
+function finalizeCloth(){
+  // Só o último estado dos passos de física é desenhado neste quadro.
   geometry.attributes.position.needsUpdate=true; geometry.computeVertexNormals(); geometry.computeBoundingSphere();
 }
 function screenPoint(event){const rect=canvas.getBoundingClientRect();pointer.set((event.clientX-rect.left)/rect.width*2-1,-(event.clientY-rect.top)/rect.height*2+1);raycaster.setFromCamera(pointer,camera);}
@@ -203,7 +206,7 @@ $('remover').onclick=()=>{clearCache();clearImported();cloth.visible=true;figure
 function resize(){const w=innerWidth,h=innerHeight;renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix();}
 addEventListener('resize',resize);resize();
 let last=performance.now(),accumulator=0,elapsed=0;
-function animate(now){requestAnimationFrame(animate);const dt=Math.min((now-last)/1000,.05);last=now;if(playing){elapsed+=dt;if(mixer)mixer.update(dt);if(cache){cacheTime+=dt;showCache(cacheTime);}else{accumulator+=dt;let steps=0;while(accumulator>=1/60&&steps++<3){simulate(1/60,elapsed);accumulator-=1/60;}}}orbit.update();renderer.render(scene,camera);}
+function animate(now){requestAnimationFrame(animate);const dt=Math.min((now-last)/1000,.05);last=now;if(playing){elapsed+=dt;if(mixer)mixer.update(dt);if(cache){cacheTime+=dt;showCache(cacheTime);}else{accumulator+=dt;let steps=0;while(accumulator>=1/60&&steps<3){simulate(1/60,elapsed);accumulator-=1/60;steps++;}if(steps)finalizeCloth();}}orbit.update();renderer.render(scene,camera);}
 requestAnimationFrame(animate);
 status('Pronto · arraste o tecido ou importe uma animação.');
 window.__clothLab={get mode(){return cache?'nedo':model?'mixamo':'default';},get playing(){return playing;},get vertexCount(){return cache?cache.frames[0].length:count;}};

@@ -48,3 +48,10 @@ Use `--stride` para limitar quadros e `--scale` se o asset original não estiver
 - Mudança: `showCache(0)` agora preenche o primeiro quadro ao carregar e ao pressionar **Reiniciar**, mesmo com a reprodução pausada. O solucionador ao vivo continua separado da reprodução dos quadros NeDO.
 - Repetição: mesmo arquivo, viewports e Chromium com SwiftShader. O cache pausado apresentou 59.577 pixels claros no desktop e 22.958 no perfil móvel, sem erros de JavaScript. Em um cache sintético de 100 quadros, o quadro posterior deslocado ficou invisível (0 pixels) e **Reiniciar** restaurou o primeiro quadro (59.577/22.958 pixels), ainda pausado.
 - Próximo teste: abrir e reiniciar uma saída real de `infer.py` convertida, com muitas faces, e medir memória/tempo de carregamento em aparelho físico. A execução neural NeDO requer CUDA fora do navegador.
+
+### Rodada de 7/12/2026 · custo da física local
+
+- Referência: quando um quadro atrasado exigia três passos de física, `simulate()` recalculava as normais e a esfera de limites três vezes. Só o último estado era desenhado. O cache NeDO não usa esse solucionador.
+- Mudança: depois dos passos acumulados, `finalizeCloth()` atualiza posição, normais e limites uma vez por quadro. O reset continua atualizando a geometria imediatamente.
+- Repetição controlada: três passos de 1/60 s, tempos de entrada 0, 1/60 e 2/60, mesma capa padrão de 525 vértices, Chromium com SwiftShader, viewports 1280×800 e 390×844. Em ambos os perfis, as chamadas para normais/limites caíram de **3/3 para 1/1**. Nove componentes de posição e nove de normal amostrados ficaram idênticos a seis casas decimais; não houve erro de JavaScript. Os tempos de uma execução isolada oscilaram e não sustentam uma conclusão de FPS.
+- Limitação: a economia ocorre quando há mais de um passo de física no mesmo quadro; o custo de renderização e GPU não muda. Próximo teste: medir p50/p95 em celular físico com personagem Mixamo real e verificar o arrasto enquanto o esqueleto se move. O modo NeDO permanece reprodução de quadros pré-calculados.
