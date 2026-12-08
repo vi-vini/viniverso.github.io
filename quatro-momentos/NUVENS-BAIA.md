@@ -41,13 +41,13 @@ Comparação controlada: `q=leve&oceano=1`, cena 2, rota 3, câmera `[172.65,-53
 
 Na medição isolada do fundo, `nuvens=1` exigiu **2 chamadas/1184 triângulos** (céu e billboards); `nuvens=2`, **1 chamada/960 triângulos** (só céu). A foto reduzida também elimina o atlas 2048 × 2048 da cena 2; sua textura RGB 2048 × 1024 ocupa até cerca de 8 MiB se decodificada como RGBA8, antes dos mipmaps. Isso não prova maior FPS: o panorama cobre mais pixels do céu. A medição de duração de desenho com SwiftShader ficou abaixo da resolução útil do temporizador e não permite concluir desempenho em GPU móvel.
 
-Como diagnóstico aproximado de cor, a média RGB de uma faixa superior do vídeo foi `176/163/170`; no quadro antigo, `132/133/91`; com o panorama corrigido, `165/161/176`. As áreas e câmeras são diferentes, portanto esses números ajudam apenas a notar a mudança da tonalidade oliva para cinza/lilás. A forma contínua da cobertura e as bordas irregulares são a melhoria visual mais importante.
+Como diagnóstico aproximado de cor, a média RGB de uma faixa superior do vídeo foi `176/163/170`; no quadro antigo estável, `139/139/99`; com o panorama corrigido, `165/161/176`. As áreas e câmeras são diferentes, portanto esses números ajudam apenas a notar a mudança da tonalidade oliva para cinza/lilás. A forma contínua da cobertura e as bordas irregulares são a melhoria visual mais importante.
 
 **Origem do asset:** fotografia por Dimitrios Savva, processamento por Greg Zaal e edição de céu por Jarod Guest. [Licença CC0 do Poly Haven](https://polyhaven.com/license). Fonte: `https://dl.polyhaven.org/file/ph-assets/HDRIs/extra/Tonemapped%20JPG/belfast_sunset_puresky.jpg` (8192 × 4096); conversão local para WebP com redimensionamento Lanczos, gradação de luminância em espaço linear e qualidade 90. A imagem do usuário permaneceu apenas como referência de comparação.
 
 Limitações já visíveis: o panorama é estático e não tem parallax ou evolução meteorológica. O brilho próximo ao horizonte e a direção da luz precisam ser vistos em outras rotas e horários. A textura comprimida é pequena para download, mas ocupa até cerca de 8 MiB decodificada em RGBA8, mais mipmaps, no dispositivo. Não há ainda medição em GPU física.
 
-A troca da cena 2 para a 3 zerou `photoMix`, removeu o objeto do fundo e deixou `nuvens.active=false`; o retorno à cena 2 recarregou o panorama e deixou `active=true`. O console registrou duas respostas HTTP 404 de recursos durante essa navegação no servidor de prévia, sem exceção JavaScript; a textura do céu carregou em ambas as entradas. Os endereços desses recursos ainda precisam ser isolados se reaparecerem fora da prévia.
+A troca da cena 2 para a 3 zerou `photoMix`, removeu o objeto do fundo e deixou `nuvens.active=false`; o retorno à cena 2 recarregou o panorama e deixou `active=true`. O console registrou dois avisos HTTP 404 de recursos durante essa navegação no servidor de prévia, sem exceção JavaScript; a textura do céu carregou em ambas as entradas. Os endereços desses recursos ainda precisam ser isolados se reaparecerem fora da prévia.
 
 ## Próximo teste
 
