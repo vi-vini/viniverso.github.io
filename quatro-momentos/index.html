@@ -325,6 +325,7 @@ let DATA=null,ci=-1,ri=0,tR=0,durR=10,playing=true,speeds=[.45,.75,1.5],si=1,rea
 // Laboratório isolado: ?oceano=1 ativa a adaptação FFT na cena 2; ?fft=256 aumenta a resolução.
 const OCEAN_TRIAL=new URLSearchParams(location.search).get("oceano")==="1";
 const OCEAN_RES=new URLSearchParams(location.search).get("fft")==="256"?256:128;
+const CLOUD_TRIAL=new URLSearchParams(location.search).get("nuvens")==="1";
 let oceanKit=null,oceanError="";
 const mode=$("#jmode"),bGy=$("#jgytoggle"),bPlay=$("#jplay"),bar=$("#jbar"),title=$("#jroute"),bSp=$("#jspeed"),fade=$("#jfade"),card=$("#jcard"),bSom=$("#jsom");
 const setMode=t=>{mode.textContent=t};
@@ -1200,13 +1201,24 @@ function mkMatte(){
   if(gen!==mtGen||!matte){at.dispose();sh.dispose();return}
   NUV.uNT.value=sh;NUV.uNP.value.set(d.P,d.o[0],d.o[1],0);const nv=mkNuvens(d,at);nv.name="nuvens";matte.add(nv);matte.userData.tex=[at,sh]}).catch(e=>console.log("nuvens:",e.message));
  return root}
-function freeMatte(){mtGen++;mtCtx=null;NUV.uNK.value=0;if(!matte)return;bgScene.remove(matte);matte.traverse(o=>{if(o.isMesh&&o.geometry!==BBG)o.geometry.dispose()});(matte.userData.tex||[]).forEach(t=>t.dispose());if(NUV.uNT.value&&(matte.userData.tex||[]).includes(NUV.uNT.value))NUV.uNT.value=null;matte=null}
+// A baía reutiliza o atlas do projeto, sem terreno distante nem passe de sombras.
+function mkNuvensBaia(){
+ const gen=++mtGen,root=new THREE.Group();root.name="matte";root.userData.cloudOnly=true;
+ const seed=window.__nuvW0!=null?window.__nuvW0:.37;NUV.uNW.value.set(seed*20000,(seed*7.31%1)*20000);
+ const tl=new THREE.TextureLoader();
+ Promise.all([fetch("jogo/ceu/nuvens.json").then(r=>{if(!r.ok)throw Error(r.status);return r.json()}),tl.loadAsync("jogo/ceu/nuvens.webp")]).then(([d,at])=>{
+  if(gen!==mtGen||matte!==root){at.dispose();return}
+  const porTipo=new Map();d.n=d.n.filter(e=>{const tipo=e[4]|0,n=porTipo.get(tipo)||0;if(n>=8)return false;porTipo.set(tipo,n+1);return true});
+  NUV.uNP.value.set(d.P,d.o[0],d.o[1],0);at.anisotropy=2;const nv=mkNuvens(d,at);nv.name="nuvens";root.add(nv);root.userData.tex=[at];
+ }).catch(e=>console.warn("nuvens da baía:",e));
+ return root}
+function freeMatte(){mtGen++;mtCtx=null;NUV.uNK.value=0;if(!matte)return;bgScene.remove(matte);matte.traverse(o=>{if(o.isMesh&&o.geometry!==BBG){o.geometry.dispose();if(matte.userData.cloudOnly)o.material.dispose()}});(matte.userData.tex||[]).forEach(t=>t.dispose());if(NUV.uNT.value&&(matte.userData.tex||[]).includes(NUV.uNT.value))NUV.uNT.value=null;matte=null}
 function tickMatte(dt){
  if(!matte){NUV.uNK.value=0;return}
  {const W=NUV.uNW.value,P=NUV.uNP.value.x;W.addScaledVector(MT_WIND,dt*(window.__nuvVel||1));W.x%=P;W.y%=P}
- NUV.uNK.value=window.__nuvK!=null?window.__nuvK:NUV.uNT.value?.72*Math.min(1,Math.max(0,(sunDir.y-.07)/.22))*(1-.6*rainAmt):0;
+ NUV.uNK.value=matte.userData.cloudOnly?0:window.__nuvK!=null?window.__nuvK:NUV.uNT.value?.72*Math.min(1,Math.max(0,(sunDir.y-.07)/.22))*(1-.6*rainAmt):0;
  const nv=matte.getObjectByName("nuvens");if(nv)nv.userData.tick();
- mtSweepT+=dt;if(mtSweepT>1.5){mtSweepT=0;nuvSweep()}}
+ if(!matte.userData.cloudOnly){mtSweepT+=dt;if(mtSweepT>1.5){mtSweepT=0;nuvSweep()}}}
 
 // ---------- vida na cena: pássaros, borboletas, vaga-lumes e flores (tudo instanciado, animado na GPU) ----------
 const VIDA_CFG=[{b:30,bc:[.07,.07,.09],fl:1800,bf:70,ff:170},{b:24,bc:[.93,.94,.95],fl:2600,bf:40,ff:0},{b:14,bc:[.08,.07,.07],fl:2600,bf:30,ff:0},{b:10,bc:[.08,.08,.09],fl:0,bf:0,ff:0}];
@@ -1967,6 +1979,7 @@ async function goScene(i,rota){if(busy)return;busy=true;ready=false;const c=DATA
   tidy(g.scene,c.id);scene.add(g.scene);gltfRoot=g.scene;if(c.id==='B')setupFrota();else frota=[];ci=i;applyEnv(c);if(oceanKit)oceanKit.setFog(scene.fog);
   $("#jlp").textContent="Plantando as árvores…";try{await loadTrees("ABCD"[i])}catch(e){console.error("árvores:",e)}
   if(i===0){setupCaju();try{if(cajuTree){cajueiro=mkCajueiro(cajuTree.position);if(cajueiro)scene.add(cajueiro)}}catch(e){console.log('cajueiro:',e.message)}try{oca=mkOca(OCA);if(oca)scene.add(oca);oca2=mkOca(OCA2);if(oca2)scene.add(oca2)}catch(e){console.log('oca:',e.message,e.stack)}}try{vida=mkVida();if(vida)scene.add(vida)}catch(e){console.log('vida:',e.message)}try{regiao=mkRegiao();if(regiao)scene.add(regiao)}catch(e){console.log('regiao:',e.message)}if(i===0){try{matte=mkMatte();if(matte)bgScene.add(matte)}catch(e){console.log('matte:',e.message,e.stack)}nuvSweep()}try{aldeia=mkAldeia();if(aldeia)scene.add(aldeia)}catch(e){console.log('aldeia:',e.message,e.stack)}
+  if(i===1&&CLOUD_TRIAL){try{matte=mkNuvensBaia();bgScene.add(matte)}catch(e){console.warn("nuvens da baía:",e)}}
   c.rotas.forEach(prepRoute);ri=0;ready=true;size();
   fading=false;startRoute(rota||0,true);syncSom();
   L.classList.add("out");setTimeout(()=>{L.hidden=true},520);fade.classList.add("off");showCard(c.sub,c.titulo);
@@ -1980,6 +1993,7 @@ async function boot(){
  await goScene(0,0);$("#jild").hidden=true;$("#jibtn").hidden=false;try{$("#jibtn button:not([hidden])").focus({preventScroll:true})}catch(_){}}
 window.__jogo={get band(){return BAND},bandejaJa(){tR=durR},bandProj(i){const c=BAND.cajus[i];BAND.G.updateMatrixWorld(true);const v=c.g.getWorldPosition(new THREE.Vector3()).project(camera),r=canvas.getBoundingClientRect();return[r.left+(v.x+1)/2*r.width,r.top+(1-v.y)/2*r.height]},get monta(){return MONTA},get rota(){return [ci,ri,+tR.toFixed(2),+holdT.toFixed(2),started]},montaProj(k){const p=MONTA.parts.find(q=>q.k===k);if(!p)return null;MONTA.G.updateMatrixWorld(true);const a=p.piv.getWorldPosition(new THREE.Vector3()).project(camera),b=MONTA.fig.localToWorld(p.home.clone()).project(camera),r=canvas.getBoundingClientRect();const f=v=>[r.left+(v.x+1)/2*r.width,r.top+(1-v.y)/2*r.height];return{de:f(a),para:f(b),placed:p.placed}},hEx:(x,z)=>hEx(x,z),scene,camera,renderer,get ready(){return ready},get ald(){return aldeia},get port(){return{oca,oca2,cajueiro,folhas:cajueiro&&cajueiro.userData.folhas,aldeia,regiao,treeGrp,cajuTree}},get aves(){return aves.map(a=>a.b.getWorldPosition(new THREE.Vector3()).toArray().map(v=>+v.toFixed(2)))},get cells(){return cellList.map(m=>{const b=m.userData.wb;return [b.min.toArray().map(Math.round),b.max.toArray().map(Math.round),m.geometry.index.count/3|0]})},jumpSky(){skyP=-1},get matte(){return matte},rotaGo(i){startRoute(i,true)},get hds(){return{on:Array.from(HDS.on.slice(0,24)),nuc:[...HDS.nuc.values()].map(n=>[n.l,n.st,n.pend.length,n.ok]),fade:Array.from(HDS.fade.value.slice(0,24)).map(v=>+v.toFixed(2)),fila:HDS.fila,busy:HDS.busy}},get hdsD(){return{cam:camera.position.toArray().map(v=>+v.toFixed(1)),ri,d:[...HDS.nuc.values()].map(n=>[n.l,n.st,n.r.join(","),+hdsPerto(n).toFixed(1),n.box?n.box.min.toArray().concat(n.box.max.toArray()).map(v=>+v.toFixed(0)).join(" "):""])}},get imp(){return IMP},get nuv(){return NUV},setTR(v){tR=v*durR},bg:bgScene,probe(cx,cz,R,n){const rc=new THREE.Raycaster(),o=[];for(let i=0;i<n;i++)for(let j=0;j<n;j++){const x=cx-R+2*R*i/(n-1),z=cz-R+2*R*j/(n-1);rc.set(new THREE.Vector3(x,-30,z),new THREE.Vector3(0,-1,0));const h=rc.intersectObjects(cellList,false);o.push([+x.toFixed(2),+z.toFixed(2),h.length?+h[0].point.y.toFixed(2):null,+hAt(x,z).toFixed(2)])}return o},pick(x,y){camera.updateMatrixWorld();const rc=new THREE.Raycaster();rc.setFromCamera(new THREE.Vector2(x,y),camera);const hs=rc.intersectObjects(cellList,false);return hs.length?[hs[0].point.toArray().map(v=>+v.toFixed(2)),hs[0].object.name]:null},set occ(v){OCC_ON=!!v;lastCP.set(1e9,0,0);lastTP.set(1e9,0,0)},go:(i,r)=>goScene(i,r),get caju(){return caju},get hold(){return holdT},info0:()=>0,get info(){return{ci,ri,tris:renderer.info.render.triangles,calls:renderer.info.render.calls,trees:treeSets.map(s=>s.N),occ:occStat,ald:aldeia?aldeia.children.length:-1,fog:fogos.length,cav:cavalo?cavalo.holder.position.toArray().map(v=>+v.toFixed(1)):null,owl:owls?owls.list.map(o=>[+o.x.toFixed(1),+o.y.toFixed(1),+o.z.toFixed(1)]):null,lz0:liz&&liz.list[0].ok?[liz.list[0].x,liz.list[0].z]:null,liz:liz?liz.list.filter(l=>l.ok).length:-1,fum:[fumAmt,!!fum,fum&&fum.visible,fum&&fum.material.uniforms.uC.value.toArray()]}}};
 Object.defineProperty(window.__jogo,"oceano",{get(){return{requested:OCEAN_TRIAL,active:!!oceanKit,resolution:oceanKit?.resolution||0,passes:oceanKit?.passesPerFrame||0,navios:frota.map(f=>({onda:f.wave||0,y:f.g.position.y})),error:oceanError}}});
+Object.defineProperty(window.__jogo,"nuvens",{get(){const nv=matte?.getObjectByName("nuvens");return{requested:CLOUD_TRIAL,active:!!nv,count:nv?.geometry.instanceCount||0,shadow:NUV.uNK.value}}});
 boot();
 }
 </script>
