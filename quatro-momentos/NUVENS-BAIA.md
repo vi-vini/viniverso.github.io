@@ -1,4 +1,4 @@
-# Nuvens leves na Baía da Traição — primeira rodada
+# Nuvens leves na Baía da Traição
 
 ## Decisão e alternativas
 
@@ -25,6 +25,30 @@ Os 15 formatos são células diferentes de um atlas, não 15 espécies físicas 
 - A troca da cena 2 para a 3 removeu o objeto de nuvens (`active=false`, `matte=false`); ao voltar à cena 2, as 112 instâncias foram recriadas, sem erros JavaScript.
 - Capturas da variante: [desktop](evidencias/nuvens-baia-desktop.webp) e [celular emulado](evidencias/nuvens-baia-mobile.webp). As nuvens aparecem acima e atrás dos navios; a escala e o contraste fortes precisam de avaliação visual antes de ativação padrão.
 
-## Próxima rodada
+## Pontos propostos após a rodada 1
 
 Comparar, na mesma câmera e com a mesma semente, distribuição de 64, 112 e 160 instâncias, tamanhos máximos e contraste ao pôr do sol. Fazer uma medição isolada de draw calls e tempo de quadro, seguida de teste em Android e iPhone reais. Se a aparência do atlas não atingir o padrão desejado, testar uma camada do Drei adaptada a Three.js puro em uma bancada separada e comparar custo e licença antes de integrar.
+
+## Rodada 2 — referência filmada pelo usuário
+
+O vídeo pessoal `IMG_5825.mov`, enviado em 8/12/2026, foi analisado como **referência**, sem incorporá-lo ao repositório. Em cerca de nove segundos, o enquadramento percorre uma cobertura extensa cinza/lilás, com bordas difusas e recortadas, grupos menores e esparsos abaixo dela, luz amarela filtrada junto ao horizonte e trechos claros de céu. Os cúmulos do modo `?nuvens=1` são claros, isolados, repetitivos e deixam o alto do céu quase vazio; por isso ficaram visualmente distantes do vídeo.
+
+Entre panoramas CC0 examinados, [Belfast Sunset (Pure Sky)](https://polyhaven.com/a/belfast_sunset_puresky) foi a referência mais próxima da combinação de cobertura contínua, textura irregular e faixa quente. [Kloofendal Overcast (Pure Sky)](https://polyhaven.com/a/kloofendal_overcast_puresky) mostrou uma cobertura cinza mais clara, mas quase sem os grupos inferiores; [Industrial Sunset (Pure Sky)](https://polyhaven.com/a/industrial_sunset_puresky) apresentou mais aberturas azuis. A escolha é estética e experimental, não uma representação do céu histórico da Baía da Traição.
+
+O modo `?nuvens=2` aplica ao shader de céu já existente uma versão 2048 × 1024 WebP (34.424 bytes) do panorama tonemapped do Poly Haven. Ele não cria novos billboards ou passes de desenho. O sol desenhado pelo shader anterior é ocultado nesse modo para evitar dois discos solares. O céu original volta ao sair da cena. A primeira captura ficou muito escura sob a resposta de cor do jogo; a correção de luminosidade foi incorporada **ao asset**, evitando uma operação `pow` por pixel no shader. O arquivo é reproduzível com `python gerar-ceu-baia.py belfast_sunset_puresky.jpg`.
+
+Comparação controlada: `q=leve&oceano=1`, cena 2, rota 3, câmera `[172.65,-53.8,143.33,-1.0,.2]`, semente `12453`, mesmo oceano FFT 128 e os mesmos navios. Foram capturadas as variantes `nuvens=1` e `nuvens=2` em Chromium/SwiftShader, no desktop 1280 × 720 e no celular emulado 390 × 844. [Desktop novo](evidencias/nuvens-video-desktop.webp) · [celular emulado novo](evidencias/nuvens-video-mobile.webp); as imagens antigas estão acima. Não houve erro JavaScript ou de shader nessas capturas.
+
+Na medição isolada do fundo, `nuvens=1` exigiu **2 chamadas/1184 triângulos** (céu e billboards); `nuvens=2`, **1 chamada/960 triângulos** (só céu). A foto reduzida também elimina o atlas 2048 × 2048 da cena 2; sua textura RGB 2048 × 1024 ocupa até cerca de 8 MiB se decodificada como RGBA8, antes dos mipmaps. Isso não prova maior FPS: o panorama cobre mais pixels do céu. A medição de duração de desenho com SwiftShader ficou abaixo da resolução útil do temporizador e não permite concluir desempenho em GPU móvel.
+
+Como diagnóstico aproximado de cor, a média RGB de uma faixa superior do vídeo foi `176/163/170`; no quadro antigo, `132/133/91`; com o panorama corrigido, `165/161/176`. As áreas e câmeras são diferentes, portanto esses números ajudam apenas a notar a mudança da tonalidade oliva para cinza/lilás. A forma contínua da cobertura e as bordas irregulares são a melhoria visual mais importante.
+
+**Origem do asset:** fotografia por Dimitrios Savva, processamento por Greg Zaal e edição de céu por Jarod Guest. [Licença CC0 do Poly Haven](https://polyhaven.com/license). Fonte: `https://dl.polyhaven.org/file/ph-assets/HDRIs/extra/Tonemapped%20JPG/belfast_sunset_puresky.jpg` (8192 × 4096); conversão local para WebP com redimensionamento Lanczos, gradação de luminância em espaço linear e qualidade 90. A imagem do usuário permaneceu apenas como referência de comparação.
+
+Limitações já visíveis: o panorama é estático e não tem parallax ou evolução meteorológica. O brilho próximo ao horizonte e a direção da luz precisam ser vistos em outras rotas e horários. A textura comprimida é pequena para download, mas ocupa até cerca de 8 MiB decodificada em RGBA8, mais mipmaps, no dispositivo. Não há ainda medição em GPU física.
+
+A troca da cena 2 para a 3 zerou `photoMix`, removeu o objeto do fundo e deixou `nuvens.active=false`; o retorno à cena 2 recarregou o panorama e deixou `active=true`. O console registrou duas respostas HTTP 404 de recursos durante essa navegação no servidor de prévia, sem exceção JavaScript; a textura do céu carregou em ambas as entradas. Os endereços desses recursos ainda precisam ser isolados se reaparecerem fora da prévia.
+
+## Próximo teste
+
+Mostrar as duas variantes ao usuário e ajustar a distribuição de nuvens baixas, o contraste e o alinhamento do brilho ao sol da cena. Comparar uma opção com movimento lento e contornos recortados sem devolver o aspecto repetitivo do atlas nem acrescentar passes caros. Medir em Android e iPhone físicos: tempo de quadro, memória de textura, aquecimento e aparência com brilho de tela real. Manter o panorama como variante até essa validação.
