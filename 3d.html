@@ -1,0 +1,268 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Vinícius Fernandes · galeria 3D</title>
+<meta name="claude:search" content="Galeria 3D navegável de um artista: um salão circular com esculturas digitais em pedestais de um lado e pinturas penduradas do outro. O visitante toca no nome de uma obra ou nela mesma e a câmera voa até lá; arrastando, gira em volta. Lembra uma exposição virtual ou um museu em WebGL, num cubo branco limpo com detalhes em vermelho.">
+<meta name="theme-color" content="#ecebe8">
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,100..900&family=Hanken+Grotesk:wght@300;400;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: clean, de cubo branco de museu; o vermelho do site leve fica só como fio e acento.
+   IDEA: um pavilhão de exposição redondo com duas alas, escultura e pintura, que se olham.
+   PICTURE: a cena 3D ocupa a tela toda; a interface é só uma legenda de parede e uma trilha de nomes.
+   COLOUR and TYPE: branco e cinza-claro, texto quase preto, acento #b41414; Archivo largo nos títulos, Hanken Grotesk no texto.
+   LAYOUT: cena em tela cheia; legenda no canto inferior esquerdo (folha de baixo no celular); trilha de obras rolável embaixo. */
+:root{color-scheme:light;--bg:#ecebe8;--red:#b41414;--ink:#141010;--muted:rgba(20,16,16,.66);--line:rgba(20,16,16,.18);--card:rgba(255,255,255,.86);--sab:env(safe-area-inset-bottom,0px)}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:16px/1.5 "Hanken Grotesk",system-ui,sans-serif;overflow:hidden;-webkit-tap-highlight-color:transparent}
+canvas{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;outline:none}
+a{color:inherit}
+button{font:inherit;color:inherit}
+.top{position:fixed;top:0;left:0;right:0;display:flex;align-items:center;gap:12px;padding:max(14px,env(safe-area-inset-top,0px)) max(16px,env(safe-area-inset-right,0px)) 14px max(16px,env(safe-area-inset-left,0px));pointer-events:none}
+.top>*{pointer-events:auto}
+.marca{font:800 clamp(18px,2.4vw,26px)/1 Archivo,sans-serif;font-stretch:125%;text-decoration:none;letter-spacing:.01em}
+.tag{font-size:13px;border:1px solid var(--line);border-radius:99px;padding:3px 10px;color:var(--muted)}
+.sp{flex:1}
+.leve{font-size:14px;text-decoration:none;border-bottom:1px solid var(--line);padding:10px 0}
+.leve:hover,.leve:focus-visible{border-color:var(--ink)}
+#info{position:fixed;left:max(16px,env(safe-area-inset-left,0px));bottom:calc(92px + var(--sab));width:min(400px,calc(100% - 32px));background:var(--card);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);border-left:3px solid var(--red);box-shadow:0 8px 30px rgba(0,0,0,.08);padding:16px 18px 14px;transition:transform .3s,opacity .3s}
+#info small{display:block;font-size:13px;color:var(--muted)}
+#info h1{font:800 clamp(26px,3.4vw,40px)/1.02 Archivo,sans-serif;font-stretch:118%;margin:4px 0 6px;text-wrap:balance}
+#info .sub{margin:0 0 8px;font-weight:600;font-size:15px}
+#info .tx{margin:0;color:var(--muted);font-size:15px}
+#info .st{margin:8px 0 0;font-size:13px;color:var(--red);min-height:1em}
+.acoes{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.btn{display:inline-flex;align-items:center;min-height:44px;padding:0 16px;background:var(--ink);color:#fff;text-decoration:none;font-weight:600;font-size:15px;border:0;cursor:pointer}
+.btn.alt{background:transparent;color:var(--ink);border:1px solid var(--line)}
+.btn:focus-visible,.chip:focus-visible,.seta:focus-visible,#recolher:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+#recolher{position:absolute;top:6px;right:6px;width:44px;height:44px;border:0;background:none;cursor:pointer;font-size:20px;line-height:1}
+#info.fechado{transform:translateY(calc(100% - 52px))}
+#info.fechado .tx,#info.fechado .acoes,#info.fechado .sub{visibility:hidden}
+nav.trilha{position:fixed;left:0;right:0;bottom:0;display:flex;align-items:center;gap:6px;padding:10px max(10px,env(safe-area-inset-right,0px)) calc(12px + var(--sab)) max(10px,env(safe-area-inset-left,0px));background:linear-gradient(rgba(236,235,232,0),rgba(236,235,232,.95) 45%)}
+.seta{flex:none;width:44px;height:44px;border:1px solid var(--line);background:#fff;font-size:22px;cursor:pointer}
+.chips{flex:1;display:flex;gap:6px;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;padding:2px}
+.chips::-webkit-scrollbar{display:none}
+.grupo{flex:none;align-self:center;font:700 12px/1 Archivo,sans-serif;font-stretch:125%;color:var(--red);padding:0 4px 0 8px;text-transform:uppercase;letter-spacing:.06em}
+.chip{flex:none;scroll-snap-align:start;min-height:44px;padding:0 14px;border:1px solid var(--line);background:#fff;cursor:pointer;font-size:15px;white-space:nowrap}
+.chip[aria-current="true"]{background:var(--ink);color:#fff;border-color:var(--ink);font-weight:600}
+#dica{position:fixed;right:max(16px,env(safe-area-inset-right,0px));bottom:calc(84px + var(--sab));margin:0;font-size:13px;color:var(--muted);text-align:right;pointer-events:none}
+#carga{position:fixed;inset:0;display:grid;place-content:center;gap:14px;text-align:center;background:var(--bg);transition:opacity .5s}
+#carga b{font:800 clamp(30px,7vw,64px)/1 Archivo,sans-serif;font-stretch:125%}
+#carga p{margin:0;color:var(--muted)}
+#carga.saiu{opacity:0;pointer-events:none}
+@media (max-width:640px){
+ #info{left:0;right:0;width:auto;bottom:calc(68px + var(--sab));border-left:0;border-top:3px solid var(--red);padding:12px 16px 12px}
+ #info .tx{font-size:14px;max-height:30vh;overflow:auto}
+ #dica{display:none}
+ .tag{display:none}
+}
+@media (prefers-reduced-motion:reduce){#info,#carga{transition:none}}
+</style>
+</head>
+<body>
+<canvas id="c" tabindex="0" aria-label="Salão 3D com as obras. Use as setas do teclado ou a trilha embaixo para ir de uma obra a outra."></canvas>
+<header class="top">
+ <a class="marca" href="https://vi-vini.github.io/viniverso.github.io/">VINÍCIUS FERNANDES</a>
+ <span class="tag">galeria 3D · protótipo</span>
+ <span class="sp"></span>
+ <a class="leve" href="https://vi-vini.github.io/viniverso.github.io/">Versão leve</a>
+</header>
+<section id="info" aria-live="polite">
+ <button id="recolher" type="button" aria-expanded="true" aria-label="Recolher legenda">▾</button>
+ <small id="ik">Galeria</small>
+ <h1 id="it">Entrando no salão</h1>
+ <p class="sub" id="is"></p>
+ <p class="tx" id="itx"></p>
+ <div class="acoes" id="ia"></div>
+ <p class="st" id="ist"></p>
+</section>
+<p id="dica">Arraste para girar em volta · setas para trocar de obra</p>
+<nav class="trilha" aria-label="Obras">
+ <button class="seta" id="ant" type="button" aria-label="Obra anterior">‹</button>
+ <div class="chips" id="chips"></div>
+ <button class="seta" id="prox" type="button" aria-label="Próxima obra">›</button>
+</nav>
+<div id="carga"><b>VINÍCIUS FERNANDES</b><p id="cargatx">Abrindo a galeria…</p></div>
+
+<script type="module">
+{
+const SITE="https://vi-vini.github.io/viniverso.github.io/";
+// tipo esc = escultura/modelo 3D, pin = pintura. loja = id do item na loja do site leve; ver = id do modelo no visualizador.
+const OBRAS=[
+ {id:"leviathan",tipo:"esc",t:"Leviathan",s:"Modelo 3D · pintura do ZBrush · 8 peças de impressão",x:"Feito no Maya e pintado no ZBrush. A criatura junta base com onda, garra de caranguejo, peixe-espada, cabeça e tentáculos.",glb:"modelos/leviathan-pbr-1k.glb.wasm",h:2.1,loja:"leviathan",ver:"leviathan"},
+ {id:"fury",tipo:"esc",t:"The Fury",s:"Personagem para jogos · PBR",x:"Personagem de jogo finalizado no Unreal Engine 5: armadura com braços diabólicos, pelos em cards e oito conjuntos de texturas PBR pintados no Substance Painter.",glb:"modelos/fury-pbr-1k.glb.wasm",h:2.3,loja:"fury-3d",ver:"fury",anima:true},
+ {id:"escultura-cav",tipo:"esc",t:"Escultura anatômica",s:"Modelo digital · polipintura do ZBrush",x:"Figura esculpida e pintada digitalmente no ZBrush.",glb:"modelos/escultura-cav-leve.glb.wasm",h:2,loja:"escultura-cav",ver:"escultura-cav"},
+ {id:"felipe-camarao",tipo:"esc",t:"Felipe Camarão",s:"Escultura impressa · PLA bege",x:"PLA, 25×10×10 cm. Parte do trabalho de conclusão de curso sobre Felipe Camarão em realidade virtual.",glb:"modelos/felipe-camarao-pbr-1k.glb.wasm",h:1.9,cor:[0xc89770,0,.5],loja:"felipe-print",ver:"felipe-camarao"},
+ {id:"felipe-clara",tipo:"esc",t:"Felipe e Clara Camarão",s:"As Cartas · PLA cor cobre",x:"Capa do TCC Quatro momentos da vida de Felipe Camarão, impressa em PLA cor cobre.",glb:"modelos/felipe-clara-pbr-1k.glb.wasm",h:1.9,cor:[0xa8643a,.55,.38],loja:"felipe-clara",ver:"felipe-clara"},
+ {id:"clara-camarao",tipo:"esc",t:"Clara Camarão",s:"Escultura impressa · 10 peças",x:"Escultura de Clara Camarão impressa em PLA vermelho acetinado, montada a partir de dez peças.",glb:"modelos/clara-camarao.glb",h:1.9,cor:[0xa60935,0,.34],loja:"clara-print",ver:"clara-camarao"},
+ {id:"risoflora",tipo:"pin",t:"Risoflora",s:"Acrílico e óleo sobre tela · 170×150 cm · 2022",x:"Da série Doce Risoflora, que virou exposição individual no Seburubu em 2023. Corpo e ambiente em camadas de laranja, azul e verde.",img:"img/risoflora.jpg",h:2.6,loja:"risoflora"},
+ {id:"deriva",tipo:"pin",t:"Deriva Situada",s:"Acrílico e óleo sobre linho · 60×36 cm · 2023",x:"Um mapa urbano em preto e vermelho sobre linho: a cidade percorrida vira pintura.",img:"img/deriva.jpg",h:2.1,loja:"deriva"},
+ {id:"lavoura",tipo:"pin",t:"Lavoura",s:"Gravura · 14,8×21 cm",x:"Gravura em linóleo, nanquim, acrílica e giz sobre papel, da série Pendendo dos Ossos.",img:"img/lavoura.jpg",h:1.6,loja:"lavoura"}
+];
+const R=7.2,PED=.9,$=id=>document.getElementById(id);
+const TOQUE=matchMedia("(pointer: coarse)").matches,CALMO=matchMedia("(prefers-reduced-motion: reduce)").matches;
+// ângulos: esculturas numa metade do salão, pinturas na outra, uma de frente para a outra
+const esc=OBRAS.filter(o=>o.tipo==="esc"),pin=OBRAS.filter(o=>o.tipo==="pin");
+esc.forEach((o,i)=>o.a=Math.PI+(i-(esc.length-1)/2)*.42);
+pin.forEach((o,i)=>o.a=(i-(pin.length-1)/2)*.5);
+
+// trilha de nomes (texto fixo daqui; nada vem de fora)
+const chips=$("chips");
+for(const [g,lista] of [["Escultura",esc],["Pintura",pin]]){
+ const s=document.createElement("span");s.className="grupo";s.textContent=g;chips.append(s);
+ for(const o of lista){const b=document.createElement("button");b.type="button";b.className="chip";b.textContent=o.t;b.dataset.id=o.id;b.onclick=()=>ir(OBRAS.indexOf(o));chips.append(b);o.chip=b}}
+
+let THREE,GLTFLoader,MeshoptDecoder,RoomEnvironment;
+try{
+ [THREE,{GLTFLoader},{MeshoptDecoder},{RoomEnvironment}]=await Promise.all([import("three"),import("three/addons/loaders/GLTFLoader.js"),import("three/addons/libs/meshopt_decoder.module.js"),import("three/addons/environments/RoomEnvironment.js")]);
+}catch(e){$("cargatx").textContent="Não deu para abrir o 3D neste navegador. A versão leve do site funciona em qualquer aparelho.";throw e}
+
+const tela=$("c");
+let r;
+try{r=new THREE.WebGLRenderer({canvas:tela,antialias:!TOQUE||devicePixelRatio<2,powerPreference:"high-performance"})}
+catch(e){$("cargatx").textContent="Este aparelho não abriu o 3D. A versão leve do site funciona em qualquer aparelho.";throw e}
+r.setPixelRatio(Math.min(devicePixelRatio,TOQUE?1.5:2));
+r.toneMapping=THREE.ACESFilmicToneMapping;r.toneMappingExposure=1.05;r.outputColorSpace=THREE.SRGBColorSpace;
+const cena=new THREE.Scene();
+const corEsc=new THREE.Color(0xecebe8),corPin=new THREE.Color(0xefe9df);
+cena.background=corEsc.clone();cena.fog=new THREE.Fog(cena.background,16,34);
+const pmrem=new THREE.PMREMGenerator(r);cena.environment=pmrem.fromScene(new RoomEnvironment(),.04).texture;cena.environmentIntensity=.55;
+cena.add(new THREE.HemisphereLight(0xffffff,0xd8d4cc,1.1));
+const sol=new THREE.DirectionalLight(0xffffff,1.6);sol.position.set(3,9,4);cena.add(sol);
+const cam=new THREE.PerspectiveCamera(50,1,.05,80);
+
+// ---- salão: piso em duas metades (escultura vermelha, pintura cor de linho), anel e parede curva das pinturas
+const dir=a=>new THREE.Vector3(Math.sin(a),0,Math.cos(a));
+const piso=(ini,cor)=>{const m=new THREE.Mesh(new THREE.CircleGeometry(11,64,ini,Math.PI),new THREE.MeshStandardMaterial({color:cor,roughness:.85}));m.rotation.x=-Math.PI/2;cena.add(m)};
+piso(0,0xf4f3f1);piso(Math.PI,0xe8dfd0); // depois de girar o disco, a metade de 0 a π fica do lado das esculturas
+const anel=(raio,cor)=>{const m=new THREE.Mesh(new THREE.RingGeometry(raio,raio+.04,128),new THREE.MeshBasicMaterial({color:cor}));m.rotation.x=-Math.PI/2;m.position.y=.005;cena.add(m)};
+anel(R+1.6,0xb41414);anel(2.2,0xc9c4bc);
+{const comp=(pin.length-1)*.5+1.1;const g=new THREE.CylinderGeometry(R+.35,R+.35,4.2,48,1,true,-comp/2,comp);
+ const p=new THREE.Mesh(g,new THREE.MeshStandardMaterial({color:0xfbfaf8,roughness:.95,side:THREE.BackSide}));p.position.y=2.1;cena.add(p)}
+// sombra de contato barata: um disco com degradê radial
+const sombraTex=(()=>{const c=document.createElement("canvas");c.width=c.height=64;const x=c.getContext("2d");const g=x.createRadialGradient(32,32,0,32,32,32);g.addColorStop(0,"rgba(0,0,0,.28)");g.addColorStop(1,"rgba(0,0,0,0)");x.fillStyle=g;x.fillRect(0,0,64,64);return new THREE.CanvasTexture(c)})();
+const alvos=[]; // malhas clicáveis, com userData.i
+const matPed=new THREE.MeshStandardMaterial({color:0xffffff,roughness:.55});
+OBRAS.forEach((o,i)=>{
+ const g=new THREE.Group();g.position.copy(dir(o.a).multiplyScalar(R));g.rotation.y=o.a+Math.PI;cena.add(g);o.g=g;
+ if(o.tipo==="esc"){
+  const s=new THREE.Mesh(new THREE.PlaneGeometry(2.4,2.4),new THREE.MeshBasicMaterial({map:sombraTex,transparent:true,depthWrite:false}));s.rotation.x=-Math.PI/2;s.position.y=.01;g.add(s);
+  const ped=new THREE.Mesh(new THREE.CylinderGeometry(.62,.68,PED,40),matPed);ped.position.y=PED/2;ped.userData.i=i;g.add(ped);alvos.push(ped);
+  const espera=new THREE.Mesh(new THREE.IcosahedronGeometry(.32,1),new THREE.MeshBasicMaterial({color:0xb41414,wireframe:true}));espera.position.y=PED+.6;g.add(espera);o.espera=espera;
+  o.centro=new THREE.Vector3(0,PED+o.h*.5,0);
+ }else{
+  g.position.copy(dir(o.a).multiplyScalar(R+.1));
+  o.centro=new THREE.Vector3(0,1.75,0);
+  const placa=new THREE.Mesh(new THREE.PlaneGeometry(1,1),new THREE.MeshStandardMaterial({color:0x1c1816,roughness:.9}));placa.position.copy(o.centro);placa.userData.i=i;g.add(placa);alvos.push(placa);o.placa=placa;
+ }
+});
+const centroMundo=o=>o.g.localToWorld(o.centro.clone());
+
+// ---- carga sob demanda: só a obra visitada e as vizinhas
+const loader=new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
+const texLoader=new THREE.TextureLoader();
+const mixers=[];
+function carregar(i){
+ const o=OBRAS[i];if(!o||o.pronto)return o?.pronto;
+ o.pronto=new Promise((ok,falha)=>{
+  if(o.tipo==="pin"){texLoader.load(o.img,t=>{t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=Math.min(4,r.capabilities.getMaxAnisotropy());
+   const asp=t.image.width/t.image.height,h=o.h,w=h*asp;
+   o.placa.scale.set(w+.16,h+.16,1);o.placa.position.z=.01;
+   const tela=new THREE.Mesh(new THREE.PlaneGeometry(w,h),new THREE.MeshStandardMaterial({map:t,roughness:.75}));tela.position.copy(o.centro);tela.position.z=.03;tela.userData.i=i;o.g.add(tela);alvos.push(tela);
+   const luz=new THREE.SpotLight(0xfff4e6,5,7,.42,.6,1.4);luz.position.set(0,4.1,1.6);luz.target=tela;o.g.add(luz);
+   ok()},undefined,falha);return}
+  loader.load(o.glb,gl=>{
+   const raiz=gl.scene;
+   if(o.cor){const m=new THREE.MeshStandardMaterial({color:o.cor[0],metalness:o.cor[1],roughness:o.cor[2]});raiz.traverse(n=>{if(n.isMesh)n.material=m})}
+   raiz.traverse(n=>{if(n.isMesh){n.userData.i=i;alvos.push(n);if(n.isSkinnedMesh)n.frustumCulled=false}});
+   const cx=new THREE.Box3().setFromObject(raiz),tam=cx.getSize(new THREE.Vector3()),c=cx.getCenter(new THREE.Vector3());
+   const k=o.h/tam.y;raiz.scale.setScalar(k);raiz.position.set(-c.x*k,PED-cx.min.y*k,-c.z*k);
+   o.g.add(raiz);o.g.remove(o.espera);
+   if(o.anima&&gl.animations.length){const mx=new THREE.AnimationMixer(raiz);mx.clipAction(gl.animations[0]).play();mixers.push(mx)}
+   ok()},e=>{if(o===OBRAS[atual]&&e.total)estado(`Carregando o modelo… ${Math.round(e.loaded/e.total*100)}%`)},falha);
+ });
+ o.pronto.catch(()=>{o.pronto=null;if(o===OBRAS[atual])estado("Não deu para carregar esta obra. Toque nela de novo para tentar.")});
+ return o.pronto;
+}
+
+// ---- câmera: fica diante da obra; arrastar gira em volta dela (yaw/pitch), dentro de limites
+const C={a:0,r:R,dist:4,y:1.6,yaw:0,pitch:.08};
+let atual=-1,voo=null;
+const distDe=o=>o.tipo==="esc"?(TOQUE&&innerWidth<innerHeight?4.6:3.7):(TOQUE&&innerWidth<innerHeight?4.2:3.3)*(o.h/2.2)+.6;
+function posCamera(){
+ const ty=C.y;
+ const alvo=dir(C.a).multiplyScalar(C.r);alvo.y=ty;
+ const para=dir(C.a+Math.PI+C.yaw).multiplyScalar(C.dist*Math.cos(C.pitch));
+ cam.position.set(alvo.x+para.x,ty+C.dist*Math.sin(C.pitch)+.15,alvo.z+para.z);cam.lookAt(alvo);
+ // o fundo muda de tom conforme a ala onde a câmera está
+ const t=(1-Math.cos(Math.atan2(cam.position.x,cam.position.z)))/2;cena.background.copy(corPin).lerp(corEsc,t);cena.fog.color.copy(cena.background);
+}
+function ir(i,deHash){
+ i=(i+OBRAS.length)%OBRAS.length;const o=OBRAS[i];
+ if(i===atual){if(!o.pronto)carregar(i);return}
+ atual=i;legenda(o);
+ OBRAS.forEach(x=>x.chip.setAttribute("aria-current",String(x===o)));o.chip.scrollIntoView({block:"nearest",inline:"center",behavior:CALMO?"auto":"smooth"});
+ if(!deHash&&location.hash!=="#"+o.id){try{history.replaceState(null,"","#"+o.id)}catch(e){}}
+ let da=o.a-C.a;da=Math.atan2(Math.sin(da),Math.cos(da));
+ voo={t:0,dur:CALMO?0:Math.min(2.2,.9+Math.abs(da)*.5),de:{...C},para:{a:C.a+da,r:o.tipo==="pin"?R+.1:R,dist:distDe(o),y:centroMundo(o).y,yaw:0,pitch:o.tipo==="esc"?.12:.02},sobe:Math.abs(da)>.6?2.2:.4};
+ const p=carregar(i);estado("");
+ Promise.resolve(p).then(()=>{if(OBRAS[atual]===o)estado("");carregar(i+1);carregar(i-1)},()=>{});
+}
+const ease=t=>t<.5?4*t*t*t:1-Math.pow(-2*t+2,3)/2;
+
+// ---- legenda (tudo como texto, nunca HTML)
+function legenda(o){
+ $("ik").textContent=o.tipo==="esc"?"Escultura · 3D":"Pintura";
+ $("it").textContent=o.t;$("is").textContent=o.s;$("itx").textContent=o.x;
+ const a=$("ia");a.replaceChildren();
+ const link=(txt,href,alt)=>{const e=document.createElement("a");e.className="btn"+(alt?" alt":"");e.href=href;e.textContent=txt;a.append(e)};
+ if(o.ver)link("Abrir no visualizador",SITE+"#modelo-"+o.ver);
+ link("Ver na loja",SITE+"#galeria-"+o.loja,!!o.ver);
+}
+const estado=t=>{$("ist").textContent=t};
+$("recolher").onclick=()=>{const f=$("info").classList.toggle("fechado");$("recolher").textContent=f?"▴":"▾";$("recolher").setAttribute("aria-expanded",String(!f));$("recolher").setAttribute("aria-label",f?"Abrir legenda":"Recolher legenda")};
+$("ant").onclick=()=>ir(atual-1);$("prox").onclick=()=>ir(atual+1);
+addEventListener("keydown",e=>{if(e.target.closest&&e.target.closest("input,textarea"))return;if(e.key==="ArrowRight"){ir(atual+1);e.preventDefault()}else if(e.key==="ArrowLeft"){ir(atual-1);e.preventDefault()}});
+addEventListener("hashchange",()=>{const i=OBRAS.findIndex(o=>"#"+o.id===location.hash);if(i>=0)ir(i,true)});
+
+// ---- arrastar para girar; toque curto numa obra vai até ela
+let arr=null;const ray=new THREE.Raycaster(),ptr=new THREE.Vector2();
+tela.addEventListener("pointerdown",e=>{arr={x:e.clientX,y:e.clientY,x0:e.clientX,y0:e.clientY,id:e.pointerId};tela.setPointerCapture(e.pointerId)});
+tela.addEventListener("pointermove",e=>{if(!arr||e.pointerId!==arr.id)return;const s=TOQUE?.006:.004;
+ const lim=OBRAS[atual]?.tipo==="pin"?.55:1.1;C.yaw=Math.max(-lim,Math.min(lim,C.yaw-(e.clientX-arr.x)*s));C.pitch=Math.max(-.12,Math.min(.6,C.pitch+(e.clientY-arr.y)*s));arr.x=e.clientX;arr.y=e.clientY;if(voo){voo.para.yaw=C.yaw;voo.para.pitch=C.pitch}});
+tela.addEventListener("pointerup",e=>{if(!arr)return;const moveu=Math.hypot(e.clientX-arr.x0,e.clientY-arr.y0);arr=null;if(moveu>8)return;
+ const b=tela.getBoundingClientRect();ptr.set((e.clientX-b.left)/b.width*2-1,-(e.clientY-b.top)/b.height*2+1);ray.setFromCamera(ptr,cam);
+ const h=ray.intersectObjects(alvos,false)[0];if(h&&h.object.userData.i!=null)ir(h.object.userData.i)});
+tela.addEventListener("pointercancel",()=>{arr=null});
+tela.addEventListener("wheel",e=>{e.preventDefault();const o=OBRAS[atual];if(!o)return;const base=distDe(o);C.dist=Math.max(base*.55,Math.min(base*1.6,C.dist*(1+Math.sign(e.deltaY)*.08)));if(voo)voo.para.dist=C.dist},{passive:false});
+
+function tamanho(){const w=innerWidth,h=innerHeight;r.setSize(w,h,false);cam.aspect=w/h;cam.fov=w<h?62:50;cam.updateProjectionMatrix()}
+addEventListener("resize",tamanho);tamanho();
+
+// ---- laço
+const relogio=new THREE.Clock();
+r.setAnimationLoop(()=>{
+ const dt=Math.min(relogio.getDelta(),.05);
+ if(voo){voo.t=voo.dur?Math.min(1,voo.t+dt/voo.dur):1;const k=ease(voo.t);
+  for(const c of ["a","r","y","yaw","pitch"])C[c]=voo.de[c]+(voo.para[c]-voo.de[c])*k;
+  C.dist=voo.de.dist+(voo.para.dist-voo.de.dist)*k+Math.sin(Math.PI*voo.t)*voo.sobe;
+  if(voo.t>=1)voo=null}
+ else if(!arr&&!CALMO){C.yaw*=.995} // volta devagar para a frente da obra
+ for(const o of OBRAS)if(o.espera&&o.espera.parent)o.espera.rotation.y+=dt;
+ for(const m of mixers)m.update(dt);
+ posCamera();r.render(cena,cam);
+});
+
+const inicio=Math.max(0,OBRAS.findIndex(o=>"#"+o.id===location.hash));
+C.a=OBRAS[inicio].a+.9;C.dist=9;C.y=1.8;
+ir(inicio,true);
+carregar(inicio).then(()=>$("carga").classList.add("saiu"),()=>$("carga").classList.add("saiu"));
+setTimeout(()=>$("carga").classList.add("saiu"),8000);
+}
+</script>
+</body>
+</html>
