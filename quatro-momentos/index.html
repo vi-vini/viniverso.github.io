@@ -328,7 +328,7 @@ let DATA=null,ci=-1,ri=0,tR=0,durR=10,playing=true,speeds=[.45,.75,1.5],si=1,rea
 const OCEAN_TRIAL=new URLSearchParams(location.search).get("oceano")==="1";
 const OCEAN_RES=new URLSearchParams(location.search).get("fft")==="256"?256:128;
 const CLOUD_MODE=new URLSearchParams(location.search).get("nuvens");
-const CLOUD_TRIAL=CLOUD_MODE==="1"||CLOUD_MODE==="2"||CLOUD_MODE==="3";
+const CLOUD_TRIAL=CLOUD_MODE==="1"||CLOUD_MODE==="2"||CLOUD_MODE==="3"||CLOUD_MODE==="4";
 let oceanKit=null,oceanError="";
 const mode=$("#jmode"),bGy=$("#jgytoggle"),bPlay=$("#jplay"),bar=$("#jbar"),title=$("#jroute"),bSp=$("#jspeed"),fade=$("#jfade"),card=$("#jcard"),bSom=$("#jsom");
 const setMode=t=>{mode.textContent=t};
@@ -1204,12 +1204,13 @@ function mkMatte(){
   if(gen!==mtGen||!matte){at.dispose();sh.dispose();return}
   NUV.uNT.value=sh;NUV.uNP.value.set(d.P,d.o[0],d.o[1],0);const nv=mkNuvens(d,at);nv.name="nuvens";matte.add(nv);matte.userData.tex=[at,sh]}).catch(e=>console.log("nuvens:",e.message));
  return root}
-// A baía compara o atlas e dois panoramas CC0, sem passes adicionais de sombra.
+// A baía compara o atlas e dois panoramas CC0; o modo 4 move o segundo lentamente.
 function mkNuvensBaia(){
  const gen=++mtGen,root=new THREE.Group();root.name="matte";root.userData.cloudOnly=true;
- if(CLOUD_MODE==="2"||CLOUD_MODE==="3"){
+ if(CLOUD_MODE==="2"||CLOUD_MODE==="3"||CLOUD_MODE==="4"){
   root.userData.photo=true;
-  const photo=CLOUD_MODE==="3"?"jogo/ceu/farm-belfast-puresky-2k.webp":"jogo/ceu/belfast-sunset-puresky-2k.webp";
+  skyU.photoOffset.value=CLOUD_MODE==="2"?-.08:0;
+  const photo=CLOUD_MODE==="3"||CLOUD_MODE==="4"?"jogo/ceu/farm-belfast-puresky-2k.webp":"jogo/ceu/belfast-sunset-puresky-2k.webp";
   new THREE.TextureLoader().loadAsync(photo).then(at=>{
    if(gen!==mtGen||matte!==root){at.dispose();return}
    at.colorSpace=THREE.SRGBColorSpace;at.wrapS=THREE.RepeatWrapping;at.needsUpdate=true;
@@ -1225,10 +1226,10 @@ function mkNuvensBaia(){
   NUV.uNP.value.set(d.P,d.o[0],d.o[1],0);at.anisotropy=2;const nv=mkNuvens(d,at);nv.name="nuvens";root.add(nv);root.userData.tex=[at];
  }).catch(e=>console.warn("nuvens da baía:",e));
  return root}
-function freeMatte(){mtGen++;mtCtx=null;NUV.uNK.value=0;if(!matte)return;skyU.photoMix.value=0;skyU.photoTex.value=cloudFallback;bgScene.remove(matte);matte.traverse(o=>{if(o.isMesh&&o.geometry!==BBG){o.geometry.dispose();if(matte.userData.cloudOnly)o.material.dispose()}});(matte.userData.tex||[]).forEach(t=>t.dispose());if(NUV.uNT.value&&(matte.userData.tex||[]).includes(NUV.uNT.value))NUV.uNT.value=null;matte=null}
+function freeMatte(){mtGen++;mtCtx=null;NUV.uNK.value=0;skyU.photoOffset.value=-.08;if(!matte)return;skyU.photoMix.value=0;skyU.photoTex.value=cloudFallback;bgScene.remove(matte);matte.traverse(o=>{if(o.isMesh&&o.geometry!==BBG){o.geometry.dispose();if(matte.userData.cloudOnly)o.material.dispose()}});(matte.userData.tex||[]).forEach(t=>t.dispose());if(NUV.uNT.value&&(matte.userData.tex||[]).includes(NUV.uNT.value))NUV.uNT.value=null;matte=null}
 function tickMatte(dt){
  if(!matte){NUV.uNK.value=0;return}
- if(matte.userData.photo){NUV.uNK.value=0;return}
+ if(matte.userData.photo){NUV.uNK.value=0;if(CLOUD_MODE==="4")skyU.photoOffset.value=(skyU.photoOffset.value+dt*.00006)%1;return}
  {const W=NUV.uNW.value,P=NUV.uNP.value.x;W.addScaledVector(MT_WIND,dt*(window.__nuvVel||1));W.x%=P;W.y%=P}
  NUV.uNK.value=matte.userData.cloudOnly?0:window.__nuvK!=null?window.__nuvK:NUV.uNT.value?.72*Math.min(1,Math.max(0,(sunDir.y-.07)/.22))*(1-.6*rainAmt):0;
  const nv=matte.getObjectByName("nuvens");if(nv)nv.userData.tick();
