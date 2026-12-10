@@ -332,7 +332,7 @@ function prepRoute(r){if(r.prep)return;r.prep=1;r.stub=r.comp<1.5;r.dur=r.stub?1
 function showCard(sub,t){$("#jcs").textContent=sub;$("#jct").textContent=t;card.classList.add("on");clearTimeout(showCard.t);showCard.t=setTimeout(()=>card.classList.remove("on"),3000)}
 function labelRoute(){const c=DATA.cenas[ci],r=route();title.textContent=c.sub.replace("Cena ","")+"."+(ri+1)+" · "+r.nome;$("#jsub").textContent=c.sub+" · "+c.titulo;document.querySelectorAll("#jcenas button").forEach((b,i)=>b.setAttribute("aria-current",String(i===ci)))}
 function startRoute(i,fresh){const c=DATA.cenas[ci];ri=(i+c.rotas.length)%c.rotas.length;const r=c.rotas[ri];prepRoute(r);tR=0;durR=r.dur;if(fresh){dragYaw=0;dragPitch=0}
- setObj();holdT=caju?(ci===0&&ri===1?NUCLEO1_PAUSA:PAUSA_CAJU):0;colheitaRota();if(!holdT)foc=0;gid=null;grabbed=false;if(MONTA_ATIVA&&ci===0&&ri===0)montaStart();else montaStop();bandejaStop();labelRoute();hdsUpdate();request()}
+ setObj();holdT=caju?(ci===0&&ri===1?NUCLEO1_PAUSA:PAUSA_CAJU):0;colheitaRota();fermRota();if(!holdT)foc=0;gid=null;grabbed=false;if(MONTA_ATIVA&&ci===0&&ri===0)montaStart();else montaStop();bandejaStop();labelRoute();hdsUpdate();request()}
 let fading=false;
 function goRoute(i){if(fading||busy)return;if(i>=DATA.cenas[ci].rotas.length){return goScene((ci+1)%DATA.cenas.length,0)}if(i<0){return startRoute(DATA.cenas[ci].rotas.length-1,true)}
  fading=true;fade.classList.remove("off");setTimeout(()=>{startRoute(i,true);fade.classList.add("off");setTimeout(()=>{fading=false},650)},620)}
@@ -370,14 +370,14 @@ bSom.onclick=()=>{somOn=!somOn;bSom.setAttribute("aria-pressed",String(somOn));b
 let pid=null,px=0,py=0;
 function poke(){idleT=0;host.classList.remove("idle")}
 canvas.addEventListener("pointerdown",e=>{poke();
- if(montaDown(e)||bandejaDown(e)||colheitaDown(e))return;
+ if(montaDown(e)||bandejaDown(e)||colheitaDown(e)||fermDown(e))return;
  if(holdT>0&&objOn()&&hitCaju(e)){gid=e.pointerId;grabbed=true;if(caju.userData.onGrab)caju.userData.onGrab();gx=e.clientX;gy=e.clientY;cvx=cvy=0;canvas.classList.add("grab");try{canvas.setPointerCapture(gid)}catch(_){}request();return}
  pid=e.pointerId;px=e.clientX;py=e.clientY;try{canvas.setPointerCapture(pid)}catch(_){}});
 canvas.addEventListener("pointermove",e=>{
- if(montaMove(e)||bandejaMove(e))return;
+ if(montaMove(e)||bandejaMove(e)||fermMove(e))return;
  if(e.pointerId===gid){const dx=e.clientX-gx,dy=e.clientY-gy;gx=e.clientX;gy=e.clientY;spinCaju(dx*.011,dy*.011);cvx=dx*.011;cvy=dy*.011;request();return}
  if(e.pointerId!==pid)return;const k=.0045*(camera.fov/70);dragYaw+=(e.clientX-px)*k;if(!gyro)dragPitch=Math.max(-1.3,Math.min(1.3,dragPitch+(e.clientY-py)*k));px=e.clientX;py=e.clientY;request()});
-const up=e=>{montaUp(e);if(bandejaUp(e))grabbed=false;if(e.pointerId===pid)pid=null;if(e.pointerId===gid){gid=null;canvas.classList.remove("grab")}};canvas.addEventListener("pointerup",up);canvas.addEventListener("pointercancel",up);
+const up=e=>{montaUp(e);fermUp(e);if(bandejaUp(e))grabbed=false;if(e.pointerId===pid)pid=null;if(e.pointerId===gid){gid=null;canvas.classList.remove("grab")}};canvas.addEventListener("pointerup",up);canvas.addEventListener("pointercancel",up);
 addEventListener("keydown",poke);host.addEventListener("pointermove",()=>{if(host.classList.contains("idle"))poke()});
 function request(){if(active&&ready&&!raf)raf=requestAnimationFrame(tick)}
 function tick(t){raf=0;if(!ready)return;const dt=Math.min(.1,(t-lastT)/1000||.016);T+=dt;
@@ -385,9 +385,9 @@ function tick(t){raf=0;if(!ready)return;const dt=Math.min(.1,(t-lastT)/1000||.01
  const r=route();
  if(playing&&started&&r&&!fading&&!busy){if(holdT>0){if(gid===null&&MONTA.st!==1&&!(MONTA.want&&MONTA.st===0)&&!(BAND.drag&&BAND.drag.c))holdT=Math.max(0,holdT-dt)}else{tR+=speeds[si]*dt;if(tR>=durR){if(BAND_ATIVA&&ci===0&&ri===0&&BAND.st===0&&bandejaStart()){}else goRoute(ri+1)}}}
  foc+=((holdT>0&&objOn()?1:0)-foc)*Math.min(1,dt*(holdT>0?2.2:1.6));
- tickCaju(dt);tickColheita(dt);tickMonta(dt);tickBandeja(dt);tickRain(dt);tickVida(dt);tickFum(dt);tickAldeia(dt);tickFrota();tickAves(dt);
+ tickCaju(dt);tickColheita(dt);tickFerm(dt);tickMonta(dt);tickBandeja(dt);tickRain(dt);tickVida(dt);tickFum(dt);tickAldeia(dt);tickFrota();tickAves(dt);
  bar.style.width=(Math.min(1,tR/durR)*100).toFixed(1)+"%";
- windU.uTime.value=T;tickSky(dt);applyCam();aimSun();updateTrees();updateOcc();tickMatte(dt);hdsTick(dt);syncBg();renderer.info.reset();renderer.render(bgScene,bgCam);renderer.autoClear=false;renderer.clearDepth();renderer.render(scene,camera);renderer.autoClear=true;if((caju&&caju.userData.float&&caju.visible)||(MONTA.G&&MONTA.G.visible)||(BAND.G&&BAND.G.visible)||(COLH.G&&COLH.G.visible)||COLH.voando.length){objKey.position.copy(camera.position).add(_ok.set(-1.2,1.6,.6).applyQuaternion(camera.quaternion));renderer.autoClear=false;renderer.clearDepth();renderer.render(objScene,camera);renderer.autoClear=true}
+ windU.uTime.value=T;tickSky(dt);applyCam();aimSun();updateTrees();updateOcc();tickMatte(dt);hdsTick(dt);syncBg();renderer.info.reset();renderer.render(bgScene,bgCam);renderer.autoClear=false;renderer.clearDepth();renderer.render(scene,camera);renderer.autoClear=true;if((caju&&caju.userData.float&&caju.visible)||(MONTA.G&&MONTA.G.visible)||(BAND.G&&BAND.G.visible)||(COLH.G&&COLH.G.visible)||COLH.voando.length||FERM.vis){objKey.position.copy(camera.position).add(_ok.set(-1.2,1.6,.6).applyQuaternion(camera.quaternion));renderer.autoClear=false;renderer.clearDepth();renderer.render(objScene,camera);renderer.autoClear=true}
  if(lastT&&t-lastT<250){if(t-lastT>38){if(++slow>=30){slow=0;if(sun.castShadow){sun.castShadow=false;renderer.shadowMap.enabled=false;scene.traverse(o=>{if(o.material)o.material.needsUpdate=true})}else if(pr>.75){pr=Math.max(.75,pr-.25);renderer.setPixelRatio(pr);size()}}}else slow=Math.max(0,slow-1)}
  lastT=t;request()}
 function size(){const r=host.getBoundingClientRect();if(r.width<2||r.height<2)return;renderer.setSize(Math.round(r.width),Math.round(r.height),false);camera.aspect=r.width/r.height;camera.fov=camera.aspect<1?82:68;camera.updateProjectionMatrix();if(MONTA.st===1)montaLayout(false);if(BAND.st===1)bandejaFit();request()}
@@ -1774,6 +1774,106 @@ function tickColheita(dt){
   else if(COLH.na>0){t=resta?"Na cesta: "+COLH.na+" de "+COLH_N:"Cesta cheia!";sm=resta?"Continue tocando nos cajus":""}}
  if(t){const k=t+"|"+sm;if(k!==hintTxt){hintTxt=k;h.replaceChildren(document.createTextNode(t));if(sm){const s2=document.createElement("small");s2.textContent=sm;h.append(s2)}h.classList.add("on")}}
  else if(hintTxt){hintTxt="";h.classList.remove("on")}}
+// ---------- núcleo 4 (Fermentação e preparo do cauim): mexer o caldo no pote de barro com a colher de pau grande ----------
+// Arraste o dedo (ou o mouse) em círculos: a colher gira dentro do pote, o caldo forma redemoinho e espuma, e as bolhas e o
+// borbulhar crescem com a força do movimento. Depois de FERM_VOLTAS voltas o caldo clareia (virou cauim) e a viagem continua.
+// Com ?ferm=0 volta o objeto flutuante antigo.
+const FERM_VOLTAS=3,FERM_ATIVA=!/[?&]ferm=0/.test(location.search);
+const FERM={st:0,dono:false,G:null,piv:null,liq:null,U:null,bol:[],ang:0,acc:0,om:0,w:0,mex:false,pa:null,fim:0,cs:1,hw:1,hh:1,D:1.6,som:null,vis:false,toc:0};
+const _fv=new THREE.Vector3(),_fv2=new THREE.Vector3(),_fq=new THREE.Quaternion();
+function fermAtiva(){return FERM_ATIVA&&ci===0&&ri===3}
+let fermRuido=null;
+function fermAud(){if(!somOn)return null;try{audioC=audioC||new (window.AudioContext||window.webkitAudioContext)();if(audioC.state==="suspended")audioC.resume();
+ if(!fermRuido){const a=audioC,b=a.createBuffer(1,a.sampleRate*2,a.sampleRate),d=b.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1;fermRuido=b}return audioC}catch(_){return null}}
+function fermBolha(f,v){ // bolha que estoura: tom que sobe rápido (som clássico de bolha d'água) + um "glub" grave
+ const a=fermAud();if(!a)return;const t=a.currentTime,o=a.createOscillator(),g=a.createGain(),d=.05+Math.random()*.07;o.type="sine";
+ o.frequency.setValueAtTime(f,t);o.frequency.exponentialRampToValueAtTime(f*(2.2+Math.random()),t+d);g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(v,t+.006);g.gain.exponentialRampToValueAtTime(.0001,t+d+.03);
+ o.connect(g).connect(a.destination);o.start(t);o.stop(t+d+.05)}
+function fermToc(){ // a colher de pau bate na borda de barro
+ const a=fermAud();if(!a)return;const t=a.currentTime,o=a.createOscillator(),g=a.createGain();o.type="triangle";o.frequency.setValueAtTime(310+Math.random()*40,t);o.frequency.exponentialRampToValueAtTime(180,t+.06);
+ g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(.18,t+.003);g.gain.exponentialRampToValueAtTime(.0001,t+.12);o.connect(g).connect(a.destination);o.start(t);o.stop(t+.14)}
+function fermSomOn(){ // fervilhar contínuo (ruído grave) + marulho do caldo que segue a força da mexida
+ const a=fermAud();if(!a||FERM.som)return;const mk=(tipo,f,q)=>{const s=a.createBufferSource();s.buffer=fermRuido;s.loop=true;const fl=a.createBiquadFilter();fl.type=tipo;fl.frequency.value=f;fl.Q.value=q;const g=a.createGain();g.gain.value=.0001;s.connect(fl).connect(g).connect(a.destination);s.start(0,Math.random()*1.5);return{s,fl,g}};
+ FERM.som={fer:mk("lowpass",260,.7),mar:mk("bandpass",420,1.1)}}
+function fermSomOff(){const S=FERM.som;if(!S)return;FERM.som=null;try{const t=audioC.currentTime;for(const k of ["fer","mar"]){S[k].g.gain.setTargetAtTime(.0001,t,.08);S[k].s.stop(t+.5)}}catch(_){}}
+function mkPote(){
+ // pote de barro (talha) com faixa de engobo claro e pintura em linhas vermelhas e pretas; caldo dentro; colher de pau grande
+ const G=new THREE.Group(),prof=[[0,0],[.12,.005],[.2,.04],[.27,.12],[.3,.22],[.29,.31],[.26,.38],[.245,.42],[.255,.45],[.27,.46]].map(([r,y])=>new THREE.Vector2(r,y));
+ const tex=canvasTex(512,128,(g,w,h)=>{g.fillStyle="#9a4a24";g.fillRect(0,0,w,h);g.fillStyle="#e9dcc4";g.fillRect(0,h*.3,w,h*.42);
+  for(let k=0;k<2;k++){g.strokeStyle=k?"#2a160c":"#8e1f14";g.lineWidth=k?3:5;g.beginPath();for(let x=0;x<=w;x+=4){const y=h*(.51+(k?.09:-.09))+Math.sin(x/w*Math.PI*12+k*1.6)*h*.07;x?g.lineTo(x,y):g.moveTo(x,y)}g.stroke()}
+  g.fillStyle="#2a160c";g.fillRect(0,h*.3,w,3);g.fillRect(0,h*.72-3,w,3);for(let i=0;i<6000;i++){g.fillStyle=`rgba(${Math.random()<.5?"40,20,10":"255,240,220"},${Math.random()*.08})`;g.fillRect(Math.random()*w,Math.random()*h,2,2)}});
+ tex.wrapS=THREE.RepeatWrapping;
+ const fora=new THREE.Mesh(new THREE.LatheGeometry(prof,56),new THREE.MeshStandardMaterial({map:tex,roughness:.92,metalness:0,side:THREE.DoubleSide}));
+ const dentro=new THREE.Mesh(new THREE.LatheGeometry(prof.map(v=>new THREE.Vector2(v.x*.94,v.y+.004)),56),new THREE.MeshStandardMaterial({color:new THREE.Color().setRGB(.3,.14,.07,THREE.SRGBColorSpace),roughness:1,side:THREE.BackSide}));
+ G.add(dentro,fora);
+ // caldo: anel subdividido para o redemoinho afundar no centro; cor, espuma e giro no shader
+ const U={uAng:{value:0},uOm:{value:0},uProg:{value:0},uT:{value:0}};
+ const lg=new THREE.RingGeometry(.0005,.262,64,14);lg.rotateX(-Math.PI/2);
+ const liq=new THREE.Mesh(lg,new THREE.ShaderMaterial({uniforms:U,
+  vertexShader:`uniform float uOm,uT;varying vec2 vP;varying float vD;void main(){vec3 p=position;vP=p.xz/.262;float r=length(vP);
+   float d=-.055*uOm*pow(max(0.,1.-r*r),2.)+.004*sin(r*20.-uT*3.)*(.3+uOm);p.y+=d;vD=d;gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.);}`,
+  fragmentShader:`uniform float uAng,uOm,uProg,uT;varying vec2 vP;varying float vD;
+   float h(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
+   float n(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+1.),f.x),f.y);}
+   void main(){float r=length(vP),a=atan(vP.y,vP.x)-uAng-(1.-r)*uOm*4.;vec2 q=vec2(cos(a),sin(a))*r;
+    float st=n(q*7.+vec2(uT*.2,0.))*.6+n(q*17.)*.4;float esp=smoothstep(.62,.85,st)*(.25+.75*uOm)+smoothstep(.82,1.,r)*(.35+uProg*.4);
+    vec3 suco=vec3(.93,.46,.07),cauim=vec3(.86,.72,.45),c=mix(suco,cauim,uProg)*(.78+.3*st);c+=vec3(.05,.03,0)*sin(a*3.+r*12.);
+    c=mix(c,vec3(.98,.94,.84),clamp(esp,0.,.85));c*=1.+vD*6.;c+=pow(max(0.,1.-length(vP-vec2(-.35,-.4))*1.8),6.)*.35;
+    c*=1.-.35*smoothstep(.9,1.,r);gl_FragColor=vec4(pow(clamp(c,0.,1.),vec3(2.2)),1.);
+    #include <colorspace_fragment>
+   }`}));
+ liq.position.y=.34;G.add(liq);
+ // colher de pau grande: cabo longo e concha; o pivô gira em volta do eixo do pote
+ const wood=new THREE.MeshStandardMaterial({color:new THREE.Color().setRGB(.55,.37,.2,THREE.SRGBColorSpace),roughness:.85,metalness:0});
+ const piv=new THREE.Group();piv.position.y=.34;G.add(piv);const col=new THREE.Group();col.position.x=.13;col.rotation.z=-.32;piv.add(col);
+ const cabo=new THREE.Mesh(new THREE.CylinderGeometry(.014,.018,.78,10),wood);cabo.position.y=.3;col.add(cabo);
+ const concha=new THREE.Mesh(new THREE.SphereGeometry(1,20,10,0,6.283,Math.PI/2,Math.PI/2),wood);concha.scale.set(.06,.035,.085);concha.position.y=-.06;concha.rotation.x=Math.PI;col.add(concha);
+ const ponta=new THREE.Mesh(new THREE.SphereGeometry(.022,10,8),wood);ponta.position.y=.69;col.add(ponta);
+ // bolhas: esferas pequenas que sobem à superfície, incham e estouram
+ const bm=new THREE.MeshStandardMaterial({color:new THREE.Color().setRGB(.97,.88,.62,THREE.SRGBColorSpace),roughness:.12,metalness:0,transparent:true,opacity:.8}),bg=new THREE.SphereGeometry(.012,10,8),bol=[];
+ for(let i=0;i<22;i++){const m=new THREE.Mesh(bg,bm);m.visible=false;liq.add(m);bol.push({m,t:1,d:1,x:0,z:0,s:1})}
+ G.userData={piv,liq,U,bol,col};return G}
+function fermFit(){const D=1.6,hh=Math.tan(THREE.MathUtils.degToRad(camera.fov/2))*D,hw=hh*camera.aspect;FERM.D=D;FERM.hw=hw;FERM.hh=hh;FERM.cs=Math.min(1.25,hh*.9/.46,hw*.85/.3)}
+function fermPose(dt,snap){const G=FERM.G;if(!G)return;_fv.set(0,-FERM.hh*.78,-FERM.D).applyQuaternion(camera.quaternion).add(camera.position);
+ _fq.setFromAxisAngle(_fv2.set(1,0,0),.78).premultiply(camera.quaternion);const k=snap?1:1-Math.exp(-dt*4);G.position.lerp(_fv,k);G.quaternion.slerp(_fq,k)}
+function fermLimpa(){fermSomOff();if(FERM.G){objScene.remove(FERM.G);FERM.G.traverse(o=>{if(o.isMesh){o.geometry.dispose();o.material.map&&o.material.map.dispose();o.material.dispose()}})}
+ Object.assign(FERM,{st:0,dono:false,G:null,ang:0,acc:0,om:0,w:0,mex:false,pa:null,fim:0,vis:false,toc:0})}
+function fermRota(){fermLimpa();if(!fermAtiva())return;
+ // o objeto flutuante antigo deste núcleo (colher de pau) dá lugar à interação; a legenda dele continua preenchida
+ if(caju&&caju!==cajuTree){objScene.remove(caju);caju.traverse(o=>{if(o.isMesh){o.geometry.dispose();(Array.isArray(o.material)?o.material:[o.material]).forEach(m=>m.dispose())}})}caju=null;
+ holdT=1e6;FERM.dono=true;FERM.st=0;try{FERM.G=mkPote()}catch(e){console.log("pote:",e.message);fermLimpa();holdT=0;return}
+ FERM.G.scale.setScalar(.001);objScene.add(FERM.G);applyCam();fermFit();fermPose(0,true);fermSomOn()}
+function fermCentro(){const G=FERM.G;G.updateMatrixWorld(true);const p=G.userData.liq.getWorldPosition(_fv2).project(camera),r=canvas.getBoundingClientRect();return[r.left+(p.x+1)/2*r.width,r.top+(1-p.y)/2*r.height]}
+function fermDown(e){if(!fermAtiva()||!FERM.dono||FERM.st!==0||!FERM.G)return false;const c=fermCentro();FERM.mex=true;FERM.pa=Math.atan2(e.clientY-c[1],e.clientX-c[0]);FERM.pid=e.pointerId;grabbed=true;
+ try{canvas.setPointerCapture(e.pointerId)}catch(_){}fermAud();poke();request();return true}
+function fermMove(e){if(!FERM.mex||e.pointerId!==FERM.pid)return false;const c=fermCentro(),dx=e.clientX-c[0],dy=e.clientY-c[1];if(dx*dx+dy*dy<64)return true;
+ const a=Math.atan2(dy,dx);let d=a-FERM.pa;d=Math.atan2(Math.sin(d),Math.cos(d));FERM.pa=a;d=Math.max(-.9,Math.min(.9,d));FERM.ang-=d;FERM.acc+=Math.abs(d);FERM.imp=(FERM.imp||0)+Math.abs(d);poke();request();return true}
+function fermUp(e){if(!FERM.mex||(e&&e.pointerId!==FERM.pid))return;FERM.mex=false;grabbed=false}
+function tickFerm(dt){
+ if(!FERM.dono)return;
+ if(!fermAtiva()){fermLimpa();return}
+ const G=FERM.G;if(!G)return;fermFit();fermPose(dt,false);
+ const alvo=FERM.st===0||FERM.fim<3.2?FERM.cs:0;G.scale.setScalar(Math.max(.001,G.scale.x+(alvo-G.scale.x)*Math.min(1,dt*5)));G.visible=G.scale.x>.01;
+ // velocidade angular suavizada: o impulso do dedo neste quadro vira rad/s
+ const om=(FERM.imp||0)/Math.max(dt,1e-3);FERM.imp=0;FERM.om+=(om-FERM.om)*Math.min(1,dt*(om>FERM.om?6:1.6));FERM.w=Math.min(1,FERM.om/7);
+ const u=G.userData,prog=Math.min(1,FERM.acc/(FERM_VOLTAS*6.283));u.piv.rotation.y=FERM.ang;u.col.rotation.x=Math.sin(T*2.3)*.03+FERM.w*.12;
+ u.U.uAng.value=-FERM.ang*.85+T*.05;u.U.uOm.value+=(FERM.w-u.U.uOm.value)*Math.min(1,dt*2.5);u.U.uProg.value=prog;u.U.uT.value=T;
+ // bolhas: poucas com o caldo parado, muitas quando se mexe
+ const taxa=1.6+FERM.w*16;if(Math.random()<taxa*dt){const b=u.bol.find(b=>b.t>=1);if(b){const r=Math.sqrt(Math.random())*.22,a=Math.random()*6.283;b.x=Math.cos(a)*r;b.z=Math.sin(a)*r;b.t=0;b.d=.35+Math.random()*.5;b.s=.6+Math.random()*1.3;b.m.visible=true}}
+ for(const b of u.bol){if(b.t>=1)continue;b.t=Math.min(1,b.t+dt/b.d);const k=b.t<.8?b.t/.8:1+(b.t-.8)*3;b.m.position.set(b.x,-.004+b.t*.012-.04*u.U.uOm.value*Math.pow(Math.max(0,1-(b.x*b.x+b.z*b.z)/.0687),2),b.z);
+  b.m.scale.set(b.s*k,b.s*k*.6,b.s*k);if(b.t>=1){b.m.visible=false;fermBolha(b.s>1.2?180+Math.random()*120:320+Math.random()*380,(.05+FERM.w*.1)*(b.s>1.2?1.4:1))}}
+ if(FERM.som){const t=audioC.currentTime,S=FERM.som;S.fer.g.gain.setTargetAtTime(.05+FERM.w*.12,t,.1);S.fer.fl.frequency.setTargetAtTime(220+FERM.w*260,t,.1);
+  S.mar.g.gain.setTargetAtTime(.0001+FERM.w*.22,t,.06);S.mar.fl.frequency.setTargetAtTime(320+FERM.w*520+Math.sin(T*7)*60,t,.05)}
+ FERM.toc+=FERM.w*dt;if(FERM.toc>.55&&Math.random()<dt*3){FERM.toc=0;fermToc()}
+ if(FERM.st===0&&prog>=1){FERM.st=1;FERM.fim=0;fermUp();fermBolha(260,.2)}
+ if(FERM.st===1){FERM.fim+=dt;if(FERM.fim>=3.2&&holdT>0){holdT=0;request()}if(FERM.fim>3.8)fermSomOff()}
+ FERM.vis=G.visible;
+ $("#jdesc").classList.toggle("on",FERM.st===1&&FERM.fim<6);
+ const h=$("#jhint");let t="",sm="";const v=Math.min(FERM_VOLTAS,Math.floor(FERM.acc/6.283));
+ if(FERM.st===0){t=FERM.acc<.3?"Arraste em círculos para mexer o caldo":FERM.mex?"Mexendo o caldo":"Continue mexendo";sm="Voltas: "+v+" de "+FERM_VOLTAS}
+ else if(FERM.fim<3.2){t="O caldo fermentou e virou cauim";sm="A viagem continua"}
+ if(t){const k=t+"|"+sm;if(k!==hintTxt){hintTxt=k;h.replaceChildren(document.createTextNode(t));if(sm){const s2=document.createElement("small");s2.textContent=sm;h.append(s2)}h.classList.add("on")}}
+ else if(hintTxt){hintTxt="";h.classList.remove("on")}}
 const OBJS={
  1:{nome:"caju",titulo:"Colheita do caju",pt:"O caju maduro é apanhado do pé e levado à aldeia. Seu suco será preparado e fermentado no cauim, a bebida que dá corpo ao rito.",tp:"Akaîu oropyk, kaûĩ rã."},
  2:{nome:"caju mastigado",titulo:"Mascagem do caju",pt:"O caju é mastigado e devolvido às vasilhas: a saliva dá início à fermentação que transforma o suco em cauim.",tp:"akaîu (caju) · kaûĩ (cauim)",
@@ -2008,14 +2108,14 @@ function setupCaju(){
  if(cubeMesh){cubeMesh.updateWorldMatrix(true,false);const b=new THREE.Box3().setFromObject(cubeMesh),sz=b.getSize(new THREE.Vector3());if(sz.length()<2){b.getCenter(c);cubeMesh.visible=false}else cubeMesh=null}
  cajuTree=mkCaju();cajuTree.userData.hit=cajuHit;cajuTree.position.copy(c);cajuTree.position.y+=.1;cajuTree.rotation.set(.35,.6,.15);cajuTree.scale.setScalar(1.4);scene.add(cajuTree);
  fillL=new THREE.PointLight(0xffe6c8,1.2,4,2);fillL.name="fill";scene.add(fillL);if(ri===1&&ci===0){caju=cajuTree;caju.userData.ri=1}}
-function disposeCaju(){colhLimpa();if(cubeMesh)cubeMesh.visible=true;cubeMesh=null;if(caju&&caju!==cajuTree){objScene.remove(caju)}caju=null;if(cajuTree){scene.remove(cajuTree);cajuTree.traverse(o=>{if(o.isMesh){o.geometry.dispose();o.material.dispose()}});cajuTree=null;cajuHit=null}if(fillL){scene.remove(fillL);fillL=null}gid=null;grabbed=false;holdT=0;foc=0}
+function disposeCaju(){colhLimpa();fermLimpa();if(cubeMesh)cubeMesh.visible=true;cubeMesh=null;if(caju&&caju!==cajuTree){objScene.remove(caju)}caju=null;if(cajuTree){scene.remove(cajuTree);cajuTree.traverse(o=>{if(o.isMesh){o.geometry.dispose();o.material.dispose()}});cajuTree=null;cajuHit=null}if(fillL){scene.remove(fillL);fillL=null}gid=null;grabbed=false;holdT=0;foc=0}
 function hitCaju(e){const r=canvas.getBoundingClientRect();_nd.set((e.clientX-r.left)/r.width*2-1,-((e.clientY-r.top)/r.height)*2+1);camera.updateMatrixWorld();_ray.setFromCamera(_nd,camera);return _ray.intersectObject(caju.userData.hit,false).length>0}
 function spinCaju(dx,dy){caju.rotateOnWorldAxis(Y,dx);_rx.set(1,0,0).applyQuaternion(camera.quaternion);caju.rotateOnWorldAxis(_rx,dy)}
 function tickCaju(dt){
  const h=$("#jhint"),dsc=$("#jdesc"),on=objOn();
  dsc.classList.toggle("on",(on&&grabbed&&holdT>0)||MONTA.st===2||(BAND.st===1&&grabbed));
  if(cajuTree&&cajuTree!==caju)cajuTree.rotateOnWorldAxis(Y,dt*.35);
- if(!caju){if(hintTxt&&!MONTA.st&&!MONTA.want&&!BAND.st){hintTxt="";h.classList.remove("on")}if(fillL&&cajuTree){fillL.position.copy(cajuTree.position);fillL.position.y+=.4}return}
+ if(!caju){if(hintTxt&&!MONTA.st&&!MONTA.want&&!BAND.st&&!FERM.dono){hintTxt="";h.classList.remove("on")}if(fillL&&cajuTree){fillL.position.copy(cajuTree.position);fillL.position.y+=.4}return}
  const u=caju.userData;
  if(u.place){applyCam();const f=new THREE.Vector3(0,0,-1).applyQuaternion(camera.quaternion);f.y=Math.max(-.25,Math.min(.15,f.y));f.normalize();caju.position.copy(camera.position).addScaledVector(f,1.2);caju.position.y-=.16;objKey.target.position.copy(caju.position);caju.rotation.set(.2,Math.atan2(f.x,f.z)+Math.PI+.5,0);u.place=false}
  if(u.float){const tgt=(holdT>0||gid!==null)?u.s:0,sc=caju.scale.x+(Math.max(.001,tgt)-caju.scale.x)*Math.min(1,dt*(tgt>0?5:3));caju.scale.setScalar(sc);caju.visible=sc>.01}
@@ -2047,7 +2147,7 @@ async function boot(){
  try{DATA=await fetch("jogo/cenas.json").then(r=>{if(!r.ok)throw new Error(r.status);return r.json()})}catch(e){jstatus("Não foi possível carregar os dados do jogo.",boot);return}window.__showQual&&window.__showQual();
  const lst=$("#jicenas");DATA.cenas.forEach((c,i)=>{const li=document.createElement("li"),b=document.createElement("b");b.textContent=String(i+1);li.append(b,document.createTextNode(c.titulo));lst.append(li)});
  const nav=$("#jcenas");DATA.cenas.forEach((c,i)=>{const b=document.createElement("button");b.type="button";b.textContent=String(i+1);b.title=c.sub+" · "+c.titulo;b.setAttribute("aria-label",c.sub+": "+c.titulo);b.onclick=()=>{if(i!==ci)goScene(i,0)};nav.append(b)});
- await goScene(0,0);$("#jild").hidden=true;$("#jibtn").hidden=false;try{$("#jibtn button:not([hidden])").focus({preventScroll:true})}catch(_){}}
+ await goScene(0,(m=>m?Math.max(0,Math.min(9,m[1]-1)):0)(location.search.match(/[?&]nucleo=(\d+)/)));$("#jild").hidden=true;$("#jibtn").hidden=false;try{$("#jibtn button:not([hidden])").focus({preventScroll:true})}catch(_){}}
 window.__jogo={get colheita(){return COLH},colhProj(i){const c=COLH.cajus[i];const v=c.body.getWorldPosition(new THREE.Vector3()).project(camera);const r=canvas.getBoundingClientRect();return[r.left+(v.x+1)/2*r.width,r.top+(1-v.y)/2*r.height,v.z]},cajuProj(){const v=caju.userData.hit.getWorldPosition(new THREE.Vector3()).project(camera);const r=canvas.getBoundingClientRect();return[r.left+(v.x+1)/2*r.width,r.top+(1-v.y)/2*r.height,v.z]},get band(){return BAND},bandejaJa(){tR=durR},bandProj(i){const c=BAND.cajus[i];BAND.G.updateMatrixWorld(true);const v=c.g.getWorldPosition(new THREE.Vector3()).project(camera),r=canvas.getBoundingClientRect();return[r.left+(v.x+1)/2*r.width,r.top+(1-v.y)/2*r.height]},get monta(){return MONTA},get rota(){return [ci,ri,+tR.toFixed(2),+holdT.toFixed(2),started]},montaProj(k){const p=MONTA.parts.find(q=>q.k===k);if(!p)return null;MONTA.G.updateMatrixWorld(true);const a=p.piv.getWorldPosition(new THREE.Vector3()).project(camera),b=MONTA.fig.localToWorld(p.home.clone()).project(camera),r=canvas.getBoundingClientRect();const f=v=>[r.left+(v.x+1)/2*r.width,r.top+(1-v.y)/2*r.height];return{de:f(a),para:f(b),placed:p.placed}},hEx:(x,z)=>hEx(x,z),scene,camera,renderer,get ready(){return ready},get ald(){return aldeia},get port(){return{oca,oca2,cajueiro,folhas:cajueiro&&cajueiro.userData.folhas,aldeia,regiao,treeGrp,cajuTree}},get aves(){return aves.map(a=>a.b.getWorldPosition(new THREE.Vector3()).toArray().map(v=>+v.toFixed(2)))},get cells(){return cellList.map(m=>{const b=m.userData.wb;return [b.min.toArray().map(Math.round),b.max.toArray().map(Math.round),m.geometry.index.count/3|0]})},jumpSky(){skyP=-1},get matte(){return matte},rotaGo(i){startRoute(i,true)},get hds(){return{on:Array.from(HDS.on.slice(0,24)),nuc:[...HDS.nuc.values()].map(n=>[n.l,n.st,n.pend.length,n.ok]),fade:Array.from(HDS.fade.value.slice(0,24)).map(v=>+v.toFixed(2)),fila:HDS.fila,busy:HDS.busy}},get hdsD(){return{cam:camera.position.toArray().map(v=>+v.toFixed(1)),ri,d:[...HDS.nuc.values()].map(n=>[n.l,n.st,n.r.join(","),+hdsPerto(n).toFixed(1),n.box?n.box.min.toArray().concat(n.box.max.toArray()).map(v=>+v.toFixed(0)).join(" "):""])}},get imp(){return IMP},get nuv(){return NUV},setTR(v){tR=v*durR},bg:bgScene,probe(cx,cz,R,n){const rc=new THREE.Raycaster(),o=[];for(let i=0;i<n;i++)for(let j=0;j<n;j++){const x=cx-R+2*R*i/(n-1),z=cz-R+2*R*j/(n-1);rc.set(new THREE.Vector3(x,-30,z),new THREE.Vector3(0,-1,0));const h=rc.intersectObjects(cellList,false);o.push([+x.toFixed(2),+z.toFixed(2),h.length?+h[0].point.y.toFixed(2):null,+hAt(x,z).toFixed(2)])}return o},pick(x,y){camera.updateMatrixWorld();const rc=new THREE.Raycaster();rc.setFromCamera(new THREE.Vector2(x,y),camera);const hs=rc.intersectObjects(cellList,false);return hs.length?[hs[0].point.toArray().map(v=>+v.toFixed(2)),hs[0].object.name]:null},set occ(v){OCC_ON=!!v;lastCP.set(1e9,0,0);lastTP.set(1e9,0,0)},go:(i,r)=>goScene(i,r),get caju(){return caju},get hold(){return holdT},info0:()=>0,get info(){return{ci,ri,tris:renderer.info.render.triangles,calls:renderer.info.render.calls,trees:treeSets.map(s=>s.N),occ:occStat,ald:aldeia?aldeia.children.length:-1,fog:fogos.length,cav:cavalo?cavalo.holder.position.toArray().map(v=>+v.toFixed(1)):null,owl:owls?owls.list.map(o=>[+o.x.toFixed(1),+o.y.toFixed(1),+o.z.toFixed(1)]):null,lz0:liz&&liz.list[0].ok?[liz.list[0].x,liz.list[0].z]:null,liz:liz?liz.list.filter(l=>l.ok).length:-1,fum:[fumAmt,!!fum,fum&&fum.visible,fum&&fum.material.uniforms.uC.value.toArray()]}}};
 boot();
 }
