@@ -14,6 +14,8 @@ Esta versão integra a simulação ao renderizador, à câmera, à luz, ao céu,
 - Apresentação direta da cena 2, com câmera sobre o mar: `/quatro-momentos/?mostra=mar&q=leve&oceano=1&nuvens=4`
 - Comparação na mesma apresentação com a água antiga: troque apenas `oceano=1` por `oceano=0`.
 
+Prévia pública independente, sem alterar o jogo publicado: [abrir a cena 2](https://felipe-camarao-mar-experimental.meshedzinnia16.chatgpt.site/quatro-momentos/?mostra=mar&q=leve&oceano=1&nuvens=4). O Site usa o código da branch no commit `58c6b80` e busca as malhas e os áudios existentes no site principal. Se esses assets mudarem na `main`, a prévia também poderá mudar. O navegador Cloud desta sessão desativa WebGL; a página e os arquivos respondem sem login, mas a interação precisa ser confirmada em Chrome/Safari com WebGL ativo.
+
 Sem `mostra=mar`, inicie o jogo, escolha a cena 2 e compare o mesmo trecho. Com `mostra=mar`, a cena 2 abre diretamente com uma aproximação lenta dos navios; **Explorar a cena** devolve a rota e os controles normais. A opção FFT só atua na cena B; caso WebGL2 ou `EXT_color_buffer_float` falte, a água anterior é mantida. A versão normal, sem `oceano=1`, continua com o material anterior. A branch experimental não altera as demais cenas.
 
 ## Referência e decisão da rodada (2026-12-06)
