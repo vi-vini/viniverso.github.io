@@ -233,6 +233,16 @@ body{margin:0;overflow:hidden}
 .ji .btnrow .add.view{color:#fff;border-color:#fff}
 #jogo.inicio .hud,#jogo.inicio #jhint,#jogo.inicio #jmode{opacity:0!important;pointer-events:none}
 .ji .cr{margin:24px 0 0;font:500 12px/1.5 var(--wide);opacity:.68;max-width:60ch}
+#jogo.mar-cinema .hud,#jogo.mar-cinema #jmode,#jogo.mar-cinema #jcard,#jogo.mar-cinema #jhint{opacity:0!important;pointer-events:none}
+#jogo.mar-cinema #jvig{background:radial-gradient(ellipse at 50% 44%,transparent 46%,rgba(6,19,23,.46) 100%)}
+#jmar[hidden]{display:none!important}
+#jmar{position:absolute;inset:0;pointer-events:none;color:#fff}
+#jmar .mar-title{position:absolute;left:max(22px,env(safe-area-inset-left,0px));bottom:calc(24px + env(safe-area-inset-bottom,0px));max-width:min(80vw,520px);text-shadow:0 2px 14px #081319}
+#jmar .mar-title small{display:block;font:700 12px var(--wide);letter-spacing:.19em;text-transform:uppercase;color:#f2d7a1}
+#jmar .mar-title b{display:block;margin-top:7px;font:800 clamp(24px,5vw,47px)/1.02 var(--wide);letter-spacing:-.025em}
+#jmar button{position:absolute;right:max(18px,env(safe-area-inset-right,0px));top:calc(16px + env(safe-area-inset-top,0px));pointer-events:auto;border:1px solid rgba(255,255,255,.8);background:rgba(8,24,28,.7);color:#fff;padding:10px 14px;font:700 14px var(--wide);cursor:pointer}
+#jmar button:focus-visible{outline:3px solid #f2d7a1;outline-offset:3px}
+@media(max-width:560px){#jmar .mar-title{bottom:calc(20px + env(safe-area-inset-bottom,0px))}#jmar .mar-title b{font-size:25px}}
 </style>
 <main id="jogo" class="inicio" aria-label="Quatro momentos da vida de Felipe Camarão">
 <canvas id="stage3" tabindex="0" aria-label="Cena 3D. Aponte o celular ou arraste para olhar ao redor."></canvas>
@@ -259,6 +269,7 @@ body{margin:0;overflow:hidden}
 <div class="jprog hud" aria-hidden="true"><i id="jbar"></i></div>
 <div class="vtools hud"><button id="jprev" type="button" aria-label="Trecho anterior">◀</button><button id="jplay" type="button" aria-pressed="true">Pausar</button><button id="jnext" type="button" aria-label="Próximo trecho">▶</button><button id="jspeed" type="button">Velocidade 1×</button><button id="jsom" type="button" aria-pressed="true">Som</button><button id="jgytoggle" type="button" aria-pressed="false">Giroscópio</button><button id="jrecenter" type="button">Recentralizar</button><button id="jqual" type="button" hidden>Qualidade: alta</button></div>
 <div id="jload" hidden><small id="jls"></small><b id="jlt"></b><i><u id="jlb"></u></i><p id="jlp">Carregando a cena…</p></div>
+<div id="jmar" hidden><div class="mar-title"><small>Baía da Traição · 1625</small><b>O mar antes do encontro</b></div><button type="button" id="jmarExplorar">Explorar a cena</button></div>
 </main>
 <script>const $=s=>document.querySelector(s);</script>
 <script type="module">
@@ -327,6 +338,8 @@ let DATA=null,ci=-1,ri=0,tR=0,durR=10,playing=true,speeds=[.45,.75,1.5],si=1,rea
 // Laboratório isolado: ?oceano=1 ativa a adaptação FFT na cena 2; ?fft=256 aumenta a resolução.
 const OCEAN_TRIAL=new URLSearchParams(location.search).get("oceano")==="1";
 const OCEAN_RES=new URLSearchParams(location.search).get("fft")==="256"?256:128;
+const MAR_SHOW=new URLSearchParams(location.search).get("mostra")==="mar";
+let marCinema=false,marCinemaStart=0;
 const CLOUD_MODE=new URLSearchParams(location.search).get("nuvens");
 const CLOUD_TRIAL=CLOUD_MODE==="1"||CLOUD_MODE==="2"||CLOUD_MODE==="3"||CLOUD_MODE==="4";
 let oceanKit=null,oceanError="";
@@ -344,7 +357,13 @@ function startRoute(i,fresh){const c=DATA.cenas[ci];ri=(i+c.rotas.length)%c.rota
 let fading=false;
 function goRoute(i){if(fading||busy)return;if(i>=DATA.cenas[ci].rotas.length){return goScene((ci+1)%DATA.cenas.length,0)}if(i<0){return startRoute(DATA.cenas[ci].rotas.length-1,true)}
  fading=true;fade.classList.remove("off");setTimeout(()=>{startRoute(i,true);fade.classList.add("off");setTimeout(()=>{fading=false},650)},620)}
-function applyCam(){if(window.__dbgCam){const d=window.__dbgCam;camera.position.set(d[0],d[1],d[2]);eul.set(d[4],d[3],0,'YXZ');camera.quaternion.setFromEuler(eul);sky.position.copy(camera.position);return}const r=route();if(!r)return;const u=Math.min(1,tR/durR);
+function applyCam(){if(window.__dbgCam){const d=window.__dbgCam;camera.position.set(d[0],d[1],d[2]);eul.set(d[4],d[3],0,'YXZ');camera.quaternion.setFromEuler(eul);sky.position.copy(camera.position);return}
+ if(marCinema&&ci===1){const a=Math.max(0,(performance.now()-marCinemaStart)/1000)*Math.PI/24,k=(1-Math.cos(a))*.5;
+  const mobile=camera.aspect<1;
+  camera.position.set((mobile?172.65:175)+1.4*k,-55.65+.65*k+Math.sin(T*.45)*.035,143.33-3.1*k);
+  eul.set(mobile?-.14+.05*k:-.07+.02*k,mobile?-1.-.05*k:-1.42+.04*k,0,'YXZ');camera.quaternion.setFromEuler(eul);
+  const fov=mobile?66:60;if(camera.fov!==fov){camera.fov=fov;camera.updateProjectionMatrix()}sky.position.copy(camera.position);return}
+ const r=route();if(!r)return;const u=Math.min(1,tR/durR);
  if(r.stub){const p0=r.pts[0],p1=r.pts[r.pts.length-1],k=r.comp>.2?u:0;P.set(p0[0]+(p1[0]-p0[0])*k,p0[1]+(p1[1]-p0[1])*k,p0[2]+(p1[2]-p0[2])*k);P.x+=Math.sin(T*.31)*.07;P.y+=Math.sin(T*.43)*.03;P.z+=Math.cos(T*.27)*.07}
  else pointAt(r.pts,u,r.fechado,P);
  let by,bp=0;
@@ -420,6 +439,7 @@ function fecharInicio(){host.classList.remove("inicio");const el=$("#jinicio");e
 if(!MOBILE){$("#jgyro").hidden=true;$("#jtouch").textContent="Começar";$("#jtouch").className="add";$("#jicomo").textContent="Olhe ao redor arrastando com o mouse."}
 $("#jgyro").onclick=async()=>{begin();fecharInicio();await gyroOn();request()};
 $("#jtouch").onclick=()=>{begin();fecharInicio();setMode(MOBILE?"Modo toque: arraste o dedo para olhar ao redor.":"Arraste com o mouse para olhar ao redor.");request()};
+$("#jmarExplorar").onclick=()=>{marCinema=false;host.classList.remove("mar-cinema");$("#jmar").hidden=true;camera.fov=camera.aspect<1?82:68;camera.updateProjectionMatrix();playing=true;bPlay.textContent="Pausar";bPlay.setAttribute("aria-pressed","true");startRoute(2,true);syncSom();request()};
 
 // ---------- conteúdo ----------
 const hash=(x,z)=>{const s=Math.sin(x*127.1+z*311.7)*43758.5453;return s-Math.floor(s)};
@@ -567,7 +587,12 @@ function tidy(root,id){const big=[],terr=[];root.updateMatrixWorld(true);root.tr
  if(m.isMeshStandardMaterial){const prm={name:m.name,map:m.map,color:m.color.clone(),normalMap:m.normalMap,normalScale:m.normalScale,side:m.side,alphaTest:m.alphaTest,transparent:m.transparent,opacity:m.opacity,emissive:m.emissive,emissiveMap:m.emissiveMap,emissiveIntensity:m.emissiveIntensity,vertexColors:m.vertexColors};if(SKIN_HQ){prm.roughness=.82;prm.metalness=0}const L=SKIN_HQ?new THREE.MeshStandardMaterial(prm):new THREE.MeshLambertMaterial(prm);const hasAO=!!o.geometry.attributes.aAO;if(hasAO)L.defines={HAS_AO:''};const hdf=!!o.userData.nl;L.onBeforeCompile=sh=>{patchAtlas(sh);if(hasAO){patchAO(sh);sh.fragmentShader=sh.fragmentShader.replace('AO_K','float('+AO_K+')')}patchSkin(sh);if(hdf)patchHDF(sh,-1)};L.customProgramCacheKey=()=>(hasAO?'atlasAO2':'atlasv2')+(SKIN_HQ?'s':'l')+(hdf?'hdfL':'');o.material=L;if(!wetMats.includes(L))wetMats.push(L)}
  if(o.geometry.index&&(o.geometry.index.count>90000||o.userData.nl))big.push(o)});
  root.updateMatrixWorld(true);cellList=[];hm=null;lastCP.set(1e9,0,0);
- buildHeight(terr);if(oceanKit&&hm)oceanKit.setTerrain(hm);big.forEach(o=>{const g=o.geometry;g.computeBoundingBox();const bb=g.boundingBox;chunkMesh(o,o.geometry.index.count>90000?Math.max(6,Math.sqrt((bb.max.x-bb.min.x)*(bb.max.z-bb.min.z)/1000)):1e5)})}
+ buildHeight(terr);if(oceanKit&&hm)oceanKit.setTerrain(hm);big.forEach(o=>{const g=o.geometry;g.computeBoundingBox();const bb=g.boundingBox;chunkMesh(o,o.geometry.index.count>90000?Math.max(6,Math.sqrt((bb.max.x-bb.min.x)*(bb.max.z-bb.min.z)/1000)):1e5)});
+ if(id==='B'){
+  // Duas faces soltas da exportação Unity formam um triângulo no céu, fora dos navios.
+  const loose=cellList.find(m=>{const I=m.geometry.index,P=m.geometry.attributes.position;if(m.name!=='mesh_0_3#c'||I?.count!==6)return false;const j=I.getX(0);return Math.abs(P.getX(j)-235.69)<.5&&Math.abs(P.getY(j)+49.79)<.5&&Math.abs(P.getZ(j)-32.25)<.5});
+  if(loose){loose.visible=false;cellList=cellList.filter(m=>m!==loose)}
+ }}
 function freeOcean(){if(oceanKit){oceanKit.dispose();oceanKit=null}}
 function freeRoot(){hdsFreeAll();freeMatte();freeCajueiro();freeOca();freeTrees();disposeCaju();freeRain();freeVida();freeFum();freeRegiao();freeAldeia();cellList=[];hm=null;if(!gltfRoot){freeOcean();return}scene.remove(gltfRoot);gltfRoot.traverse(o=>{if(o.isMesh){o.geometry.dispose();const ms=Array.isArray(o.material)?o.material:[o.material];ms.forEach(m=>{if(m===oceanKit?.material)return;["map","normalMap","roughnessMap"].forEach(k=>{if(m[k])m[k].dispose()});m.dispose()})}});gltfRoot=null;freeOcean();renderer.renderLists.dispose()}
 function applyEnv(c){skyU.top.value.set(...c.sky.top);skyU.bot.value.set(...c.sky.bottom);skyU.sunC.value.set(...c.sky.sol);skyU.halo.value.set(...c.sky.halo);
@@ -2005,7 +2030,9 @@ async function boot(){
  try{DATA=await fetch("jogo/cenas.json").then(r=>{if(!r.ok)throw new Error(r.status);return r.json()})}catch(e){jstatus("Não foi possível carregar os dados do jogo.",boot);return}window.__showQual&&window.__showQual();
  const lst=$("#jicenas");DATA.cenas.forEach((c,i)=>{const li=document.createElement("li"),b=document.createElement("b");b.textContent=String(i+1);li.append(b,document.createTextNode(c.titulo));lst.append(li)});
  const nav=$("#jcenas");DATA.cenas.forEach((c,i)=>{const b=document.createElement("button");b.type="button";b.textContent=String(i+1);b.title=c.sub+" · "+c.titulo;b.setAttribute("aria-label",c.sub+": "+c.titulo);b.onclick=()=>{if(i!==ci)goScene(i,0)};nav.append(b)});
- await goScene(0,0);$("#jild").hidden=true;$("#jibtn").hidden=false;try{$("#jibtn button:not([hidden])").focus({preventScroll:true})}catch(_){}}
+ await goScene(MAR_SHOW?1:0,MAR_SHOW?2:0);$("#jild").hidden=true;$("#jibtn").hidden=false;
+ if(MAR_SHOW){started=true;playing=false;bPlay.textContent="Continuar";bPlay.setAttribute("aria-pressed","false");marCinema=true;marCinemaStart=performance.now();host.classList.remove("inicio");$("#jinicio").hidden=true;$("#jmar").hidden=false;host.classList.add("mar-cinema");request()}
+ else try{$("#jibtn button:not([hidden])").focus({preventScroll:true})}catch(_){}}
 window.__jogo={get band(){return BAND},bandejaJa(){tR=durR},bandProj(i){const c=BAND.cajus[i];BAND.G.updateMatrixWorld(true);const v=c.g.getWorldPosition(new THREE.Vector3()).project(camera),r=canvas.getBoundingClientRect();return[r.left+(v.x+1)/2*r.width,r.top+(1-v.y)/2*r.height]},get monta(){return MONTA},get rota(){return [ci,ri,+tR.toFixed(2),+holdT.toFixed(2),started]},montaProj(k){const p=MONTA.parts.find(q=>q.k===k);if(!p)return null;MONTA.G.updateMatrixWorld(true);const a=p.piv.getWorldPosition(new THREE.Vector3()).project(camera),b=MONTA.fig.localToWorld(p.home.clone()).project(camera),r=canvas.getBoundingClientRect();const f=v=>[r.left+(v.x+1)/2*r.width,r.top+(1-v.y)/2*r.height];return{de:f(a),para:f(b),placed:p.placed}},hEx:(x,z)=>hEx(x,z),scene,camera,renderer,get ready(){return ready},get ald(){return aldeia},get port(){return{oca,oca2,cajueiro,folhas:cajueiro&&cajueiro.userData.folhas,aldeia,regiao,treeGrp,cajuTree}},get aves(){return aves.map(a=>a.b.getWorldPosition(new THREE.Vector3()).toArray().map(v=>+v.toFixed(2)))},get cells(){return cellList.map(m=>{const b=m.userData.wb;return [b.min.toArray().map(Math.round),b.max.toArray().map(Math.round),m.geometry.index.count/3|0]})},jumpSky(){skyP=-1},get matte(){return matte},rotaGo(i){startRoute(i,true)},get hds(){return{on:Array.from(HDS.on.slice(0,24)),nuc:[...HDS.nuc.values()].map(n=>[n.l,n.st,n.pend.length,n.ok]),fade:Array.from(HDS.fade.value.slice(0,24)).map(v=>+v.toFixed(2)),fila:HDS.fila,busy:HDS.busy}},get hdsD(){return{cam:camera.position.toArray().map(v=>+v.toFixed(1)),ri,d:[...HDS.nuc.values()].map(n=>[n.l,n.st,n.r.join(","),+hdsPerto(n).toFixed(1),n.box?n.box.min.toArray().concat(n.box.max.toArray()).map(v=>+v.toFixed(0)).join(" "):""])}},get imp(){return IMP},get nuv(){return NUV},setTR(v){tR=v*durR},bg:bgScene,probe(cx,cz,R,n){const rc=new THREE.Raycaster(),o=[];for(let i=0;i<n;i++)for(let j=0;j<n;j++){const x=cx-R+2*R*i/(n-1),z=cz-R+2*R*j/(n-1);rc.set(new THREE.Vector3(x,-30,z),new THREE.Vector3(0,-1,0));const h=rc.intersectObjects(cellList,false);o.push([+x.toFixed(2),+z.toFixed(2),h.length?+h[0].point.y.toFixed(2):null,+hAt(x,z).toFixed(2)])}return o},pick(x,y){camera.updateMatrixWorld();const rc=new THREE.Raycaster();rc.setFromCamera(new THREE.Vector2(x,y),camera);const hs=rc.intersectObjects(cellList,false);return hs.length?[hs[0].point.toArray().map(v=>+v.toFixed(2)),hs[0].object.name]:null},set occ(v){OCC_ON=!!v;lastCP.set(1e9,0,0);lastTP.set(1e9,0,0)},go:(i,r)=>goScene(i,r),get caju(){return caju},get hold(){return holdT},info0:()=>0,get info(){return{ci,ri,tris:renderer.info.render.triangles,calls:renderer.info.render.calls,trees:treeSets.map(s=>s.N),occ:occStat,ald:aldeia?aldeia.children.length:-1,fog:fogos.length,cav:cavalo?cavalo.holder.position.toArray().map(v=>+v.toFixed(1)):null,owl:owls?owls.list.map(o=>[+o.x.toFixed(1),+o.y.toFixed(1),+o.z.toFixed(1)]):null,lz0:liz&&liz.list[0].ok?[liz.list[0].x,liz.list[0].z]:null,liz:liz?liz.list.filter(l=>l.ok).length:-1,fum:[fumAmt,!!fum,fum&&fum.visible,fum&&fum.material.uniforms.uC.value.toArray()]}}};
 Object.defineProperty(window.__jogo,"oceano",{get(){return{requested:OCEAN_TRIAL,active:!!oceanKit,resolution:oceanKit?.resolution||0,passes:oceanKit?.passesPerFrame||0,navios:frota.map(f=>({onda:f.wave||0,y:f.g.position.y})),error:oceanError}}});
 Object.defineProperty(window.__jogo,"nuvens",{get(){const nv=matte?.getObjectByName("nuvens");return{requested:CLOUD_TRIAL,mode:CLOUD_MODE,active:!!nv||!!skyU.photoMix.value,count:nv?.geometry.instanceCount||0,shadow:NUV.uNK.value}}});

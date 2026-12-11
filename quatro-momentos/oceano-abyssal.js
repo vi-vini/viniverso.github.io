@@ -369,12 +369,15 @@ function simulate(t, dt){
       void main(){
         vec4 a=texture(uV0,vW.xz/uL0)+texture(uV1,vW.xz/uL1);
         float j=min(texture(uD0,vW.xz/uL0).w,texture(uD1,vW.xz/uL1).w);
-        vec3 N=normalize(vec3(-a.x/(1.+a.z),1.,-a.y/(1.+a.w)));
+        // Reamostra a cascata curta perto da câmera para revelar ondulações sem outro passe FFT.
+        float nearRip=1.-smoothstep(3.,65.,length(uCam-vW));
+        vec2 rip=texture(uV1,vW.xz/(uL1*.25)+vec2(uTime*.012,-uTime*.007)).xy*nearRip;
+        vec3 N=normalize(vec3(-(a.x*1.8+rip.x*1.3)/(1.+a.z),1.,-(a.y*1.8+rip.y*1.3)/(1.+a.w)));
         vec3 V=normalize(uCam-vW), R=reflect(-V,N);
-        float fr=.025+.75*pow(1.-max(dot(V,N),0.),4.);
+        float fr=.025+.55*pow(1.-max(dot(V,N),0.),4.);
         vec3 reflected=mix(uHorizon*.72,uTop*.85,smoothstep(-.05,.7,R.y));
-        vec3 base=vec3(.035,.20,.21)*(.7+.3*max(dot(N,uSun),0.));
-        float sunGlint=pow(max(dot(R,normalize(uSun)),0.),85.)*1.25;
+        vec3 base=vec3(.012,.11,.17)*(.7+.3*max(dot(N,uSun),0.));
+        float sunGlint=pow(max(dot(R,normalize(uSun)),0.),45.)*1.45;
         vec3 col=mix(base,reflected,fr)+uHorizon*sunGlint;
         float foamHistory=texture(uF0,vW.xz/uL0).r*.55+texture(uF1,vW.xz/uL1).r;
         float whitecap=clamp((.75-j)*.8+foamHistory,0.,1.);
