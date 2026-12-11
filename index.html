@@ -280,7 +280,7 @@ section h2.gt{color:var(--ink);-webkit-text-stroke:0;font:800 clamp(28px,7.5vw,6
 <div class="vstatus" id="vstatus" role="status" aria-live="polite" hidden></div>
 <p class="vhint" id="vhint" hidden>Arraste para girar. Dois dedos: pince para aproximar, arraste para mover.</p>
 <p class="vinfo" id="vinfo"></p>
-<div class="vtools"><button id="vrot" type="button" aria-pressed="true">Girar sozinho</button><button id="vrt" type="button" aria-pressed="false" hidden>Ray tracing</button><button id="vup" type="button" aria-pressed="true" hidden>Upscaling</button><button id="vwire" type="button" aria-pressed="false">Ver malha</button><button id="vnorm" type="button" aria-pressed="false">Ver normais</button><button id="vps1" type="button" aria-pressed="false">Tremor PS1</button><button id="vpecas" type="button" hidden>Ver peças</button><button id="vmontar" type="button" hidden>Montar de novo</button><button id="vdentro" type="button" aria-pressed="false" hidden>Ver por dentro</button><button id="vsom" type="button" aria-pressed="false" hidden>Som: coração</button><button id="vextra" type="button" aria-pressed="true" hidden>Ocultar bracinhos</button><button id="vpintbtn" type="button" aria-pressed="false" aria-controls="vpintpanel" hidden>Pintura</button><button id="vtexbtn" type="button" aria-pressed="false" aria-controls="vtexpanel" hidden>Modificar textura</button><button id="vreset" type="button">Centralizar</button></div>
+<div class="vtools"><button id="vrot" type="button" aria-pressed="true">Girar sozinho</button><button id="vrt" type="button" aria-pressed="false" hidden>Ray tracing</button><button id="vup" type="button" aria-pressed="true" hidden>Upscaling</button><button id="vwire" type="button" aria-pressed="false">Ver malha</button><button id="vnorm" type="button" aria-pressed="false">Ver normais</button><button id="vps1" type="button" aria-pressed="false">Tremor PS1</button><button id="vpecas" type="button" hidden>Ver peças</button><button id="vmontar" type="button" hidden>Montar de novo</button><button id="vdentro" type="button" aria-pressed="false" hidden>Ver por dentro</button><button id="vmang" type="button" aria-pressed="false" hidden>Pôr mangueiras</button><button id="vsom" type="button" aria-pressed="false" hidden>Som: coração</button><button id="vextra" type="button" aria-pressed="true" hidden>Ocultar bracinhos</button><button id="vpintbtn" type="button" aria-pressed="false" aria-controls="vpintpanel" hidden>Pintura</button><button id="vtexbtn" type="button" aria-pressed="false" aria-controls="vtexpanel" hidden>Modificar textura</button><button id="vreset" type="button">Centralizar</button></div>
 <aside class="vtex" id="vtexpanel" aria-label="Modificar textura" hidden><header><b>Modificar textura</b><button type="button" id="vtexfechar" aria-label="Fechar o menu">Fechar</button></header><div class="vtx-lista" id="vtexlista"></div><div class="vtx-acoes"><button type="button" id="vtexsalvar">Salvar modificações</button><button type="button" id="vtexzerar">Restaurar</button><button type="button" id="vtexcopiar">Copiar valores</button></div><p class="vtx-msg" id="vtexmsg" role="status"></p></aside>
 <aside class="vtex" id="vpintpanel" aria-label="Pintura" hidden><header><b>Pintura</b><button type="button" id="vpfechar" aria-label="Fechar o menu">Fechar</button></header>
 <div class="vtx-lista">
@@ -404,6 +404,8 @@ const MODELS={
 "coracao":{titulo:"Chuveiro coração",sub:"6 peças de impressão · PETG transparente",zoom:.9,glb:"modelos/coracao-petg.glb",rt:true,escalaImersa:1.6,
  tremor:{amp:.35,vel:1},
  dentro:{agua:"modelos/coracao-agua",peca:"peca-3",furos:37},
+ mangueiras:{rosca:{d:20.955,passo:1.814,comp:12},   // "Pôr mangueiras": engates de jardim rosqueiam sozinhos nos 3 bicos (rosca G ½, 14 fios por polegada)
+  bicos:[{c:[-109.47,170.02,64.54],a:[-.6343,.5221,.5702],peca:2},{c:[68.67,87.42,28.53],a:[.8068,-.3195,-.497],peca:1},{c:[31.41,116.29,-53.53],a:[.5526,-.3764,-.7436],peca:1}]},
  batida:{bpm:66},   // som de coração batendo, feito em código (modelos/batida.js): começa no primeiro toque no visualizador
    // "Ver por dentro": a peça 3 sai, a câmera entra e a água da bacia escoa até esvaziar   // câmera na mão: giro de até ~0,35° (metade com o giroscópio ligado, que já treme)
  petg:{mapas:"modelos/coracao-petg-mapas.jpg",camada:.2,dist:60,   // camadas: direção em que cada peça cresce na impressora (mm do modelo montado)
@@ -708,6 +710,20 @@ btnSom.onclick=()=>{if(!somQuer){somQuer=true;somTipo="coracao"}else if(somTipo=
  if(som)som.tipo=somTipo;if(somQuer)somLiga();else if(som)som.desliga();somUI()};
 host.addEventListener("pointerdown",e=>{if(somCfg&&somQuer&&!(som&&som.tocando)&&e.target!==btnSom)somLiga()});
 host.addEventListener("keydown",e=>{if(somCfg&&somQuer&&!(som&&som.tocando)&&e.target!==btnSom)somLiga()});
+// mangueiras (cfg.mangueiras): o botão põe as mangueiras rosqueando, e depois tira; durante a animação ele pula para o fim
+let mang=null,mangCfg=null,mangTxt="",mangCarga=null;const btnMang=$("#vmang");
+function mangUI(){const on=!!(mang&&mang.ativo),postas=!!(mang&&mang.postas);btnMang.textContent=on?"Pular":postas?"Tirar mangueiras":"Pôr mangueiras";btnMang.setAttribute("aria-pressed",String(on||postas))}
+btnMang.onclick=async()=>{if(!mangCfg||!holder)return;
+ if(mang&&mang.ativo){mang.pula();mangUI();info();request();return}
+ if(!mang){if(vp)vpSai();if(mont&&mont.ativo)montFim();
+  if(rtOn){rtOn=false;btnRT.setAttribute("aria-pressed","false");if(RT)RT.ready=false;rtUI()}
+  const meu=seq,raiz=holder.children[0];btnMang.disabled=true;
+  try{mangCarga=mangCarga||import(new URL("modelos/coracao-mangueira.js",location.href).href).then(md=>md.mangueiraPrepara({THREE,root:raiz,texto:s=>{mangTxt=s;info()}},{...mangCfg,leve:weak||IOS}));
+   const m=await mangCarga;if(meu!==seq){m.dispose();return}mang=m}
+  catch(e){console.warn("mangueiras:",e);btnMang.disabled=false;return}
+  btnMang.disabled=false}
+ if(rtOn){rtOn=false;btnRT.setAttribute("aria-pressed","false");if(RT)RT.ready=false;rtUI()}
+ if(mang.postas)mang.tira();else mang.poe();mangUI();info();request()};
 function dentroUI(){const on=!!(dentro&&dentro.ativo);btnDentro.textContent=on?"Pular":"Ver por dentro";btnDentro.setAttribute("aria-pressed",String(on))}
 // botão de mostrar/ocultar uma peça opcional do modelo (no Fury, os 18 bracinhos demoníacos)
 let extraObj=null,extraOff=false,extraCfg=null;const btnExtra=$("#vextra");
@@ -788,7 +804,7 @@ function vpSai(){if(!vp)return;vp=null;controls.enabled=true;btnPecas.textConten
 function pecasInicia(){if(!mont)return;if(rtOn){rtOn=false;btnRT.setAttribute("aria-pressed","false");if(RT)RT.ready=false;rtUI()}montFim();
  vp={t:0,i:-1,n:mont.pcs.length,dur:4,a0:-.7,c:new THREE.Vector3(),r:1};controls.enabled=false;btnPecas.textContent="Pular";if(decal)decal.visible=false;vpMostra(0);vpCam();request()}
 const loader=new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
-function info(){$("#vinfo").textContent=!holder?"":dentroTxt?dentroTxt:vp&&vp.i>=0?`Peça ${vp.i+1} de ${vp.n}: ${mont.pcs[vp.i].nome}`:mont&&mont.ativo?`Montando: ${(mont.atual||mont.pcs[0]).nome} · peça ${mont.pcs.indexOf(mont.atual||mont.pcs[0])+1} de ${mont.pcs.length}`:rtCfg&&rtOn&&!wire?(RT&&RT.ready?`Ray tracing · ${nf(RT.pt.samples|0)} amostras · denoiser${rtUp?" · upscaling":""} · ${nf(tris)} triângulos`:"Preparando o ray tracing…"):luzCfg?`Luz pré-calculada · ${nf(tris)} triângulos · ${pr}× de resolução`:`${nf(tris)} triângulos · ${renderer.capabilities.isWebGL2?"WebGL 2":"WebGL 1"} · ${pr}× de resolução`}
+function info(){$("#vinfo").textContent=!holder?"":dentroTxt||mangTxt?dentroTxt||mangTxt:vp&&vp.i>=0?`Peça ${vp.i+1} de ${vp.n}: ${mont.pcs[vp.i].nome}`:mont&&mont.ativo?`Montando: ${(mont.atual||mont.pcs[0]).nome} · peça ${mont.pcs.indexOf(mont.atual||mont.pcs[0])+1} de ${mont.pcs.length}`:rtCfg&&rtOn&&!wire?(RT&&RT.ready?`Ray tracing · ${nf(RT.pt.samples|0)} amostras · denoiser${rtUp?" · upscaling":""} · ${nf(tris)} triângulos`:"Preparando o ray tracing…"):luzCfg?`Luz pré-calculada · ${nf(tris)} triângulos · ${pr}× de resolução`:`${nf(tris)} triângulos · ${renderer.capabilities.isWebGL2?"WebGL 2":"WebGL 1"} · ${pr}× de resolução`}
 function size(){const r=host.getBoundingClientRect();if(r.width<2||r.height<2)return;renderer.setSize(Math.round(r.width),Math.round(r.height),false);camera.aspect=r.width/r.height;camera.updateProjectionMatrix();if(POS){POS.comp.setPixelRatio(pr);POS.comp.setSize(Math.round(r.width),Math.round(r.height));if(POS.ao)POS.ao.setSize(Math.round(r.width*pr),Math.round(r.height*pr))}PS.uSnap.value.set(Math.max(40,Math.round(r.width/3)),Math.max(30,Math.round(r.height/3)));request()}
 function frameCam(){const v=THREE.MathUtils.degToRad(camera.fov),hf=2*Math.atan(Math.tan(v/2)*camera.aspect);
 const dist=camCfg?dims.y/2/Math.tan(v/2)/(camCfg.zoom||1)+dims.z/2   // camera: de frente, a altura do modelo enche a tela (a largura pode passar)
@@ -797,6 +813,7 @@ const az=camCfg?THREE.MathUtils.degToRad(camCfg.az||0):0,el=camCfg?THREE.MathUti
 camera.position.copy(tgt).add((camCfg?new THREE.Vector3(Math.sin(az)*Math.cos(el),Math.sin(el),Math.cos(az)*Math.cos(el)):new THREE.Vector3(.8,.45,1).normalize()).multiplyScalar(dist));controls.target.copy(tgt);controls.minDistance=Math.min(radius*1.25,dist*.4);controls.maxDistance=dist*2.5;controls.update();request()}
 function request(){if(active&&!raf)raf=requestAnimationFrame(tick)}
 function tick(t){raf=0;if(!active)return;const dt=Math.min(.1,(t-lastT)/1000||.016);
+if(mang&&mang.ativo){mang.tick(dt);if(!mang.ativo)mangUI()}
 if(dentro&&dentro.ativo){dentro.tick(dt);if(!dentro.ativo)dentroUI()}else if(vp){vp.t+=dt;const i=Math.floor(vp.t/vp.dur);if(i>=vp.n){vpSai();montInicia()}else{if(i!==vp.i)vpMostra(i);vpCam()}}else controls.update(dt);let mais=false;
 if(mont&&mont.ativo){mont.t+=dt;if(mont.t>=mont.fim)montFim();else{montPose(mont);if(((t/250)|0)!==((lastT/250)|0))info()}}
 if(extraObj&&extraOff&&!vp)extraObj.visible=false;
@@ -808,7 +825,7 @@ if(usaRT()){RT.pt.renderSample();if(fx&&fx.grupo&&fx.grupo.visible){   // fogo e
  const ac=renderer.autoClear,bg=scene.background;renderer.autoClear=false;renderer.clearDepth();fx.grupo.visible=false;scene.background=null;scene.overrideMaterial=PROF;renderer.render(scene,camera);scene.overrideMaterial=null;scene.background=bg;fx.grupo.visible=true;renderer.render(fx.grupo,camera);renderer.autoClear=ac}mais=RT.pt.samples<MAXS;if(((t/400)|0)!==((lastT/400)|0))info()}else if(usaPos()){if(POS.ao)POS.ao.enabled=PS.uJit.value<.5&&!(posCfg&&posCfg.ao===false);POS.comp.render(dt)}else renderer.render(scene,camera);if(tr){camera.quaternion.copy(trQ0);camera.updateMatrixWorld()}   // com o tremor PS1 a oclusão sai (a passada dela não treme junto)
 // qualidade adaptativa: se o aparelho passar de ~30 ms por quadro, reduz a resolução
 if(lastT&&t-lastT<250&&!usaRT()){if(t-lastT>34){if(++slow>=24&&pr>1){pr=Math.max(1,pr-.5);renderer.setPixelRatio(pr);size();info();slow=0}}else slow=Math.max(0,slow-1)}
-lastT=t;if(controls.autoRotate||mais||(mont&&mont.ativo)||vp||fx||JS.on||tr||(dentro&&dentro.ativo))request()}
+lastT=t;if(controls.autoRotate||mais||(mont&&mont.ativo)||vp||fx||JS.on||tr||(dentro&&dentro.ativo)||(mang&&mang.ativo))request()}
 // o arraste com dois dedos não deixa o modelo sair da tela: o alvo fica preso numa caixa em volta dele
 const _pmin=new THREE.Vector3(),_pmax=new THREE.Vector3();
 controls.addEventListener("change",()=>{if(!vp&&holder){_pmin.set(dims.x*.4,dims.y*.45,dims.x*.4);_pmax.copy(tgt).add(_pmin);_pmin.subVectors(tgt,_pmin);const a=controls.target.clone();controls.target.clamp(_pmin,_pmax);camera.position.add(controls.target.clone().sub(a))}if(usaRT())RT.pt.updateCamera();request()});
@@ -1083,7 +1100,7 @@ function jigTick(dt,t){if(!JS.on)return;JIG.uJigT.value=t;
  for(let n=0;n<2;n++){const a1=K*(JS.az-JS.sAz)-Cm*JS.vAz;JS.vAz+=a1*h/2;JS.sAz+=JS.vAz*h/2;const a2=K*(JS.pol-JS.sPol)-Cm*JS.vPol;JS.vPol+=a2*h/2;JS.sPol+=JS.vPol*h/2}
  const cl=x=>Math.max(-.6,Math.min(.6,x));JIG.uJigYaw.value=cl(JS.az-JS.sAz);JIG.uJigPit.value=cl(JS.pol-JS.sPol);
  JIG.uJigR.value.setFromMatrixColumn(camera.matrixWorld,0)}
-function clear(){if(som){som.dispose();som=null}somCfg=null;btnSom.hidden=true;somUI();if(dentro){dentro.dispose();dentro=null}dentroCarga=null;dentroTxt="";JS.on=false;mixer=null;if(fx){fx.dispose();fx=null}if(!holder)return;holder.traverse(o=>{if(o.userData.matOrig){(Array.isArray(o.material)?o.material:[o.material]).forEach(n=>n.dispose());o.material=o.userData.matOrig;delete o.userData.matOrig}});scene.remove(holder);holder.traverse(o=>{if(o.isMesh){o.geometry.dispose();(Array.isArray(o.material)?o.material:[o.material]).forEach(m=>{for(const k in m){if(m[k]&&m[k].isTexture)m[k].dispose()}m.dispose()})}});holder=null;mats=[]}
+function clear(){if(mang){mang.dispose();mang=null}mangCarga=null;mangTxt="";mangCfg=null;btnMang.hidden=true;if(som){som.dispose();som=null}somCfg=null;btnSom.hidden=true;somUI();if(dentro){dentro.dispose();dentro=null}dentroCarga=null;dentroTxt="";JS.on=false;mixer=null;if(fx){fx.dispose();fx=null}if(!holder)return;holder.traverse(o=>{if(o.userData.matOrig){(Array.isArray(o.material)?o.material:[o.material]).forEach(n=>n.dispose());o.material=o.userData.matOrig;delete o.userData.matOrig}});scene.remove(holder);holder.traverse(o=>{if(o.isMesh){o.geometry.dispose();(Array.isArray(o.material)?o.material:[o.material]).forEach(m=>{for(const k in m){if(m[k]&&m[k].isTexture)m[k].dispose()}m.dispose()})}});holder=null;mats=[]}
 let seq=0,fx=null,trem=null;const trQ=new THREE.Quaternion(),trQ0=new THREE.Quaternion();   // fx: efeitos animados do modelo (fogo, fumaça, luz própria), carregados de cfg.efeitos
 async function show(cfg){const meu=++seq;
 clear();mont=null;if(vp){vp=null;controls.enabled=true;btnPecas.textContent="Ver peças"}
@@ -1116,7 +1133,7 @@ mixer=cfg.idle?idleLiga(THREE,root,gltf.animations,h):null;
 if(mixer&&cfg.cauda){try{const md=await import(new URL("modelos/cauda.js",location.href).href);if(meu!==seq)return;mixer=caudaJunta(md.caudaLiga(THREE,root,cfg.cauda),mixer)}catch(e){console.warn("cauda:",e)}}
 mont=cfg.montagem?montPrepara(root,cfg.montagem):null;btnMont.hidden=btnPecas.hidden=!mont;
 dentroCfg=cfg.dentro||null;btnDentro.hidden=!dentroCfg;dentroUI();
-somCfg=cfg.batida||null;btnSom.hidden=!somCfg;somUI();if(somCfg&&somQuer&&somCtx&&somCtx.state==="running")somLiga();
+mangCfg=cfg.mangueiras||null;btnMang.hidden=!mangCfg;mangUI();somCfg=cfg.batida||null;btnSom.hidden=!somCfg;somUI();if(somCfg&&somQuer&&somCtx&&somCtx.state==="running")somLiga();
 extraCfg=cfg.alternar||null;extraObj=extraCfg?root.getObjectByName(extraCfg.peca):null;extraOff=false;btnExtra.hidden=!extraObj;extraUI();
 {const bb=new THREE.Box3().setFromObject(h,true);PS.uMinY.value=bb.min.y;PS.uMaxY.value=Math.max(bb.max.y,bb.min.y+1e-3)}
 jigPrepara(root,cfg,h);mats.forEach(ps1Patch);ptPrepara(root,cfg);fade.on=false;PS.uFade.value=1;
