@@ -332,7 +332,7 @@ function prepRoute(r){if(r.prep)return;r.prep=1;r.stub=r.comp<1.5;r.dur=r.stub?1
 function showCard(sub,t){$("#jcs").textContent=sub;$("#jct").textContent=t;card.classList.add("on");clearTimeout(showCard.t);showCard.t=setTimeout(()=>card.classList.remove("on"),3000)}
 function labelRoute(){const c=DATA.cenas[ci],r=route();title.textContent=c.sub.replace("Cena ","")+"."+(ri+1)+" · "+r.nome;$("#jsub").textContent=c.sub+" · "+c.titulo;document.querySelectorAll("#jcenas button").forEach((b,i)=>b.setAttribute("aria-current",String(i===ci)))}
 function startRoute(i,fresh){const c=DATA.cenas[ci];ri=(i+c.rotas.length)%c.rotas.length;const r=c.rotas[ri];prepRoute(r);tR=0;durR=r.dur;if(fresh){dragYaw=0;dragPitch=0}
- setObj();holdT=caju?(ci===0&&ri===1?NUCLEO1_PAUSA:PAUSA_CAJU):0;colheitaRota();if(!holdT)foc=0;gid=null;grabbed=false;if(MONTA_ATIVA&&ci===0&&ri===0)montaStart();else montaStop();bandejaStop();labelRoute();hdsUpdate();request()}
+ setObj();holdT=caju?(ci===0&&ri===1?NUCLEO1_PAUSA:PAUSA_CAJU):0;colheitaRota();ibiraRota();if(!holdT)foc=0;gid=null;grabbed=false;if(MONTA_ATIVA&&ci===0&&ri===0)montaStart();else montaStop();bandejaStop();labelRoute();hdsUpdate();request()}
 let fading=false;
 function goRoute(i){if(fading||busy)return;if(i>=DATA.cenas[ci].rotas.length){return goScene((ci+1)%DATA.cenas.length,0)}if(i<0){return startRoute(DATA.cenas[ci].rotas.length-1,true)}
  fading=true;fade.classList.remove("off");setTimeout(()=>{startRoute(i,true);fade.classList.add("off");setTimeout(()=>{fading=false},650)},620)}
@@ -370,14 +370,14 @@ bSom.onclick=()=>{somOn=!somOn;bSom.setAttribute("aria-pressed",String(somOn));b
 let pid=null,px=0,py=0;
 function poke(){idleT=0;host.classList.remove("idle")}
 canvas.addEventListener("pointerdown",e=>{poke();
- if(montaDown(e)||bandejaDown(e)||colheitaDown(e))return;
+ if(montaDown(e)||bandejaDown(e)||colheitaDown(e)||ibDown(e))return;
  if(holdT>0&&objOn()&&hitCaju(e)){gid=e.pointerId;grabbed=true;if(caju.userData.onGrab)caju.userData.onGrab();gx=e.clientX;gy=e.clientY;cvx=cvy=0;canvas.classList.add("grab");try{canvas.setPointerCapture(gid)}catch(_){}request();return}
  pid=e.pointerId;px=e.clientX;py=e.clientY;try{canvas.setPointerCapture(pid)}catch(_){}});
 canvas.addEventListener("pointermove",e=>{
- if(montaMove(e)||bandejaMove(e))return;
+ if(montaMove(e)||bandejaMove(e)||ibMove(e))return;
  if(e.pointerId===gid){const dx=e.clientX-gx,dy=e.clientY-gy;gx=e.clientX;gy=e.clientY;spinCaju(dx*.011,dy*.011);cvx=dx*.011;cvy=dy*.011;request();return}
  if(e.pointerId!==pid)return;const k=.0045*(camera.fov/70);dragYaw+=(e.clientX-px)*k;if(!gyro)dragPitch=Math.max(-1.3,Math.min(1.3,dragPitch+(e.clientY-py)*k));px=e.clientX;py=e.clientY;request()});
-const up=e=>{montaUp(e);if(bandejaUp(e))grabbed=false;if(e.pointerId===pid)pid=null;if(e.pointerId===gid){gid=null;canvas.classList.remove("grab")}};canvas.addEventListener("pointerup",up);canvas.addEventListener("pointercancel",up);
+const up=e=>{montaUp(e);ibUp(e);if(bandejaUp(e))grabbed=false;if(e.pointerId===pid)pid=null;if(e.pointerId===gid){gid=null;canvas.classList.remove("grab")}};canvas.addEventListener("pointerup",up);canvas.addEventListener("pointercancel",up);
 addEventListener("keydown",poke);host.addEventListener("pointermove",()=>{if(host.classList.contains("idle"))poke()});
 function request(){if(active&&ready&&!raf)raf=requestAnimationFrame(tick)}
 function tick(t){raf=0;if(!ready)return;const dt=Math.min(.1,(t-lastT)/1000||.016);T+=dt;
@@ -385,9 +385,9 @@ function tick(t){raf=0;if(!ready)return;const dt=Math.min(.1,(t-lastT)/1000||.01
  const r=route();
  if(playing&&started&&r&&!fading&&!busy){if(holdT>0){if(gid===null&&MONTA.st!==1&&!(MONTA.want&&MONTA.st===0)&&!(BAND.drag&&BAND.drag.c))holdT=Math.max(0,holdT-dt)}else{tR+=speeds[si]*dt;if(tR>=durR){if(BAND_ATIVA&&ci===0&&ri===0&&BAND.st===0&&bandejaStart()){}else goRoute(ri+1)}}}
  foc+=((holdT>0&&objOn()?1:0)-foc)*Math.min(1,dt*(holdT>0?2.2:1.6));
- tickCaju(dt);tickColheita(dt);tickMonta(dt);tickBandeja(dt);tickRain(dt);tickVida(dt);tickFum(dt);tickAldeia(dt);tickFrota();tickAves(dt);
+ tickCaju(dt);tickColheita(dt);tickIbira(dt);tickMonta(dt);tickBandeja(dt);tickRain(dt);tickVida(dt);tickFum(dt);tickAldeia(dt);tickFrota();tickAves(dt);
  bar.style.width=(Math.min(1,tR/durR)*100).toFixed(1)+"%";
- windU.uTime.value=T;tickSky(dt);applyCam();aimSun();updateTrees();updateOcc();tickMatte(dt);hdsTick(dt);syncBg();renderer.info.reset();renderer.render(bgScene,bgCam);renderer.autoClear=false;renderer.clearDepth();renderer.render(scene,camera);renderer.autoClear=true;if((caju&&caju.userData.float&&caju.visible)||(MONTA.G&&MONTA.G.visible)||(BAND.G&&BAND.G.visible)||(COLH.G&&COLH.G.visible)||COLH.voando.length){objKey.position.copy(camera.position).add(_ok.set(-1.2,1.6,.6).applyQuaternion(camera.quaternion));renderer.autoClear=false;renderer.clearDepth();renderer.render(objScene,camera);renderer.autoClear=true}
+ windU.uTime.value=T;tickSky(dt);applyCam();aimSun();updateTrees();updateOcc();tickMatte(dt);hdsTick(dt);syncBg();renderer.info.reset();renderer.render(bgScene,bgCam);renderer.autoClear=false;renderer.clearDepth();renderer.render(scene,camera);renderer.autoClear=true;if((caju&&caju.userData.float&&caju.visible)||(MONTA.G&&MONTA.G.visible)||(BAND.G&&BAND.G.visible)||(COLH.G&&COLH.G.visible)||COLH.voando.length||IB.vis){objKey.position.copy(camera.position).add(_ok.set(-1.2,1.6,.6).applyQuaternion(camera.quaternion));renderer.autoClear=false;renderer.clearDepth();renderer.render(objScene,camera);renderer.autoClear=true}
  if(lastT&&t-lastT<250){if(t-lastT>38){if(++slow>=30){slow=0;if(sun.castShadow){sun.castShadow=false;renderer.shadowMap.enabled=false;scene.traverse(o=>{if(o.material)o.material.needsUpdate=true})}else if(pr>.75){pr=Math.max(.75,pr-.25);renderer.setPixelRatio(pr);size()}}}else slow=Math.max(0,slow-1)}
  lastT=t;request()}
 function size(){const r=host.getBoundingClientRect();if(r.width<2||r.height<2)return;renderer.setSize(Math.round(r.width),Math.round(r.height),false);camera.aspect=r.width/r.height;camera.fov=camera.aspect<1?82:68;camera.updateProjectionMatrix();if(MONTA.st===1)montaLayout(false);if(BAND.st===1)bandejaFit();request()}
@@ -1774,6 +1774,131 @@ function tickColheita(dt){
   else if(COLH.na>0){t=resta?"Na cesta: "+COLH.na+" de "+COLH_N:"Cesta cheia!";sm=resta?"Continue tocando nos cajus":""}}
  if(t){const k=t+"|"+sm;if(k!==hintTxt){hintTxt=k;h.replaceChildren(document.createTextNode(t));if(sm){const s2=document.createElement("small");s2.textContent=sm;h.append(s2)}h.classList.add("on")}}
  else if(hintTxt){hintTxt="";h.classList.remove("on")}}
+// ---------- núcleo 8 (Ibirapema): o golpe por trás, no tempo do maracá, e as marcas do matador ----------
+// 1) Arraste para cima para erguer a ibirapema. 2) Desça o gesto no tempo do maracá: a tela apaga e só se ouve o golpe,
+// sem nada mostrado. 3) Depois, risque as marcas no braço do matador (Staden: riscado com dente de animal, ganha novo nome).
+// Fora do tempo, o golpe não sai e você tenta de novo. Com ?ibira=0 volta o objeto antigo (a clava flutuante).
+const IB_ATIVA=!/[?&]ibira=0/.test(location.search),IB_BATIDA=.75,IB_JANELA=.17,IB_MARCAS=3;
+const IB={st:0,dono:false,pv:null,club:null,arm:null,tex:null,cv:null,ctx:null,lift:0,liftV:0,arm8:false,pid:null,y0:0,ymin:0,H:1,
+ t0:0,prox:0,clk:null,sw:0,erro:0,esc:0,fim:0,marcas:0,traco:null,uv:null,loop:null,canto:null,vol:null,veu:null,vis:false,hw:1,hh:1,D:1.25};
+const _ibv=new THREE.Vector3(),_ibq=new THREE.Quaternion(),_ibR=new THREE.Raycaster(),_ibN=new THREE.Vector2(),_ibE=new THREE.Euler();
+function ibAtiva(){return IB_ATIVA&&ci===0&&ri===7}
+let ibRuido=null;
+function ibAud(){if(!somOn)return null;try{audioC=audioC||new (window.AudioContext||window.webkitAudioContext)();if(audioC.state==="suspended")audioC.resume();
+ if(!ibRuido){const a=audioC,b=a.createBuffer(1,a.sampleRate*2,a.sampleRate),d=b.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1;ibRuido=b}return audioC}catch(_){return null}}
+// relógio do ritmo: o do áudio quando há som (o maracá e o julgamento do golpe usam a mesma conta), senão o da página
+function ibAgora(){return IB.clk==="a"&&audioC?audioC.currentTime:performance.now()/1000}
+function ibMaraca(t,forte){const a=ibAud();if(!a)return;for(let k=0;k<2;k++){const s=a.createBufferSource();s.buffer=ibRuido;const hp=a.createBiquadFilter();hp.type="highpass";hp.frequency.value=3200;
+ const bp=a.createBiquadFilter();bp.type="bandpass";bp.frequency.value=5200+Math.random()*1500;bp.Q.value=1.2;const g=a.createGain(),tt=t+k*.045,v=(forte?.34:.2)*(k?.55:1);
+ g.gain.setValueAtTime(.0001,tt);g.gain.exponentialRampToValueAtTime(v,tt+.006);g.gain.exponentialRampToValueAtTime(.0001,tt+.07+(forte?.05:0));
+ s.connect(hp).connect(bp).connect(g).connect(a.destination);s.start(tt,Math.random()*1.5);s.stop(tt+.16)}}
+// canto grave e contínuo: duas vozes serrilhadas num formante, mudando de nota a cada batida
+const IB_NOTAS=[0,0,3,0,5,3,0,-2];
+function ibCantoOn(){const a=ibAud();if(!a||IB.canto)return;const g=a.createGain();g.gain.value=.0001;const f1=a.createBiquadFilter();f1.type="bandpass";f1.frequency.value=650;f1.Q.value=3;
+ const f2=a.createBiquadFilter();f2.type="bandpass";f2.frequency.value=1080;f2.Q.value=5;const os=[0,1].map(i=>{const o=a.createOscillator();o.type="sawtooth";o.frequency.value=110*(i?1.004:1);o.connect(f1);o.connect(f2);o.start();return o});
+ const vib=a.createOscillator(),vg=a.createGain();vib.frequency.value=5.2;vg.gain.value=1.6;vib.connect(vg);os.forEach(o=>vg.connect(o.frequency));vib.start();
+ f1.connect(g);f2.connect(g);g.connect(a.destination);g.gain.setTargetAtTime(.07,a.currentTime,.6);IB.canto={g,os,vib}}
+function ibCantoNota(t,n){const C=IB.canto;if(!C)return;const f=110*Math.pow(2,IB_NOTAS[n%IB_NOTAS.length]/12);C.os.forEach((o,i)=>o.frequency.setTargetAtTime(f*(i?1.004:1),t,.04))}
+function ibCantoOff(rapido){const C=IB.canto;if(!C)return;IB.canto=null;try{const t=audioC.currentTime;C.g.gain.cancelScheduledValues(t);C.g.gain.setTargetAtTime(.0001,t,rapido?.01:.4);const fim=t+(rapido?.1:2);C.os.forEach(o=>o.stop(fim));C.vib.stop(fim)}catch(_){}}
+function ibVento(f){const a=ibAud();if(!a)return;const t=a.currentTime,s=a.createBufferSource();s.buffer=ibRuido;const bp=a.createBiquadFilter();bp.type="bandpass";bp.Q.value=1.4;
+ bp.frequency.setValueAtTime(350*f,t);bp.frequency.exponentialRampToValueAtTime(1700*f,t+.16);const g=a.createGain();g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(.3,t+.06);g.gain.exponentialRampToValueAtTime(.0001,t+.22);
+ s.connect(bp).connect(g).connect(a.destination);s.start(t,Math.random());s.stop(t+.24)}
+// o golpe: baque grave e madeira seca; depois só silêncio
+function ibGolpe(){const a=ibAud();if(!a)return;const t=a.currentTime+.01,o=a.createOscillator(),g=a.createGain();o.type="sine";o.frequency.setValueAtTime(96,t);o.frequency.exponentialRampToValueAtTime(34,t+.5);
+ g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(1,t+.006);g.gain.exponentialRampToValueAtTime(.0001,t+.9);o.connect(g).connect(a.destination);o.start(t);o.stop(t+.95);
+ const s=a.createBufferSource();s.buffer=ibRuido;const bp=a.createBiquadFilter();bp.type="bandpass";bp.frequency.value=1300;bp.Q.value=1.8;const g2=a.createGain();
+ g2.gain.setValueAtTime(.0001,t);g2.gain.exponentialRampToValueAtTime(.7,t+.002);g2.gain.exponentialRampToValueAtTime(.0001,t+.11);s.connect(bp).connect(g2).connect(a.destination);s.start(t);s.stop(t+.14)}
+function ibRiscoOn(){const a=ibAud();if(!a||IB.loop)return;const s=a.createBufferSource();s.buffer=ibRuido;s.loop=true;const bp=a.createBiquadFilter();bp.type="bandpass";bp.frequency.value=2600;bp.Q.value=1.3;
+ const g=a.createGain();g.gain.value=.0001;s.connect(bp).connect(g).connect(a.destination);s.start();IB.loop={s,g,bp}}
+function ibRiscoOff(){const L=IB.loop;if(!L)return;IB.loop=null;try{const t=audioC.currentTime;L.g.gain.setTargetAtTime(.0001,t,.04);L.s.stop(t+.3)}catch(_){}}
+// música e ambiente abaixam durante o canto, somem no golpe e voltam devagar nas marcas
+function ibVolume(k){if(!IB.vol)return;mus.volume=IB.vol[0]*k;amb.volume=IB.vol[1]*k}
+function ibFit(){const D=1.25,hh=Math.tan(THREE.MathUtils.degToRad(camera.fov/2))*D,hw=hh*camera.aspect;IB.D=D;IB.hw=hw;IB.hh=hh}
+// braço do matador: a pele é uma textura de canvas onde os riscos são desenhados
+function ibBraco(){const cv=document.createElement("canvas");cv.width=512;cv.height=256;const g=cv.getContext("2d");
+ g.fillStyle="#b07752";g.fillRect(0,0,512,256);for(let i=0;i<900;i++){g.fillStyle="rgba("+(90+Math.random()*60|0)+","+(50+Math.random()*30|0)+",30,"+(Math.random()*.06)+")";g.fillRect(Math.random()*512,Math.random()*256,2+Math.random()*6,1+Math.random()*3)}
+ const tex=new THREE.CanvasTexture(cv);tex.colorSpace=THREE.SRGBColorSpace;tex.anisotropy=2;
+ // cilindro deitado: u dá a volta no braço, v corre do cotovelo ao punho
+ const geo=new THREE.CylinderGeometry(.13,.155,1.05,48,8,true);geo.rotateZ(Math.PI/2);
+ const m=new THREE.Mesh(geo,new THREE.MeshStandardMaterial({map:tex,roughness:.75,metalness:0}));
+ const tampa=new THREE.Mesh(new THREE.SphereGeometry(.13,24,12),new THREE.MeshStandardMaterial({color:new THREE.Color().setRGB(.69,.47,.32,THREE.SRGBColorSpace),roughness:.75}));tampa.scale.set(1.25,1,1);tampa.position.x=-.53;
+ const G=new THREE.Group();G.add(m,tampa);IB.arm=G;IB.armMesh=m;IB.tex=tex;IB.cv=cv;IB.ctx=g;G.scale.setScalar(.001);objScene.add(G)}
+function ibPinta(uv0,uv1){const g=IB.ctx,W=IB.cv.width,H=IB.cv.height,x0=uv0.x*W,y0=(1-uv0.y)*H,x1=uv1.x*W,y1=(1-uv1.y)*H;
+ if(Math.abs(x1-x0)>W*.5)return 0; // o traço atravessou a costura do cilindro
+ g.lineCap="round";g.strokeStyle="rgba(70,18,12,.9)";g.lineWidth=5;g.beginPath();g.moveTo(x0,y0);g.lineTo(x1,y1);g.stroke();
+ g.strokeStyle="rgba(235,170,140,.35)";g.lineWidth=1.5;g.beginPath();g.moveTo(x0+2,y0-2);g.lineTo(x1+2,y1-2);g.stroke();IB.tex.needsUpdate=true;return Math.hypot((x1-x0)/W,(y1-y0)/H)}
+function ibHitBraco(e){const r=canvas.getBoundingClientRect();_ibN.set((e.clientX-r.left)/r.width*2-1,-((e.clientY-r.top)/r.height)*2+1);camera.updateMatrixWorld();IB.arm.updateMatrixWorld(true);
+ _ibR.setFromCamera(_ibN,camera);const h=_ibR.intersectObject(IB.armMesh,false)[0];return h&&h.uv?h.uv.clone():null}
+function ibVeu(){if(IB.veu)return IB.veu;const v=document.createElement("div");v.setAttribute("aria-hidden","true");
+ v.style.cssText="position:absolute;inset:0;background:#000;opacity:0;pointer-events:none;z-index:4;transition:opacity 1.6s ease";host.append(v);IB.veu=v;return v}
+function ibLimpa(){ibCantoOff(true);ibRiscoOff();if(IB.vol)ibVolume(1);const rm=o=>{if(o&&o.parent)o.parent.remove(o)};
+ for(const G of [IB.pv,IB.arm])if(G){rm(G);G.traverse(o=>{if(o.isMesh){o.geometry.dispose();(Array.isArray(o.material)?o.material:[o.material]).forEach(m=>{m.map&&m.map.dispose();m.dispose()})}})}
+ if(IB.veu){IB.veu.remove();IB.veu=null}
+ Object.assign(IB,{st:0,dono:false,pv:null,club:null,arm:null,armMesh:null,tex:null,cv:null,ctx:null,lift:0,liftV:0,arm8:false,pid:null,sw:0,erro:0,esc:0,fim:0,marcas:0,traco:null,uv:null,vol:null,vis:false})}
+function ibiraRota(){ibLimpa();if(!ibAtiva())return;
+ // a clava flutuante antiga dá lugar à interação; a legenda dela (o que é a ibirapema) continua preenchida
+ if(caju&&caju!==cajuTree){objScene.remove(caju);caju.traverse(o=>{if(o.isMesh){o.geometry.dispose();(Array.isArray(o.material)?o.material:[o.material]).forEach(m=>m.dispose())}})}caju=null;
+ holdT=1e6;IB.dono=true;IB.st=0;
+ try{const r=OBJS[7].make(),club=r.g;club.userData.hit.visible=false;club.scale.setScalar(.75);club.position.set(-.02,.42*.75,0);club.rotation.z=-.5;
+  const pv=new THREE.Group();pv.add(club);pv.scale.setScalar(.001);objScene.add(pv);IB.pv=pv;IB.club=club}catch(e){console.log("ibirapema:",e.message);ibLimpa();holdT=0;return}
+ IB.vol=[mus.volume,amb.volume];IB.clk=ibAud()?"a":"p";IB.t0=ibAgora()+.6;IB.prox=0;ibCantoOn();applyCam();ibFit()}
+function ibBatida(){const t=ibAgora(),n=Math.round((t-IB.t0)/IB_BATIDA);return{n,d:Math.abs(t-(IB.t0+n*IB_BATIDA))}}
+function ibDown(e){
+ if(!ibAtiva()||!IB.dono)return false;
+ if(IB.st===0&&IB.sw===0){IB.pid=e.pointerId;IB.y0=IB.ymin=e.clientY;IB.H=canvas.getBoundingClientRect().height||1;IB.arm8=false;grabbed=true;try{canvas.setPointerCapture(e.pointerId)}catch(_){}poke();request();return true}
+ if(IB.st===2&&IB.arm&&IB.arm.scale.x>.5){const uv=ibHitBraco(e);if(!uv)return true;IB.pid=e.pointerId;IB.uv=uv;IB.traco=0;grabbed=true;ibRiscoOn();try{canvas.setPointerCapture(e.pointerId)}catch(_){}poke();request();return true}
+ return IB.st<4}
+function ibGolpeia(){const b=ibBatida();IB.pid=null;grabbed=false;IB.arm8=false;
+ if(b.d<=IB_JANELA){IB.st=1;IB.sw=0;IB.esc=0;ibVento(1.2)}
+ else{IB.sw=-1;IB.erro=1.6;ibVento(.7)}}
+function ibMove(e){
+ if(!ibAtiva()||!IB.dono||e.pointerId!==IB.pid)return false;
+ if(IB.st===0){const y=e.clientY;IB.ymin=Math.min(IB.ymin,y);IB.lift=Math.max(0,Math.min(1,(IB.y0-IB.ymin)/(IB.H*.2)));if(IB.lift>=.85)IB.arm8=true;
+  if(IB.arm8&&y-IB.ymin>IB.H*.09)ibGolpeia();request();return true}
+ if(IB.st===2&&IB.uv){const uv=ibHitBraco(e);if(uv){const d=ibPinta(IB.uv,uv);IB.traco+=d;IB.uv=uv;
+   if(IB.loop){const t=audioC.currentTime;IB.loop.g.gain.setTargetAtTime(Math.min(.2,.02+d*6),t,.02);IB.loop.bp.frequency.setTargetAtTime(2200+Math.random()*900,t,.03)}}
+  else IB.uv=null;request();return true}
+ return false}
+function ibUp(e){if(!IB.dono||e.pointerId!==IB.pid)return;IB.pid=null;grabbed=false;
+ if(IB.st===0){if(IB.arm8&&e.clientY-IB.ymin>IB.H*.04)ibGolpeia();else IB.arm8=false}
+ if(IB.st===2){ibRiscoOff();if(IB.traco>.12){IB.marcas++;bandejaSom(300+IB.marcas*40)}IB.traco=null;IB.uv=null;if(IB.marcas>=IB_MARCAS){IB.st=3;IB.fim=0;ibDesc()}}}
+function ibDesc(){const d=$("#jdesc");d.querySelector("b").textContent="As marcas do matador";
+ d.querySelector("p").textContent="Depois do golpe, o matador era riscado nos braços com um dente de animal e recebia um novo nome. Ele era o único que não comia do inimigo.";
+ d.querySelector(".tp").replaceChildren(Object.assign(document.createElement("span"),{textContent:"Fontes"}),document.createTextNode("Staden (1557); Fausto (1992)"))}
+function tickIbira(dt){
+ if(!IB.dono)return;
+ if(!ibAtiva()){ibLimpa();return}
+ ibFit();const cq=camera.quaternion;
+ // ritmo: agenda o maracá e a nota do canto um pouco à frente, como um metrônomo
+ if(IB.st===0){const ag=ibAgora();while(IB.t0+IB.prox*IB_BATIDA<ag+.12){const tb=IB.t0+IB.prox*IB_BATIDA;if(tb>=ag-.02){if(IB.clk==="a"){ibMaraca(tb,IB.prox%4===0);ibCantoNota(tb,IB.prox)}}IB.prox++}
+  if(IB.vol)ibVolume(Math.max(.3,mus.volume/(IB.vol[0]||1)-dt*.5))}
+ // clava: presa no canto de baixo da tela, ergue com o gesto e desce no golpe
+ if(IB.pv){const P=IB.pv,alvo=IB.st===0||IB.st===1&&IB.esc<.3?1:0;P.scale.setScalar(Math.max(.001,P.scale.x+(alvo-P.scale.x)*Math.min(1,dt*6)));P.visible=P.scale.x>.01;
+  const b=ibBatida(),pulso=IB.st===0?Math.max(0,1-b.d/.12)*(b.n%4===0?1:.5):0;
+  let rx;if(IB.st===1){IB.sw=Math.min(1,IB.sw+dt/.12);rx=-1.1+IB.sw*2.6}
+  else if(IB.sw<0){IB.sw=Math.min(0,IB.sw+dt*2.2);rx=-1.1*IB.lift+(1+IB.sw)*1.2*Math.sin((1+IB.sw)*Math.PI);if(IB.sw>=0){IB.sw=0;IB.lift=0}}
+  else{if(IB.pid===null)IB.lift=Math.max(0,IB.lift-dt*1.5);rx=.25-1.35*IB.lift}
+  P.position.copy(_ibv.set(IB.hw*.42,-IB.hh*(.95-.35*IB.lift),-IB.D).applyQuaternion(cq).add(camera.position));
+  _ibq.setFromEuler(_ibE.set(rx,-.35,.18+pulso*.05));P.quaternion.copy(cq).multiply(_ibq);if(IB.club)IB.club.scale.setScalar(.75*(1+pulso*.07));P.updateMatrixWorld(true)}
+ // golpe: a tela apaga no impacto, o canto corta e fica só o som do golpe
+ if(IB.st===1){if(IB.sw>=1&&IB.esc===0){const v=ibVeu();v.style.transition="none";v.style.opacity="1";ibCantoOff(true);ibVolume(0);ibGolpe();IB.esc=.0001}
+  if(IB.esc>0){IB.esc+=dt;if(IB.esc>2.4){IB.st=2;ibBraco();const v=ibVeu();v.style.transition="opacity 1.6s ease";v.style.opacity="0"}}}
+ if(IB.st>=2&&IB.arm){const A=IB.arm,alvo=IB.st===2||IB.fim<4?1:0;A.scale.setScalar(Math.max(.001,A.scale.x+(alvo-A.scale.x)*Math.min(1,dt*3)));A.visible=A.scale.x>.01;
+  A.position.copy(_ibv.set(.08,-IB.hh*.1,-IB.D*.52).applyQuaternion(cq).add(camera.position));_ibq.setFromEuler(_ibE.set(.5,.12,-.06));A.quaternion.copy(cq).multiply(_ibq);A.updateMatrixWorld(true);
+  if(IB.vol){const k=Math.min(1,mus.volume/(IB.vol[0]||1)+dt*.15);ibVolume(k)}}
+ if(IB.st===3){IB.fim+=dt;if(IB.fim>=4.5&&holdT>0){holdT=0;request()}}
+ if(IB.erro>0)IB.erro-=dt;
+ IB.vis=!!((IB.pv&&IB.pv.visible)||(IB.arm&&IB.arm.visible));
+ $("#jdesc").classList.toggle("on",(IB.st===0&&IB.lift<.05&&IB.pid===null&&IB.erro<=0)||(IB.st===3&&IB.fim<6));
+ const h=$("#jhint");let t="",sm="";
+ if(IB.st===0){if(IB.erro>0){t="Fora do tempo do maracá";sm="Erga de novo e desça junto com a batida"}
+  else if(!IB.arm8){t="Arraste para cima para erguer a ibirapema";sm="O golpe vem por trás, no tempo do canto"}
+  else t="Agora desça, junto com o maracá"}
+ else if(IB.st===2){t="Risque as marcas no braço do matador";sm="Marcas: "+IB.marcas+" de "+IB_MARCAS}
+ else if(IB.st===3&&IB.fim<4.5){t="O matador ganha um novo nome";sm="A viagem segue para o banquete"}
+ if(t){const k=t+"|"+sm;if(k!==hintTxt){hintTxt=k;h.replaceChildren(document.createTextNode(t));if(sm){const s2=document.createElement("small");s2.textContent=sm;h.append(s2)}h.classList.add("on")}}
+ else if(hintTxt){hintTxt="";h.classList.remove("on")}
+ request()}
 const OBJS={
  1:{nome:"caju",titulo:"Colheita do caju",pt:"O caju maduro é apanhado do pé e levado à aldeia. Seu suco será preparado e fermentado no cauim, a bebida que dá corpo ao rito.",tp:"Akaîu oropyk, kaûĩ rã."},
  2:{nome:"caju mastigado",titulo:"Mascagem do caju",pt:"O caju é mastigado e devolvido às vasilhas: a saliva dá início à fermentação que transforma o suco em cauim.",tp:"akaîu (caju) · kaûĩ (cauim)",
@@ -2008,14 +2133,14 @@ function setupCaju(){
  if(cubeMesh){cubeMesh.updateWorldMatrix(true,false);const b=new THREE.Box3().setFromObject(cubeMesh),sz=b.getSize(new THREE.Vector3());if(sz.length()<2){b.getCenter(c);cubeMesh.visible=false}else cubeMesh=null}
  cajuTree=mkCaju();cajuTree.userData.hit=cajuHit;cajuTree.position.copy(c);cajuTree.position.y+=.1;cajuTree.rotation.set(.35,.6,.15);cajuTree.scale.setScalar(1.4);scene.add(cajuTree);
  fillL=new THREE.PointLight(0xffe6c8,1.2,4,2);fillL.name="fill";scene.add(fillL);if(ri===1&&ci===0){caju=cajuTree;caju.userData.ri=1}}
-function disposeCaju(){colhLimpa();if(cubeMesh)cubeMesh.visible=true;cubeMesh=null;if(caju&&caju!==cajuTree){objScene.remove(caju)}caju=null;if(cajuTree){scene.remove(cajuTree);cajuTree.traverse(o=>{if(o.isMesh){o.geometry.dispose();o.material.dispose()}});cajuTree=null;cajuHit=null}if(fillL){scene.remove(fillL);fillL=null}gid=null;grabbed=false;holdT=0;foc=0}
+function disposeCaju(){colhLimpa();ibLimpa();if(cubeMesh)cubeMesh.visible=true;cubeMesh=null;if(caju&&caju!==cajuTree){objScene.remove(caju)}caju=null;if(cajuTree){scene.remove(cajuTree);cajuTree.traverse(o=>{if(o.isMesh){o.geometry.dispose();o.material.dispose()}});cajuTree=null;cajuHit=null}if(fillL){scene.remove(fillL);fillL=null}gid=null;grabbed=false;holdT=0;foc=0}
 function hitCaju(e){const r=canvas.getBoundingClientRect();_nd.set((e.clientX-r.left)/r.width*2-1,-((e.clientY-r.top)/r.height)*2+1);camera.updateMatrixWorld();_ray.setFromCamera(_nd,camera);return _ray.intersectObject(caju.userData.hit,false).length>0}
 function spinCaju(dx,dy){caju.rotateOnWorldAxis(Y,dx);_rx.set(1,0,0).applyQuaternion(camera.quaternion);caju.rotateOnWorldAxis(_rx,dy)}
 function tickCaju(dt){
  const h=$("#jhint"),dsc=$("#jdesc"),on=objOn();
  dsc.classList.toggle("on",(on&&grabbed&&holdT>0)||MONTA.st===2||(BAND.st===1&&grabbed));
  if(cajuTree&&cajuTree!==caju)cajuTree.rotateOnWorldAxis(Y,dt*.35);
- if(!caju){if(hintTxt&&!MONTA.st&&!MONTA.want&&!BAND.st){hintTxt="";h.classList.remove("on")}if(fillL&&cajuTree){fillL.position.copy(cajuTree.position);fillL.position.y+=.4}return}
+ if(!caju){if(hintTxt&&!MONTA.st&&!MONTA.want&&!BAND.st&&!IB.dono){hintTxt="";h.classList.remove("on")}if(fillL&&cajuTree){fillL.position.copy(cajuTree.position);fillL.position.y+=.4}return}
  const u=caju.userData;
  if(u.place){applyCam();const f=new THREE.Vector3(0,0,-1).applyQuaternion(camera.quaternion);f.y=Math.max(-.25,Math.min(.15,f.y));f.normalize();caju.position.copy(camera.position).addScaledVector(f,1.2);caju.position.y-=.16;objKey.target.position.copy(caju.position);caju.rotation.set(.2,Math.atan2(f.x,f.z)+Math.PI+.5,0);u.place=false}
  if(u.float){const tgt=(holdT>0||gid!==null)?u.s:0,sc=caju.scale.x+(Math.max(.001,tgt)-caju.scale.x)*Math.min(1,dt*(tgt>0?5:3));caju.scale.setScalar(sc);caju.visible=sc>.01}
@@ -2047,7 +2172,7 @@ async function boot(){
  try{DATA=await fetch("jogo/cenas.json").then(r=>{if(!r.ok)throw new Error(r.status);return r.json()})}catch(e){jstatus("Não foi possível carregar os dados do jogo.",boot);return}window.__showQual&&window.__showQual();
  const lst=$("#jicenas");DATA.cenas.forEach((c,i)=>{const li=document.createElement("li"),b=document.createElement("b");b.textContent=String(i+1);li.append(b,document.createTextNode(c.titulo));lst.append(li)});
  const nav=$("#jcenas");DATA.cenas.forEach((c,i)=>{const b=document.createElement("button");b.type="button";b.textContent=String(i+1);b.title=c.sub+" · "+c.titulo;b.setAttribute("aria-label",c.sub+": "+c.titulo);b.onclick=()=>{if(i!==ci)goScene(i,0)};nav.append(b)});
- await goScene(0,0);$("#jild").hidden=true;$("#jibtn").hidden=false;try{$("#jibtn button:not([hidden])").focus({preventScroll:true})}catch(_){}}
+ await goScene(0,(m=>m?Math.max(0,Math.min(9,m[1]-1)):0)(location.search.match(/[?&]nucleo=(\d+)/)));$("#jild").hidden=true;$("#jibtn").hidden=false;try{$("#jibtn button:not([hidden])").focus({preventScroll:true})}catch(_){}}
 window.__jogo={get colheita(){return COLH},colhProj(i){const c=COLH.cajus[i];const v=c.body.getWorldPosition(new THREE.Vector3()).project(camera);const r=canvas.getBoundingClientRect();return[r.left+(v.x+1)/2*r.width,r.top+(1-v.y)/2*r.height,v.z]},cajuProj(){const v=caju.userData.hit.getWorldPosition(new THREE.Vector3()).project(camera);const r=canvas.getBoundingClientRect();return[r.left+(v.x+1)/2*r.width,r.top+(1-v.y)/2*r.height,v.z]},get band(){return BAND},bandejaJa(){tR=durR},bandProj(i){const c=BAND.cajus[i];BAND.G.updateMatrixWorld(true);const v=c.g.getWorldPosition(new THREE.Vector3()).project(camera),r=canvas.getBoundingClientRect();return[r.left+(v.x+1)/2*r.width,r.top+(1-v.y)/2*r.height]},get monta(){return MONTA},get rota(){return [ci,ri,+tR.toFixed(2),+holdT.toFixed(2),started]},montaProj(k){const p=MONTA.parts.find(q=>q.k===k);if(!p)return null;MONTA.G.updateMatrixWorld(true);const a=p.piv.getWorldPosition(new THREE.Vector3()).project(camera),b=MONTA.fig.localToWorld(p.home.clone()).project(camera),r=canvas.getBoundingClientRect();const f=v=>[r.left+(v.x+1)/2*r.width,r.top+(1-v.y)/2*r.height];return{de:f(a),para:f(b),placed:p.placed}},hEx:(x,z)=>hEx(x,z),scene,camera,renderer,get ready(){return ready},get ald(){return aldeia},get port(){return{oca,oca2,cajueiro,folhas:cajueiro&&cajueiro.userData.folhas,aldeia,regiao,treeGrp,cajuTree}},get aves(){return aves.map(a=>a.b.getWorldPosition(new THREE.Vector3()).toArray().map(v=>+v.toFixed(2)))},get cells(){return cellList.map(m=>{const b=m.userData.wb;return [b.min.toArray().map(Math.round),b.max.toArray().map(Math.round),m.geometry.index.count/3|0]})},jumpSky(){skyP=-1},get matte(){return matte},rotaGo(i){startRoute(i,true)},get hds(){return{on:Array.from(HDS.on.slice(0,24)),nuc:[...HDS.nuc.values()].map(n=>[n.l,n.st,n.pend.length,n.ok]),fade:Array.from(HDS.fade.value.slice(0,24)).map(v=>+v.toFixed(2)),fila:HDS.fila,busy:HDS.busy}},get hdsD(){return{cam:camera.position.toArray().map(v=>+v.toFixed(1)),ri,d:[...HDS.nuc.values()].map(n=>[n.l,n.st,n.r.join(","),+hdsPerto(n).toFixed(1),n.box?n.box.min.toArray().concat(n.box.max.toArray()).map(v=>+v.toFixed(0)).join(" "):""])}},get imp(){return IMP},get nuv(){return NUV},setTR(v){tR=v*durR},bg:bgScene,probe(cx,cz,R,n){const rc=new THREE.Raycaster(),o=[];for(let i=0;i<n;i++)for(let j=0;j<n;j++){const x=cx-R+2*R*i/(n-1),z=cz-R+2*R*j/(n-1);rc.set(new THREE.Vector3(x,-30,z),new THREE.Vector3(0,-1,0));const h=rc.intersectObjects(cellList,false);o.push([+x.toFixed(2),+z.toFixed(2),h.length?+h[0].point.y.toFixed(2):null,+hAt(x,z).toFixed(2)])}return o},pick(x,y){camera.updateMatrixWorld();const rc=new THREE.Raycaster();rc.setFromCamera(new THREE.Vector2(x,y),camera);const hs=rc.intersectObjects(cellList,false);return hs.length?[hs[0].point.toArray().map(v=>+v.toFixed(2)),hs[0].object.name]:null},set occ(v){OCC_ON=!!v;lastCP.set(1e9,0,0);lastTP.set(1e9,0,0)},go:(i,r)=>goScene(i,r),get caju(){return caju},get hold(){return holdT},info0:()=>0,get info(){return{ci,ri,tris:renderer.info.render.triangles,calls:renderer.info.render.calls,trees:treeSets.map(s=>s.N),occ:occStat,ald:aldeia?aldeia.children.length:-1,fog:fogos.length,cav:cavalo?cavalo.holder.position.toArray().map(v=>+v.toFixed(1)):null,owl:owls?owls.list.map(o=>[+o.x.toFixed(1),+o.y.toFixed(1),+o.z.toFixed(1)]):null,lz0:liz&&liz.list[0].ok?[liz.list[0].x,liz.list[0].z]:null,liz:liz?liz.list.filter(l=>l.ok).length:-1,fum:[fumAmt,!!fum,fum&&fum.visible,fum&&fum.material.uniforms.uC.value.toArray()]}}};
 boot();
 }
