@@ -54,24 +54,32 @@ nav.trilha{position:fixed;left:0;right:0;bottom:0;display:flex;align-items:cente
 #carga b{font:800 clamp(30px,7vw,64px)/1 Archivo,sans-serif;font-stretch:125%}
 #carga p{margin:0;color:var(--muted)}
 #carga.saiu{opacity:0;pointer-events:none}
+.ui{transition:opacity .35s,visibility 0s linear 0s}
+body:not(.menus) .ui{opacity:0;visibility:hidden;pointer-events:none;transition:opacity .35s,visibility 0s linear .35s}
+.top{padding-right:calc(72px + env(safe-area-inset-right,0px))}
+#mais{position:fixed;top:max(10px,env(safe-area-inset-top,0px));right:max(12px,env(safe-area-inset-right,0px));z-index:5;min-width:44px;min-height:44px;padding:0 12px;background:rgba(255,255,255,.55);border:1px solid var(--line);color:var(--ink);font:700 18px/1 Archivo,sans-serif;cursor:pointer;opacity:.6;transition:opacity .3s}
+#mais:hover,#mais:focus-visible{opacity:1}
+#mais:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+body.menus #mais{opacity:.9}
 @media (max-width:640px){
  #info{left:0;right:0;width:auto;bottom:calc(68px + var(--sab));border-left:0;border-top:3px solid var(--red);padding:12px 16px 12px}
  #info .tx{font-size:14px;max-height:30vh;overflow:auto}
  #dica{display:none}
  .tag{display:none}
 }
-@media (prefers-reduced-motion:reduce){#info,#carga{transition:none}}
+@media (prefers-reduced-motion:reduce){#info,#carga,.ui{transition:none}}
 </style>
 </head>
 <body>
 <canvas id="c" tabindex="0" aria-label="Salão 3D com as obras. Use as setas do teclado ou a trilha embaixo para ir de uma obra a outra."></canvas>
-<header class="top">
+<button id="mais" type="button" aria-expanded="false" aria-controls="info" aria-label="Abrir menus">···</button>
+<header class="top ui">
  <a class="marca" href="https://vi-vini.github.io/viniverso.github.io/">VINÍCIUS FERNANDES</a>
  <span class="tag">galeria 3D · protótipo</span>
  <span class="sp"></span>
  <a class="leve" href="https://vi-vini.github.io/viniverso.github.io/">Versão leve</a>
 </header>
-<section id="info" aria-live="polite">
+<section id="info" class="ui" aria-live="polite">
  <button id="recolher" type="button" aria-expanded="true" aria-label="Recolher legenda">▾</button>
  <small id="ik">Galeria</small>
  <h1 id="it">Entrando no salão</h1>
@@ -80,8 +88,8 @@ nav.trilha{position:fixed;left:0;right:0;bottom:0;display:flex;align-items:cente
  <div class="acoes" id="ia"></div>
  <p class="st" id="ist"></p>
 </section>
-<p id="dica">Role ou arraste para cima para andar pelo salão · arraste para o lado para girar · toque na escultura para ela dar uma volta</p>
-<nav class="trilha" aria-label="Obras">
+<p id="dica" class="ui">Role ou arraste para cima para andar pelo salão · arraste para o lado para girar · toque na escultura para ela dar uma volta</p>
+<nav class="trilha ui" aria-label="Obras">
  <button class="seta" id="ant" type="button" aria-label="Obra anterior">‹</button>
  <div class="chips" id="chips"></div>
  <button class="seta" id="prox" type="button" aria-label="Próxima obra">›</button>
@@ -171,7 +179,7 @@ function carregar(i){
  o.pronto=new Promise((ok,falha)=>{
   if(o.tipo==="pin"){texLoader.load(o.img,t=>{t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=Math.min(4,r.capabilities.getMaxAnisotropy());
    const asp=t.image.width/t.image.height,h=o.h,w=h*asp;
-   o.placa.scale.set(w+.16,h+.16,1);o.placa.position.z=.01;
+   o.larg=w+.16;o.placa.scale.set(w+.16,h+.16,1);o.placa.position.z=.01;
    const tela=new THREE.Mesh(new THREE.PlaneGeometry(w,h),new THREE.MeshStandardMaterial({map:t,roughness:.75}));tela.position.copy(o.centro);tela.position.z=.03;tela.userData.i=i;o.g.add(tela);alvos.push(tela);
    const luz=new THREE.SpotLight(0xfff4e6,5,7,.42,.6,1.4);luz.position.set(0,4.1,1.6);luz.target=tela;o.g.add(luz);o.luz=luz;luz.intensity=1.2;
    ok()},undefined,falha);return}
@@ -180,7 +188,7 @@ function carregar(i){
    if(o.cor){const m=new THREE.MeshStandardMaterial({color:o.cor[0],metalness:o.cor[1],roughness:o.cor[2]});raiz.traverse(n=>{if(n.isMesh)n.material=m})}
    raiz.traverse(n=>{if(n.isMesh){n.userData.i=i;alvos.push(n);if(n.isSkinnedMesh)n.frustumCulled=false}});
    const cx=new THREE.Box3().setFromObject(raiz),tam=cx.getSize(new THREE.Vector3()),c=cx.getCenter(new THREE.Vector3());
-   const k=o.h/tam.y;raiz.scale.setScalar(k);raiz.position.set(-c.x*k,PED-cx.min.y*k,-c.z*k);
+   const k=o.h/tam.y;raiz.scale.setScalar(k);o.prof=Math.min(o.h,Math.max(tam.x,tam.z)*k);raiz.position.set(-c.x*k,PED-cx.min.y*k,-c.z*k);
    const giro=new THREE.Group();giro.add(raiz);o.g.add(giro);o.giro=giro;o.g.remove(o.espera);
    if(o.anima&&gl.animations.length){const mx=new THREE.AnimationMixer(raiz);mx.clipAction(gl.animations[0]).play();mixers.push(mx)}
    ok()},e=>{if(o===OBRAS[atual]&&e.total)estado(`Carregando o modelo… ${Math.round(e.loaded/e.total*100)}%`)},falha);
@@ -192,8 +200,13 @@ function carregar(i){
 // ---- câmera em percurso contínuo: rolar ou deslizar na vertical anda pelo salão de obra em obra;
 // deslizar na horizontal gira em volta; a câmera nunca fica parada (órbita lenta e paralaxe do mouse)
 const N=OBRAS.length;
-const distDe=o=>o.tipo==="esc"?(TOQUE&&innerWidth<innerHeight?4.6:3.7):(TOQUE&&innerWidth<innerHeight?4.2:3.3)*(o.h/2.2)+.6;
-const parada=o=>({a:o.a,r:o.tipo==="pin"?R+.1:R,y:centroMundo(o).y,dist:distDe(o),pitch:o.tipo==="esc"?.14:.03});
+// câmera de perto, como no visualizador do site: a altura da escultura enche ~92% da tela (a largura pode passar);
+// a pintura enche a tela pela altura ou pela largura, o que couber primeiro
+const ENCHE_ESC=.92,ENCHE_PIN=.94;
+function distDe(o){const t=Math.tan(cam.fov*Math.PI/360);
+ if(o.tipo==="esc")return o.h/2/t/ENCHE_ESC+(o.prof??o.h*.35)/2;
+ const w=o.larg||o.h*.8;return Math.max(o.h/2/t,w/2/(t*cam.aspect))/ENCHE_PIN+.05}
+const parada=o=>({a:o.a,r:o.tipo==="pin"?R+.1:R,y:centroMundo(o).y,dist:distDe(o),pitch:o.tipo==="esc"?.05:0});
 const modI=i=>((Math.round(i)%N)+N)%N;
 const difA=(a,b)=>Math.atan2(Math.sin(b-a),Math.cos(b-a));
 const ease=t=>t<.5?4*t*t*t:1-Math.pow(-2*t+2,3)/2;
@@ -207,16 +220,21 @@ function calcCamera(tempo){
  const k=ease(f)*(1-longe)+f*longe;
  const da=difA(p0.a,p1.a);
  C.a=p0.a+da*k;C.r=p0.r+(p1.r-p0.r)*k;C.y=p0.y+(p1.y-p0.y)*k;
- C.dist=p0.dist+(p1.dist-p0.dist)*k+Math.sin(Math.PI*k)*(.8+Math.abs(da)*1.1); // recua no meio do caminho e chega de perto
+ C.dist=p0.dist+(p1.dist-p0.dist)*k+Math.sin(Math.PI*k)*(1.6+Math.abs(da)*1.8); // recua no meio do caminho, mostra o salão e chega de perto
  const perto=1-Math.min(1,Math.abs(s-Math.round(s))*4),oA=OBRAS[modI(s)];
- const orbita=CALMO?0:Math.sin(tempo*.32)*(oA.tipo==="esc"?.32:.07)*perto;
+ const orbita=CALMO?0:Math.sin(tempo*.32)*(oA.tipo==="esc"?.26:.05)*perto;
  C.yaw=U.yaw+orbita+U.px*.16+Math.sin(Math.PI*k)*.35*Math.sign(da); // no caminho, a câmera faz uma curva
  C.pitch=p0.pitch+(p1.pitch-p0.pitch)*k+U.pitch+U.py*.06+Math.sin(Math.PI*k)*.12;
 }
+// tremor de câmera na mão, o mesmo do coração: giro pequeno e contínuo (até ~0,35°), feito de senos que não se repetem
+const _tq=new THREE.Quaternion(),_te=new THREE.Euler(0,0,0,"YXZ");
+function tremor(t){const a=.35*Math.PI/180,f=p=>.62*Math.sin(1.13*t+p)+.27*Math.sin(2.71*t+p*1.7)+.11*Math.sin(5.9*t+p*2.3);
+ _te.set(a*f(1.9),a*f(0),a*.35*f(4.2));return _tq.setFromEuler(_te)}
 function posCamera(){
  const alvo=dir(C.a).multiplyScalar(C.r);alvo.y=C.y;
  const para=dir(C.a+Math.PI+C.yaw).multiplyScalar(C.dist*Math.cos(C.pitch));
- cam.position.set(alvo.x+para.x,C.y+C.dist*Math.sin(C.pitch)+.15,alvo.z+para.z);cam.lookAt(alvo);
+ cam.position.set(alvo.x+para.x,C.y+C.dist*Math.sin(C.pitch),alvo.z+para.z);cam.lookAt(alvo);
+ if(!CALMO)cam.quaternion.multiply(tremor(performance.now()/1000)); // câmera na mão
  // o fundo muda de tom conforme a ala onde a câmera está
  const t=(1-Math.cos(Math.atan2(cam.position.x,cam.position.z)))/2;cena.background.copy(corPin).lerp(corEsc,t);cena.fog.color.copy(cena.background);
 }
@@ -242,7 +260,16 @@ function legenda(o){
  if(o.ver)link("Abrir no visualizador",SITE+"#modelo-"+o.ver);
  link("Ver na loja",SITE+"#galeria-"+o.loja,!!o.ver);
 }
-const estado=t=>{$("ist").textContent=t};
+let abreMenus=()=>{};
+{const mais=$("mais"),B=document.body;let tm=0;
+ const fecha=()=>{clearTimeout(tm);B.classList.remove("menus");mais.setAttribute("aria-expanded","false");mais.setAttribute("aria-label","Abrir menus")};
+ const agenda=()=>{clearTimeout(tm);tm=setTimeout(()=>{const f=document.activeElement;if(document.querySelector(".ui:hover")||(f&&f.closest&&f.closest(".ui")))agenda();else fecha()},4000)};
+ const abre=()=>{B.classList.add("menus");mais.setAttribute("aria-expanded","true");mais.setAttribute("aria-label","Fechar menus");agenda()};
+ abreMenus=abre;
+ mais.onclick=()=>B.classList.contains("menus")?fecha():abre();
+ for(const el of document.querySelectorAll(".ui"))for(const ev of ["pointerdown","pointermove","keydown","focusin","scroll"])el.addEventListener(ev,()=>{if(B.classList.contains("menus"))agenda()},{passive:true});
+}
+const estado=t=>{$("ist").textContent=t;if(/^Não deu/.test(t))abreMenus()}; // erro: abre os menus para a mensagem aparecer
 $("recolher").onclick=()=>{const f=$("info").classList.toggle("fechado");$("recolher").textContent=f?"▴":"▾";$("recolher").setAttribute("aria-expanded",String(!f));$("recolher").setAttribute("aria-label",f?"Abrir legenda":"Recolher legenda")};
 $("ant").onclick=()=>ir(atual-1);$("prox").onclick=()=>ir(atual+1);
 addEventListener("keydown",e=>{if(e.target.closest&&e.target.closest("input,textarea"))return;
@@ -267,7 +294,7 @@ tela.addEventListener("pointercancel",()=>{arr=null});
 tela.addEventListener("pointerleave",e=>{if(e.pointerType==="mouse"&&!arr){U.px=0;U.py=0}});
 tela.addEventListener("wheel",e=>{e.preventDefault();const d=e.deltaMode===1?e.deltaY*16:e.deltaY;andar(Math.max(-80,Math.min(80,d))*.0045)},{passive:false});
 
-function tamanho(){const w=innerWidth,h=innerHeight;r.setSize(w,h,false);cam.aspect=w/h;cam.fov=w<h?62:50;cam.updateProjectionMatrix()}
+function tamanho(){const w=innerWidth,h=innerHeight;r.setSize(w,h,false);cam.aspect=w/h;cam.fov=w<h?56:46;cam.updateProjectionMatrix()}
 addEventListener("resize",tamanho);tamanho();
 
 // ---- laço
