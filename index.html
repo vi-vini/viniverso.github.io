@@ -402,6 +402,7 @@ const MODELS={
  alternar:{peca:"bracos-demonio",rotulo:"bracinhos"},montagem:{grupos:true,passo:.55,dur:1.1,alcance:.36,altura:.24,incremento:.02,ordem:["pernas","tanga","capa","cinto","peitoral","braco-direito","braco-esquerdo","machados","bracos-demonio","capacete"],
   nomes:{"pernas":"pernas e cascos","tanga":"tanga","capa":"capa e cauda","cinto":"cinto e abdômen","peitoral":"peitoral e ombreiras","braco-direito":"braço direito","braco-esquerdo":"braço esquerdo","machados":"machados","bracos-demonio":"braços demoníacos","capacete":"capacete em chamas"}}},
 "coracao":{titulo:"Chuveiro coração",sub:"6 peças de impressão · PETG transparente",glb:"modelos/coracao-petg.glb",rt:true,escalaImersa:1.6,
+ tremor:{amp:.35,vel:1},   // câmera na mão: giro de até ~0,35° (metade com o giroscópio ligado, que já treme)
  petg:{mapas:"modelos/coracao-petg-mapas.jpg",camada:.2,dist:60,   // camadas: direção em que cada peça cresce na impressora (mm do modelo montado)
   camadas:{"peca-1":[.6909,-.3537,-.6305],"peca-2":[-.6343,.5221,.5702],"peca-3":[0,1,0],"peca-4":[0,-1,0],"peca-5":[0,-1,0],"peca-6":[0,-1,0]}},
  montagem:{grupos:true,passo:.6,dur:1.15,alcance:.34,altura:.22,incremento:.02,ordem:["peca-4","peca-5","peca-3","peca-1","peca-2","peca-6"],
@@ -551,6 +552,11 @@ function materialDe(THREE,nome){if(IOS){const c={"pla-vermelho":[0xa60935,0,.38]
 // Mapas assados por peça (modelos/coracao-petg-mapas.jpg): R oclusão, G espessura (até 15 mm), B rugosidade extra (marcas de suporte, topo e manuseio).
 // As linhas de camada (0,2 mm) saem do shader, na direção em que cada peça cresce na impressora: somem no topo das peças, como na peça real,
 // e viram um leve fosco quando ficam finas demais para a tela.
+// Tremor de câmera na mão (cfg.tremor): giro pequeno e contínuo, feito de senos com frequências que não se repetem.
+// Aplicado só na hora de desenhar e desfeito em seguida, para não mexer nos controles. Sai com "reduzir movimento" e no ray tracing.
+function tremorQ(THREE,T,t,amp,q){const w=(T.vel??1)*t,a=THREE.MathUtils.degToRad(amp??T.amp??.35),
+ f=(p)=>.62*Math.sin(1.13*w+p)+.27*Math.sin(2.71*w+p*1.7)+.11*Math.sin(5.9*w+p*2.3);
+ return q.setFromEuler(new THREE.Euler(a*f(1.9),a*f(0),a*.35*f(4.2),"YXZ"))}
 function petgMapas(THREE,P){return new THREE.TextureLoader().loadAsync(P.mapas).then(t=>{t.flipY=false;t.anisotropy=4;t.colorSpace=THREE.NoColorSpace;return t})}
 function petgVeste(THREE,root,P,mp,k,simples){root.updateMatrixWorld(true);const inv=root.matrixWorld.clone().invert(),cor=P.cor??0xf3fbfc,tinta=new THREE.Color(P.tinta??0x8fd3dc);
  root.traverse(o=>{if(!o.isMesh)return;const nm=o.material.name||"",pm=new THREE.Matrix4().multiplyMatrices(inv,o.matrixWorld);
@@ -770,11 +776,12 @@ if(extraObj&&extraOff&&!vp)extraObj.visible=false;
 if(fade.on){fade.t+=dt;const x=Math.min(1,fade.t/FADE_DUR);PS.uFade.value=eo(x);if(x>=1){fade.on=false;fadeDefine(false)}request()}
 if(mixer&&!(mont&&mont.ativo)&&!usaRT())mixer.update(dt);   // com ray tracing a pose fica parada (o traçador usa a pose do momento em que ligou)
 if(fx)fx.tick(dt,t/1000);jigTick(dt,t/1000);
+const tr=trem&&!calm&&!usaRT();if(tr){trQ0.copy(camera.quaternion);camera.quaternion.multiply(tremorQ(THREE,trem,t/1000,null,trQ));camera.updateMatrixWorld()}
 if(usaRT()){RT.pt.renderSample();if(fx&&fx.grupo&&fx.grupo.visible){   // fogo e fumaça por cima, cortados pela profundidade do modelo
- const ac=renderer.autoClear,bg=scene.background;renderer.autoClear=false;renderer.clearDepth();fx.grupo.visible=false;scene.background=null;scene.overrideMaterial=PROF;renderer.render(scene,camera);scene.overrideMaterial=null;scene.background=bg;fx.grupo.visible=true;renderer.render(fx.grupo,camera);renderer.autoClear=ac}mais=RT.pt.samples<MAXS;if(((t/400)|0)!==((lastT/400)|0))info()}else if(usaPos()){if(POS.ao)POS.ao.enabled=PS.uJit.value<.5&&!(posCfg&&posCfg.ao===false);POS.comp.render(dt)}else renderer.render(scene,camera);   // com o tremor PS1 a oclusão sai (a passada dela não treme junto)
+ const ac=renderer.autoClear,bg=scene.background;renderer.autoClear=false;renderer.clearDepth();fx.grupo.visible=false;scene.background=null;scene.overrideMaterial=PROF;renderer.render(scene,camera);scene.overrideMaterial=null;scene.background=bg;fx.grupo.visible=true;renderer.render(fx.grupo,camera);renderer.autoClear=ac}mais=RT.pt.samples<MAXS;if(((t/400)|0)!==((lastT/400)|0))info()}else if(usaPos()){if(POS.ao)POS.ao.enabled=PS.uJit.value<.5&&!(posCfg&&posCfg.ao===false);POS.comp.render(dt)}else renderer.render(scene,camera);if(tr){camera.quaternion.copy(trQ0);camera.updateMatrixWorld()}   // com o tremor PS1 a oclusão sai (a passada dela não treme junto)
 // qualidade adaptativa: se o aparelho passar de ~30 ms por quadro, reduz a resolução
 if(lastT&&t-lastT<250&&!usaRT()){if(t-lastT>34){if(++slow>=24&&pr>1){pr=Math.max(1,pr-.5);renderer.setPixelRatio(pr);size();info();slow=0}}else slow=Math.max(0,slow-1)}
-lastT=t;if(controls.autoRotate||mais||(mont&&mont.ativo)||vp||fx||JS.on)request()}
+lastT=t;if(controls.autoRotate||mais||(mont&&mont.ativo)||vp||fx||JS.on||tr)request()}
 // o arraste com dois dedos não deixa o modelo sair da tela: o alvo fica preso numa caixa em volta dele
 const _pmin=new THREE.Vector3(),_pmax=new THREE.Vector3();
 controls.addEventListener("change",()=>{if(!vp&&holder){_pmin.set(dims.x*.4,dims.y*.45,dims.x*.4);_pmax.copy(tgt).add(_pmin);_pmin.subVectors(tgt,_pmin);const a=controls.target.clone();controls.target.clamp(_pmin,_pmax);camera.position.add(controls.target.clone().sub(a))}if(usaRT())RT.pt.updateCamera();request()});
@@ -1050,7 +1057,7 @@ function jigTick(dt,t){if(!JS.on)return;JIG.uJigT.value=t;
  const cl=x=>Math.max(-.6,Math.min(.6,x));JIG.uJigYaw.value=cl(JS.az-JS.sAz);JIG.uJigPit.value=cl(JS.pol-JS.sPol);
  JIG.uJigR.value.setFromMatrixColumn(camera.matrixWorld,0)}
 function clear(){txLimpa();ptLimpa();JS.on=false;mixer=null;if(fx){fx.dispose();fx=null}if(!holder)return;holder.traverse(o=>{if(o.userData.matOrig){(Array.isArray(o.material)?o.material:[o.material]).forEach(n=>n.dispose());o.material=o.userData.matOrig;delete o.userData.matOrig}});scene.remove(holder);holder.traverse(o=>{if(o.isMesh){o.geometry.dispose();(Array.isArray(o.material)?o.material:[o.material]).forEach(m=>{for(const k in m){if(m[k]&&m[k].isTexture)m[k].dispose()}m.dispose()})}});holder=null;mats=[]}
-let seq=0,fx=null;   // fx: efeitos animados do modelo (fogo, fumaça, luz própria), carregados de cfg.efeitos
+let seq=0,fx=null,trem=null;const trQ=new THREE.Quaternion(),trQ0=new THREE.Quaternion();   // fx: efeitos animados do modelo (fogo, fumaça, luz própria), carregados de cfg.efeitos
 async function show(cfg){const meu=++seq;
 clear();mont=null;if(vp){vp=null;controls.enabled=true;btnPecas.textContent="Ver peças"}
 const leve=weak&&!!cfg.leve;if(RT)RT.ready=false;
@@ -1074,7 +1081,7 @@ root.traverse(o=>{if(o.isMesh&&!o.userData.decal){const gm=o.geometry;tris+=(gm.
 mats=[...set];holder=h;scene.add(h);txPrepara(root,cfg);
 shadow.scale.setScalar(Math.max(sz.x,sz.z)*k*2.6);
 radius=.5*Math.hypot(sz.x,sz.y,sz.z)*k;tgt.set(0,sz.y*k/2,0);dims.set(Math.max(sz.x,sz.z)*k*1.08,sz.y*k,Math.min(sz.x,sz.z)*k);zoomCfg=cfg.zoom||0;camCfg=cfg.camera||null;if(camCfg)tgt.y=sz.y*k*(camCfg.mira??.5);
-rtExtra=!!cfg.rtExtra;rtCfg=!!cfg.rt||rtExtra;btnRT.hidden=!rtCfg;host.classList.toggle("vrt-on",rtCfg);rtUI();
+trem=cfg.tremor||null;rtExtra=!!cfg.rtExtra;rtCfg=!!cfg.rt||rtExtra;btnRT.hidden=!rtCfg;host.classList.toggle("vrt-on",rtCfg);rtUI();
 if(cfg.rt||luzCfg)estudioLiga();
 else{scene.environment=roomEnv;scene.environmentIntensity=cfg.ambiente??.7;scene.background=null;renderer.toneMappingExposure=cfg.exposicao??1;key.intensity=cfg.luzChave??.9;key.visible=true;shadow.visible=true;if(EST)EST.floor.visible=false}
 if(cfg.efeitos){try{const md=await import(new URL(cfg.efeitos,location.href).href);if(meu!==seq)return;fx=md.default({THREE,scene,root,camera,renderer,key,leve:weak||IOS})}catch(e){console.warn("efeitos:",e)}}
@@ -1170,9 +1177,9 @@ const up=e=>{if(e.pointerId===pid)pid=null};canvas.addEventListener("pointerup",
 function request(){if(iActive&&!raf)raf=requestAnimationFrame(tick)}
 function tick(t){raf=0;if(!iActive)return;const dt=Math.min(.1,(t-lastT)/1000||.016);
  if(spin&&holder)holder.rotation.y+=dt*.35;
- applyCam();if(imx)imx.update(dt);if(ifx)ifx.tick(dt,t/1000);renderer.render(scene,camera);
+ applyCam();if(itrem&&!icalm){camera.quaternion.multiply(tremorQ(THREE,itrem,t/1000,gyro?(itrem.amp??.35)*.5:null,itQ))}if(imx)imx.update(dt);if(ifx)ifx.tick(dt,t/1000);renderer.render(scene,camera);
  if(lastT&&t-lastT<250){if(t-lastT>34){if(++slow>=24&&pr>1){pr=Math.max(1,pr-.5);renderer.setPixelRatio(pr);size();slow=0}}else slow=Math.max(0,slow-1)}
- lastT=t;if(gyro||spin||ifx||imx)request()}
+ lastT=t;if(gyro||spin||ifx||imx||(itrem&&!icalm))request()}
 function size(){const r=host.getBoundingClientRect();if(r.width<2||r.height<2)return;renderer.setSize(Math.round(r.width),Math.round(r.height),false);camera.aspect=r.width/r.height;camera.fov=camera.aspect<1?78:68;camera.updateProjectionMatrix();request()}
 new ResizeObserver(size).observe(host);
 document.addEventListener("visibilitychange",()=>{if(!document.hidden){request();if(iActive&&gyro&&navigator.wakeLock)navigator.wakeLock.request("screen").then(w=>{wake=w}).catch(()=>{})}});
@@ -1188,9 +1195,9 @@ $("#igyro").onclick=async()=>{begin();$("#ipanel").hidden=true;await gyroOn();re
 $("#itouch").onclick=()=>{begin();$("#ipanel").hidden=true;setMode("Modo toque: arraste o dedo para olhar ao redor.");request()};
 const loader=new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
 function clear(){imx=null;if(ifx){ifx.dispose();ifx=null}if(!holder)return;scene.remove(holder);holder.traverse(o=>{if(o.isMesh){o.geometry.dispose();(Array.isArray(o.material)?o.material:[o.material]).forEach(m=>{for(const k in m){if(m[k]&&m[k].isTexture)m[k].dispose()}m.dispose()})}});holder=null}
-let iseq=0,ifx=null,imx=null;
+let iseq=0,ifx=null,imx=null,itrem=null;const itQ=new THREE.Quaternion(),icalm=matchMedia("(prefers-reduced-motion: reduce)").matches;
 async function show(cfg){
- const meu=++iseq;clear();const leve=weak&&!!cfg.leve;const ios2=IOS&&!leve&&!!cfg.glbIOS;const lmN=cfg.luzMat&&!leve&&!ios2?Object.keys(cfg.luzMat):[];   // a versão leve não tem os materiais à parte (ex.: a cabeça em alta do Leviathan)
+ const meu=++iseq;clear();itrem=cfg.tremor||null;const leve=weak&&!!cfg.leve;const ios2=IOS&&!leve&&!!cfg.glbIOS;const lmN=cfg.luzMat&&!leve&&!ios2?Object.keys(cfg.luzMat):[];   // a versão leve não tem os materiais à parte (ex.: a cabeça em alta do Leviathan)
 const pmP=cfg.petg?petgMapas(THREE,cfg.petg):null;
 const [gltf,lz,...lzM]=await Promise.all([loader.loadAsync(leve?cfg.leve:ios2?cfg.glbIOS:cfg.glb),cfg.luz?carregaLuz(THREE,cfg,leve):null,...lmN.map(n=>carregaLuzMat(THREE,cfg.luzMat[n]))]);
  const pmT=pmP&&await pmP;
