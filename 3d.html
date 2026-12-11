@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Vinícius Fernandes · galeria 3D</title>
-<meta name="claude:search" content="Galeria 3D navegável de um artista: um salão circular com esculturas digitais em pedestais de um lado e pinturas penduradas do outro. O visitante toca no nome de uma obra ou nela mesma e a câmera voa até lá; arrastando, gira em volta. Lembra uma exposição virtual ou um museu em WebGL, num cubo branco limpo com detalhes em vermelho.">
+<meta name="claude:search" content="Galeria 3D navegável de um artista: um salão circular com esculturas digitais em pedestais de um lado e pinturas penduradas do outro. O visitante rola ou desliza e a câmera percorre o salão de obra em obra, em curva; arrastando para o lado, gira em volta, e a escultura em foco gira no pedestal. Lembra uma exposição virtual ou um museu em WebGL, num cubo branco limpo com detalhes em vermelho.">
 <meta name="theme-color" content="#ecebe8">
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -80,7 +80,7 @@ nav.trilha{position:fixed;left:0;right:0;bottom:0;display:flex;align-items:cente
  <div class="acoes" id="ia"></div>
  <p class="st" id="ist"></p>
 </section>
-<p id="dica">Arraste para girar em volta · setas para trocar de obra</p>
+<p id="dica">Role ou arraste para cima para andar pelo salão · arraste para o lado para girar · toque na escultura para ela dar uma volta</p>
 <nav class="trilha" aria-label="Obras">
  <button class="seta" id="ant" type="button" aria-label="Obra anterior">‹</button>
  <div class="chips" id="chips"></div>
@@ -173,7 +173,7 @@ function carregar(i){
    const asp=t.image.width/t.image.height,h=o.h,w=h*asp;
    o.placa.scale.set(w+.16,h+.16,1);o.placa.position.z=.01;
    const tela=new THREE.Mesh(new THREE.PlaneGeometry(w,h),new THREE.MeshStandardMaterial({map:t,roughness:.75}));tela.position.copy(o.centro);tela.position.z=.03;tela.userData.i=i;o.g.add(tela);alvos.push(tela);
-   const luz=new THREE.SpotLight(0xfff4e6,5,7,.42,.6,1.4);luz.position.set(0,4.1,1.6);luz.target=tela;o.g.add(luz);
+   const luz=new THREE.SpotLight(0xfff4e6,5,7,.42,.6,1.4);luz.position.set(0,4.1,1.6);luz.target=tela;o.g.add(luz);o.luz=luz;luz.intensity=1.2;
    ok()},undefined,falha);return}
   loader.load(o.glb,gl=>{
    const raiz=gl.scene;
@@ -181,7 +181,7 @@ function carregar(i){
    raiz.traverse(n=>{if(n.isMesh){n.userData.i=i;alvos.push(n);if(n.isSkinnedMesh)n.frustumCulled=false}});
    const cx=new THREE.Box3().setFromObject(raiz),tam=cx.getSize(new THREE.Vector3()),c=cx.getCenter(new THREE.Vector3());
    const k=o.h/tam.y;raiz.scale.setScalar(k);raiz.position.set(-c.x*k,PED-cx.min.y*k,-c.z*k);
-   o.g.add(raiz);o.g.remove(o.espera);
+   const giro=new THREE.Group();giro.add(raiz);o.g.add(giro);o.giro=giro;o.g.remove(o.espera);
    if(o.anima&&gl.animations.length){const mx=new THREE.AnimationMixer(raiz);mx.clipAction(gl.animations[0]).play();mixers.push(mx)}
    ok()},e=>{if(o===OBRAS[atual]&&e.total)estado(`Carregando o modelo… ${Math.round(e.loaded/e.total*100)}%`)},falha);
  });
@@ -189,30 +189,49 @@ function carregar(i){
  return o.pronto;
 }
 
-// ---- câmera: fica diante da obra; arrastar gira em volta dela (yaw/pitch), dentro de limites
-const C={a:0,r:R,dist:4,y:1.6,yaw:0,pitch:.08};
-let atual=-1,voo=null;
+// ---- câmera em percurso contínuo: rolar ou deslizar na vertical anda pelo salão de obra em obra;
+// deslizar na horizontal gira em volta; a câmera nunca fica parada (órbita lenta e paralaxe do mouse)
+const N=OBRAS.length;
 const distDe=o=>o.tipo==="esc"?(TOQUE&&innerWidth<innerHeight?4.6:3.7):(TOQUE&&innerWidth<innerHeight?4.2:3.3)*(o.h/2.2)+.6;
+const parada=o=>({a:o.a,r:o.tipo==="pin"?R+.1:R,y:centroMundo(o).y,dist:distDe(o),pitch:o.tipo==="esc"?.14:.03});
+const modI=i=>((Math.round(i)%N)+N)%N;
+const difA=(a,b)=>Math.atan2(Math.sin(b-a),Math.cos(b-a));
+const ease=t=>t<.5?4*t*t*t:1-Math.pow(-2*t+2,3)/2;
+let s=0,alvoT=0,ultimoGiro=-1e9,atual=-1,deHashAgora=false;
+const U={yaw:0,pitch:0,px:0,py:0}; // gestos do visitante e posição do mouse
+const C={a:0,r:R,y:1.6,dist:4,yaw:0,pitch:.1};
+function calcCamera(tempo){
+ const i0=Math.floor(s),f=s-i0,o0=OBRAS[modI(i0)],o1=OBRAS[modI(i0+1)];
+ const p0=parada(o0),p1=parada(o1);
+ const longe=Math.min(1,Math.max(0,Math.abs(alvoT-s)-.5)); // passando direto por várias obras: sem frear em cada uma
+ const k=ease(f)*(1-longe)+f*longe;
+ const da=difA(p0.a,p1.a);
+ C.a=p0.a+da*k;C.r=p0.r+(p1.r-p0.r)*k;C.y=p0.y+(p1.y-p0.y)*k;
+ C.dist=p0.dist+(p1.dist-p0.dist)*k+Math.sin(Math.PI*k)*(.8+Math.abs(da)*1.1); // recua no meio do caminho e chega de perto
+ const perto=1-Math.min(1,Math.abs(s-Math.round(s))*4),oA=OBRAS[modI(s)];
+ const orbita=CALMO?0:Math.sin(tempo*.32)*(oA.tipo==="esc"?.32:.07)*perto;
+ C.yaw=U.yaw+orbita+U.px*.16+Math.sin(Math.PI*k)*.35*Math.sign(da); // no caminho, a câmera faz uma curva
+ C.pitch=p0.pitch+(p1.pitch-p0.pitch)*k+U.pitch+U.py*.06+Math.sin(Math.PI*k)*.12;
+}
 function posCamera(){
- const ty=C.y;
- const alvo=dir(C.a).multiplyScalar(C.r);alvo.y=ty;
+ const alvo=dir(C.a).multiplyScalar(C.r);alvo.y=C.y;
  const para=dir(C.a+Math.PI+C.yaw).multiplyScalar(C.dist*Math.cos(C.pitch));
- cam.position.set(alvo.x+para.x,ty+C.dist*Math.sin(C.pitch)+.15,alvo.z+para.z);cam.lookAt(alvo);
+ cam.position.set(alvo.x+para.x,C.y+C.dist*Math.sin(C.pitch)+.15,alvo.z+para.z);cam.lookAt(alvo);
  // o fundo muda de tom conforme a ala onde a câmera está
  const t=(1-Math.cos(Math.atan2(cam.position.x,cam.position.z)))/2;cena.background.copy(corPin).lerp(corEsc,t);cena.fog.color.copy(cena.background);
 }
-function ir(i,deHash){
- i=(i+OBRAS.length)%OBRAS.length;const o=OBRAS[i];
- if(i===atual){if(!o.pronto)carregar(i);return}
- atual=i;legenda(o);
+function chegou(i){ // a obra mais próxima da câmera mudou
+ if(i===atual)return;atual=i;const o=OBRAS[i];legenda(o);
  OBRAS.forEach(x=>x.chip.setAttribute("aria-current",String(x===o)));o.chip.scrollIntoView({block:"nearest",inline:"center",behavior:CALMO?"auto":"smooth"});
- if(!deHash&&location.hash!=="#"+o.id){try{history.replaceState(null,"","#"+o.id)}catch(e){}}
- let da=o.a-C.a;da=Math.atan2(Math.sin(da),Math.cos(da));
- voo={t:0,dur:CALMO?0:Math.min(2.2,.9+Math.abs(da)*.5),de:{...C},para:{a:C.a+da,r:o.tipo==="pin"?R+.1:R,dist:distDe(o),y:centroMundo(o).y,yaw:0,pitch:o.tipo==="esc"?.12:.02},sobe:Math.abs(da)>.6?2.2:.4};
- const p=carregar(i);estado("");
- Promise.resolve(p).then(()=>{if(OBRAS[atual]===o)estado("");carregar(i+1);carregar(i-1)},()=>{});
+ if(!deHashAgora&&location.hash!=="#"+o.id){try{history.replaceState(null,"","#"+o.id)}catch(e){}}
+ estado("");Promise.resolve(carregar(i)).then(()=>{carregar(i+1);carregar(i-1)},()=>{});
 }
-const ease=t=>t<.5?4*t*t*t:1-Math.pow(-2*t+2,3)/2;
+function ir(i,deHash){
+ i=modI(i);let d=i-modI(alvoT);if(d>N/2)d-=N;if(d<-N/2)d+=N;
+ alvoT=Math.round(alvoT)+d;deHashAgora=!!deHash;U.yaw*=.3;U.pitch*=.3;
+ if(!OBRAS[i].pronto)carregar(i);
+}
+const andar=v=>{alvoT=Math.max(s-2.2,Math.min(s+2.2,alvoT+v));ultimoGiro=performance.now()};
 
 // ---- legenda (tudo como texto, nunca HTML)
 function legenda(o){
@@ -226,19 +245,27 @@ function legenda(o){
 const estado=t=>{$("ist").textContent=t};
 $("recolher").onclick=()=>{const f=$("info").classList.toggle("fechado");$("recolher").textContent=f?"▴":"▾";$("recolher").setAttribute("aria-expanded",String(!f));$("recolher").setAttribute("aria-label",f?"Abrir legenda":"Recolher legenda")};
 $("ant").onclick=()=>ir(atual-1);$("prox").onclick=()=>ir(atual+1);
-addEventListener("keydown",e=>{if(e.target.closest&&e.target.closest("input,textarea"))return;if(e.key==="ArrowRight"){ir(atual+1);e.preventDefault()}else if(e.key==="ArrowLeft"){ir(atual-1);e.preventDefault()}});
-addEventListener("hashchange",()=>{const i=OBRAS.findIndex(o=>"#"+o.id===location.hash);if(i>=0)ir(i,true)});
+addEventListener("keydown",e=>{if(e.target.closest&&e.target.closest("input,textarea"))return;
+ if(e.key==="ArrowRight"||e.key==="ArrowDown"){ir(atual+1);e.preventDefault()}else if(e.key==="ArrowLeft"||e.key==="ArrowUp"){ir(atual-1);e.preventDefault()}});
+addEventListener("hashchange",()=>{const i=OBRAS.findIndex(o=>"#"+o.id===location.hash);if(i>=0&&i!==atual)ir(i,true)});
 
-// ---- arrastar para girar; toque curto numa obra vai até ela
+// ---- gestos: vertical anda, horizontal gira; toque curto numa obra vai até ela, ou faz a escultura dar uma volta
 let arr=null;const ray=new THREE.Raycaster(),ptr=new THREE.Vector2();
-tela.addEventListener("pointerdown",e=>{arr={x:e.clientX,y:e.clientY,x0:e.clientX,y0:e.clientY,id:e.pointerId};tela.setPointerCapture(e.pointerId)});
-tela.addEventListener("pointermove",e=>{if(!arr||e.pointerId!==arr.id)return;const s=TOQUE?.006:.004;
- const lim=OBRAS[atual]?.tipo==="pin"?.55:1.1;C.yaw=Math.max(-lim,Math.min(lim,C.yaw-(e.clientX-arr.x)*s));C.pitch=Math.max(-.12,Math.min(.6,C.pitch+(e.clientY-arr.y)*s));arr.x=e.clientX;arr.y=e.clientY;if(voo){voo.para.yaw=C.yaw;voo.para.pitch=C.pitch}});
+tela.addEventListener("pointerdown",e=>{arr={x:e.clientX,y:e.clientY,x0:e.clientX,y0:e.clientY,id:e.pointerId,eixo:null};tela.setPointerCapture(e.pointerId)});
+tela.addEventListener("pointermove",e=>{
+ if(!arr){if(e.pointerType==="mouse"){U.px=e.clientX/innerWidth*2-1;U.py=e.clientY/innerHeight*2-1}return}
+ if(e.pointerId!==arr.id)return;const dx=e.clientX-arr.x,dy=e.clientY-arr.y;
+ if(!arr.eixo&&Math.hypot(e.clientX-arr.x0,e.clientY-arr.y0)>7)arr.eixo=Math.abs(e.clientX-arr.x0)>Math.abs(e.clientY-arr.y0)?"x":"y";
+ if(arr.eixo==="x"){const lim=OBRAS[atual]?.tipo==="pin"?.55:1.2;U.yaw=Math.max(-lim,Math.min(lim,U.yaw-dx*(TOQUE?.006:.004)))}
+ else if(arr.eixo==="y")andar(-dy*(TOQUE?.007:.004));
+ arr.x=e.clientX;arr.y=e.clientY});
 tela.addEventListener("pointerup",e=>{if(!arr)return;const moveu=Math.hypot(e.clientX-arr.x0,e.clientY-arr.y0);arr=null;if(moveu>8)return;
  const b=tela.getBoundingClientRect();ptr.set((e.clientX-b.left)/b.width*2-1,-(e.clientY-b.top)/b.height*2+1);ray.setFromCamera(ptr,cam);
- const h=ray.intersectObjects(alvos,false)[0];if(h&&h.object.userData.i!=null)ir(h.object.userData.i)});
+ const h=ray.intersectObjects(alvos,false)[0];if(!h||h.object.userData.i==null)return;const i=h.object.userData.i;
+ if(i===atual&&OBRAS[i].giro&&!CALMO)OBRAS[i].volta=0;else ir(i)});
 tela.addEventListener("pointercancel",()=>{arr=null});
-tela.addEventListener("wheel",e=>{e.preventDefault();const o=OBRAS[atual];if(!o)return;const base=distDe(o);C.dist=Math.max(base*.55,Math.min(base*1.6,C.dist*(1+Math.sign(e.deltaY)*.08)));if(voo)voo.para.dist=C.dist},{passive:false});
+tela.addEventListener("pointerleave",e=>{if(e.pointerType==="mouse"&&!arr){U.px=0;U.py=0}});
+tela.addEventListener("wheel",e=>{e.preventDefault();const d=e.deltaMode===1?e.deltaY*16:e.deltaY;andar(Math.max(-80,Math.min(80,d))*.0045)},{passive:false});
 
 function tamanho(){const w=innerWidth,h=innerHeight;r.setSize(w,h,false);cam.aspect=w/h;cam.fov=w<h?62:50;cam.updateProjectionMatrix()}
 addEventListener("resize",tamanho);tamanho();
@@ -246,20 +273,26 @@ addEventListener("resize",tamanho);tamanho();
 // ---- laço
 const relogio=new THREE.Clock();
 r.setAnimationLoop(()=>{
- const dt=Math.min(relogio.getDelta(),.05);
- if(voo){voo.t=voo.dur?Math.min(1,voo.t+dt/voo.dur):1;const k=ease(voo.t);
-  for(const c of ["a","r","y","yaw","pitch"])C[c]=voo.de[c]+(voo.para[c]-voo.de[c])*k;
-  C.dist=voo.de.dist+(voo.para.dist-voo.de.dist)*k+Math.sin(Math.PI*voo.t)*voo.sobe;
-  if(voo.t>=1)voo=null}
- else if(!arr&&!CALMO){C.yaw*=.995} // volta devagar para a frente da obra
- for(const o of OBRAS)if(o.espera&&o.espera.parent)o.espera.rotation.y+=dt;
+ const dt=Math.min(relogio.getDelta(),.05),tempo=relogio.elapsedTime,agora=performance.now();
+ if(!arr&&agora-ultimoGiro>260)alvoT=Math.round(alvoT); // ao soltar, assenta na obra mais próxima
+ s=CALMO?alvoT:s+(alvoT-s)*(1-Math.exp(-dt*3.2));if(Math.abs(alvoT-s)<.0005)s=alvoT;
+ if(!arr){U.yaw*=Math.exp(-dt*.8);U.pitch*=Math.exp(-dt*.8)}
+ chegou(modI(s));deHashAgora=false;
+ for(const o of OBRAS){
+  if(o.espera&&o.espera.parent)o.espera.rotation.y+=dt;
+  const foco=o===OBRAS[atual];
+  if(o.giro){ // a escultura em foco gira devagar no pedestal; um toque nela faz dar uma volta inteira
+   if(foco&&!CALMO)o.giro.rotation.y+=dt*.22;
+   if(o.volta!=null){const v=o.volta;o.volta=Math.min(1,v+dt/1.4);o.giro.rotation.y+=(ease(o.volta)-ease(v))*Math.PI*2;if(o.volta>=1)o.volta=null}
+  }
+  if(o.luz)o.luz.intensity+=((foco?6:1.2)-o.luz.intensity)*(1-Math.exp(-dt*3)); // a pintura em foco acende
+ }
  for(const m of mixers)m.update(dt);
- posCamera();r.render(cena,cam);
+ calcCamera(tempo);posCamera();r.render(cena,cam);
 });
 
 const inicio=Math.max(0,OBRAS.findIndex(o=>"#"+o.id===location.hash));
-C.a=OBRAS[inicio].a+.9;C.dist=9;C.y=1.8;
-ir(inicio,true);
+s=inicio-1.3;alvoT=inicio;deHashAgora=true;
 carregar(inicio).then(()=>$("carga").classList.add("saiu"),()=>$("carga").classList.add("saiu"));
 setTimeout(()=>$("carga").classList.add("saiu"),8000);
 }
