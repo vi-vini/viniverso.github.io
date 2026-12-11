@@ -347,6 +347,7 @@ const PRODUCTS=[
 {id:"felipe-clara",t:"Felipe e Clara Camarão, escultura impressa",k:"Esculturas impressas",m:"felipe-clara",fotos:[{src:"img/felipe-clara.jpg",rotulo:"Frente"},{src:"img/felipe-clara-lateral.jpg",rotulo:"Lateral"},{src:"img/felipe-clara-costas.jpg",rotulo:"Costas"}],p:null,img:"img/felipe-clara.jpg",d:"As Cartas, capa do TCC Quatro momentos da vida de Felipe Camarão. PLA cor cobre, impressa sob encomenda."},
 {id:"leviathan",t:"Leviathan, modelo 3D",k:"Modelos 3D",m:"leviathan",video:"video/leviathan-giro.mp4",fotos:[{src:"img/leviathan-frente.jpg",rotulo:"Frente"},{src:"img/leviathan-lateral.jpg",rotulo:"Lateral"},{src:"img/leviathan-costas.jpg",rotulo:"Costas"}],p:300,img:"img/leviathan.jpg",d:"Modelo feito no Maya. Arquivo digital."},
 {id:"felipe-print",t:"Felipe Camarão, escultura impressa",k:"Esculturas impressas",m:"felipe-camarao",fotos:[{src:"img/camaraoprint.jpg",rotulo:"Impressa"},{src:"img/felipe-camarao.jpg",rotulo:"Frente"},{src:"img/felipe-camarao-lateral.jpg",rotulo:"Lateral"},{src:"img/felipe-camarao-costas.jpg",rotulo:"Costas"}],p:180,img:"img/camaraoprint.jpg",d:"PLA, 25×10×10 cm. Impressa sob encomenda."},
+{id:"coracao",t:"Chuveiro coração, PETG transparente",k:"Esculturas impressas",m:"coracao",p:null,img:"img/coracao-petg.jpg",d:"Chuveiro em forma de coração, impresso em 6 peças de PETG transparente que se encaixam com ímãs e pinos. Sob encomenda."},
 {id:"monumento",t:"Apropriação de um Monumento",k:"Esculturas impressas",m:"cubo-teste",p:260,img:"img/monumento.jpg",d:"PLA, 22×30×60 cm (a menor mede 11×15×30 cm). Tem QR code para o jogo."},
 {id:"malfeitinha",t:"Malfeitinha, figura para impressão",k:"Esculturas impressas",m:"cubo-teste",p:150,img:"img/malfeitinha.jpg",d:"Personagem modelada para impressão 3D."},
 {id:"ecorche",t:"Écorché, estudo anatômico",k:"Modelos 3D",m:"cubo-teste",p:200,img:"img/ecorche.jpg",d:"Músculos do corpo humano modelados em 3D. Arquivo digital."},
@@ -400,6 +401,11 @@ const MODELS={
 "fury":{titulo:"The Fury",sub:"Personagem para jogos · PBR 4K · fogo e fumaça em tempo real",zoom:.86,glb:"modelos/fury-pbr.glb.wasm",leve:"modelos/fury-pbr-1k.glb.wasm",efeitos:"modelos/fury-efeitos.js",rtExtra:true,pos:true,tom:"aces",sombra:true,peloExtra:true,jiggle:true,escalaImersa:3.4,distImersa:1.7,idle:true,cauda:{malha:"capa",osso:"quadril",ossos:8,lado:-1,tufo:{malhas:["pernas"],desde:.93,raio:.05}},camera:{az:0,el:3,zoom:1,mira:.5},
  alternar:{peca:"bracos-demonio",rotulo:"bracinhos"},montagem:{grupos:true,passo:.55,dur:1.1,alcance:.36,altura:.24,incremento:.02,ordem:["pernas","tanga","capa","cinto","peitoral","braco-direito","braco-esquerdo","machados","bracos-demonio","capacete"],
   nomes:{"pernas":"pernas e cascos","tanga":"tanga","capa":"capa e cauda","cinto":"cinto e abdômen","peitoral":"peitoral e ombreiras","braco-direito":"braço direito","braco-esquerdo":"braço esquerdo","machados":"machados","bracos-demonio":"braços demoníacos","capacete":"capacete em chamas"}}},
+"coracao":{titulo:"Chuveiro coração",sub:"6 peças de impressão · PETG transparente",glb:"modelos/coracao-petg.glb",rt:true,escalaImersa:1.6,
+ petg:{mapas:"modelos/coracao-petg-mapas.jpg",camada:.2,dist:60,   // camadas: direção em que cada peça cresce na impressora (mm do modelo montado)
+  camadas:{"peca-1":[.6909,-.3537,-.6305],"peca-2":[-.6343,.5221,.5702],"peca-3":[0,1,0],"peca-4":[0,-1,0],"peca-5":[0,-1,0],"peca-6":[0,-1,0]}},
+ montagem:{grupos:true,passo:.6,dur:1.15,alcance:.34,altura:.22,incremento:.02,ordem:["peca-4","peca-5","peca-3","peca-1","peca-2","peca-6"],
+  nomes:{"peca-1":"peça 1 · bico","peca-2":"peça 2 · bico","peca-3":"peça 3","peca-4":"peça 4","peca-5":"peça 5","peca-6":"peça 6 · bacia"}}},
 "cubo-teste":{titulo:"Cubo de teste",sub:"Duplo virtual de demonstração",glb:"modelos/cubo-teste.glb.wasm"}
 };
 const SITE_URL="https://vi-vini.github.io/viniverso.github.io/";
@@ -541,6 +547,42 @@ function materialDe(THREE,nome){if(IOS){const c={"pla-vermelho":[0xa60935,0,.38]
  if(nome==="pla-cobre")return new THREE.MeshPhysicalMaterial({color:0xa8643a,metalness:.55,roughness:.38,clearcoat:.2,clearcoatRoughness:.35});
  if(nome==="pla-creme")return new THREE.MeshPhysicalMaterial({color:0xd8c6a8,metalness:0,roughness:.5});
  if(nome==="pla-bege")return new THREE.MeshPhysicalMaterial({color:0xc89770,metalness:0,roughness:.5});return null}
+// PETG transparente (chuveiro coração): plástico impresso translúcido.
+// Mapas assados por peça (modelos/coracao-petg-mapas.jpg): R oclusão, G espessura (até 15 mm), B rugosidade extra (marcas de suporte, topo e manuseio).
+// As linhas de camada (0,2 mm) saem do shader, na direção em que cada peça cresce na impressora: somem no topo das peças, como na peça real,
+// e viram um leve fosco quando ficam finas demais para a tela.
+function petgMapas(THREE,P){return new THREE.TextureLoader().loadAsync(P.mapas).then(t=>{t.flipY=false;t.anisotropy=4;t.colorSpace=THREE.NoColorSpace;return t})}
+function petgVeste(THREE,root,P,mp,k,simples){root.updateMatrixWorld(true);const inv=root.matrixWorld.clone().invert(),cor=P.cor??0xf3fbfc,tinta=new THREE.Color(P.tinta??0x8fd3dc);
+ root.traverse(o=>{if(!o.isMesh)return;const nm=o.material.name||"",pm=new THREE.Matrix4().multiplyMatrices(inv,o.matrixWorld);
+  const esc=new THREE.Vector3().setFromMatrixColumn(pm,0).length()||1;   // mm por unidade da malha (o meshopt quantiza as posições)
+  if(nm.startsWith("fixo-niquel")){const m=o.material;m.metalness=simples?.35:1;m.roughness=.28;m.color.setRGB(.78,.77,.74);m.envMapIntensity=1.2;return}   // ímãs
+  if(simples){o.material=new THREE.MeshStandardMaterial({name:nm,color:0xcfeef2,metalness:0,roughness:.14,transparent:true,opacity:nm==="petg"?.5:.35,depthWrite:false,side:THREE.DoubleSide,aoMap:nm==="petg"?mp:null,aoMapIntensity:.8});return}
+  const m=new THREE.MeshPhysicalMaterial({name:nm,color:cor,metalness:0,roughness:P.rug??.16,ior:1.57,transmission:1,thickness:(nm==="petg"?15:5)/esc,
+   attenuationColor:tinta,attenuationDistance:(P.dist??60)*k,specularIntensity:1,clearcoat:.65,clearcoatRoughness:.05,envMapIntensity:1.15,side:THREE.DoubleSide});
+  if(nm!=="petg"){m.roughness=.3;m.clearcoat=0;o.material=m;return}   // pinos: PETG também, escondidos nos encaixes
+  m.aoMap=m.thicknessMap=mp;m.aoMapIntensity=.9;
+  let g=o;while(g&&!/^peca-\d/.test(g.name))g=g.parent;
+  const dir=new THREE.Vector3().fromArray((P.camadas||{})[g?g.name:""]||[0,1,0]).normalize();
+  const U={uPecaMat:{value:pm},uCamada:{value:dir},uCamadaN:{value:dir.clone().applyMatrix3(new THREE.Matrix3().setFromMatrix4(pm).transpose()).normalize()},
+   uPasso:{value:P.camada??.2},uLinha:{value:P.linha??.09},uRugMax:{value:P.rugMax??.6},uAoTrans:{value:P.aoTrans??.55}};
+  const TR=THREE.ShaderChunk.transmission_fragment,TT="material.thickness *= texture2D( thicknessMap, vThicknessMapUv ).g;";
+  m.onBeforeCompile=sh=>{Object.assign(sh.uniforms,U);
+   sh.vertexShader=sh.vertexShader.replace("#include <common>","#include <common>\nuniform mat4 uPecaMat;\nuniform vec3 uCamada,uCamadaN;\nuniform float uPasso;\nvarying float vPetgPh;\nvarying vec3 vPetgDir,vPetgP;")
+    .replace("#include <worldpos_vertex>","#include <worldpos_vertex>\n{vec3 pq=(uPecaMat*vec4(transformed,1.)).xyz;vPetgP=pq;vPetgPh=dot(pq,uCamada)/uPasso;vPetgDir=normalize(normalMatrix*uCamadaN);}");
+   sh.fragmentShader=sh.fragmentShader.replace("#include <common>","#include <common>\nuniform float uLinha,uRugMax,uAoTrans;\nvarying float vPetgPh;\nvarying vec3 vPetgDir,vPetgP;\nfloat petgL=0.;\nvec3 petgBd=vec3(0.);")
+    .replace("#include <roughnessmap_fragment>",`#include <roughnessmap_fragment>
+{petgL=1.-smoothstep(.3,.8,fwidth(vPetgPh));
+ roughnessFactor=mix(roughnessFactor,uRugMax,texture2D(aoMap,vAoMapUv).b)+(1.-petgL)*.07;}`)
+    .replace("#include <normal_fragment_maps>",`#include <normal_fragment_maps>
+{vec3 bd=vPetgDir-dot(vPetgDir,normal)*normal;float bl=length(bd);
+ if(bl>1e-4){bd/=bl;
+  float w=vPetgPh+.15*sin(vPetgP.x*.9+vPetgP.z*.7)*sin(vPetgP.y*.6);   // camadas imperfeitas (z-wobble)
+  float u=2.*fract(w)-1.,sl=u*inversesqrt(max(1.-u*u,.12));   // perfil do cordão: topo redondo, vinco fino entre camadas
+  petgBd=bd*(sl*uLinha*petgL*bl);normal=normalize(normal+petgBd);}}`)
+    .replace("#include <clearcoat_normal_fragment_maps>","#include <clearcoat_normal_fragment_maps>\n#ifdef USE_CLEARCOAT\nclearcoatNormal=normalize(clearcoatNormal+petgBd*.9);\n#endif")
+    .replace("#include <transmission_fragment>",(TR.includes(TT)?TR.replace(TT,TT+"\n\t\tmaterial.thickness/=max(abs(dot(normal,normalize(vViewPosition))),.3);"):TR)   // de lado a luz atravessa mais plástico
+     +"\n#if defined(USE_TRANSMISSION)&&defined(USE_AOMAP)\ntotalDiffuse*=mix(1.,ambientOcclusion,uAoTrans);\n#endif")};   // a oclusão também escurece a luz que atravessa as dobras
+  m.customProgramCacheKey=()=>"petg-1";o.material=m})}
 function voltar(sel,cfg){const a=document.querySelector(sel+" .vback");if(cfg&&cfg.voltar){a.href=cfg.voltar;a.textContent="← Início"}else{a.href="#loja";a.textContent="← Loja"}}
 let S=null,active=false;
 function status(msg,retry){const el=$("#vstatus");el.hidden=!msg;el.replaceChildren();if(!msg)return;const p=document.createElement("span");p.textContent=msg;el.append(p);if(retry){const b=document.createElement("button");b.className="add";b.type="button";b.textContent="Tentar de novo";b.onclick=retry;el.append(b)}}
@@ -1013,7 +1055,9 @@ async function show(cfg){const meu=++seq;
 clear();mont=null;if(vp){vp=null;controls.enabled=true;btnPecas.textContent="Ver peças"}
 const leve=weak&&!!cfg.leve;if(RT)RT.ready=false;
 const ios2=IOS&&!leve&&!!cfg.glbIOS;const lmN=cfg.luzMat&&!leve&&!ios2?Object.keys(cfg.luzMat):[];   // a versão leve não tem os materiais à parte (ex.: a cabeça em alta do Leviathan)
+const pmP=cfg.petg?petgMapas(THREE,cfg.petg):null;
 const [gltf,lz,...lzM]=await Promise.all([loader.loadAsync(leve?cfg.leve:ios2?cfg.glbIOS:cfg.glb),cfg.luz?carregaLuz(THREE,cfg,leve):null,...lmN.map(n=>carregaLuzMat(THREE,cfg.luzMat[n]))]);
+const pmT=pmP&&await pmP;
 if(meu!==seq)return;   // outra peça foi aberta enquanto esta carregava
 clear();
 const root=gltf.scene,box=new THREE.Box3().setFromObject(root),sz=box.getSize(new THREE.Vector3()),c=box.getCenter(new THREE.Vector3());
@@ -1024,6 +1068,7 @@ luzCfg=!!lz;decal=null;
 if(lz){luzTodos(THREE,root,cfg,lz,lmN,lzM);decal=decalChao(THREE,lz.ch,cfg.luz);gltf.scene.add(decal)}
 if(cfg.rt)root.traverse(o=>{if(o.isMesh)o.geometry=floatGeo(THREE,o.geometry)});   // o traçador de raios precisa de posições em ponto flutuante (o meshopt quantiza)
 const k=1/Math.max(sz.x,sz.y,sz.z),h=new THREE.Group();h.add(root);h.scale.setScalar(k);h.position.y=sz.y*k/2;
+if(cfg.petg)petgVeste(THREE,root,cfg.petg,pmT,k,IOS);
 tris=0;const set=new Set();
 root.traverse(o=>{if(o.isMesh&&!o.userData.decal){const gm=o.geometry;tris+=(gm.index?gm.index.count:gm.attributes.position.count)/3;(Array.isArray(o.material)?o.material:[o.material]).forEach(m=>{m.wireframe=wire;set.add(m)})}});
 mats=[...set];holder=h;scene.add(h);txPrepara(root,cfg);
@@ -1146,7 +1191,9 @@ function clear(){imx=null;if(ifx){ifx.dispose();ifx=null}if(!holder)return;scene
 let iseq=0,ifx=null,imx=null;
 async function show(cfg){
  const meu=++iseq;clear();const leve=weak&&!!cfg.leve;const ios2=IOS&&!leve&&!!cfg.glbIOS;const lmN=cfg.luzMat&&!leve&&!ios2?Object.keys(cfg.luzMat):[];   // a versão leve não tem os materiais à parte (ex.: a cabeça em alta do Leviathan)
+const pmP=cfg.petg?petgMapas(THREE,cfg.petg):null;
 const [gltf,lz,...lzM]=await Promise.all([loader.loadAsync(leve?cfg.leve:ios2?cfg.glbIOS:cfg.glb),cfg.luz?carregaLuz(THREE,cfg,leve):null,...lmN.map(n=>carregaLuzMat(THREE,cfg.luzMat[n]))]);
+ const pmT=pmP&&await pmP;
  if(meu!==iseq)return;clear();
  const root=gltf.scene,box=new THREE.Box3().setFromObject(root),sz=box.getSize(new THREE.Vector3()),c=box.getCenter(new THREE.Vector3());
  root.position.sub(c);
@@ -1154,6 +1201,7 @@ const [gltf,lz,...lzM]=await Promise.all([loader.loadAsync(leve?cfg.leve:ios2?cf
  if(lz)luzTodos(THREE,root,cfg,lz,lmN,lzM,1.6);
  const H=cfg.escalaImersa||2.4,k=H/Math.max(sz.x,sz.y,sz.z),wid=Math.max(sz.x,sz.z)*k,dist=cfg.distImersa||Math.max(3,H*1.35,wid*2),plH=.08;
  const h=new THREE.Group();h.add(root);h.scale.setScalar(k);h.position.set(0,plH+sz.y*k/2,-dist);holder=h;scene.add(h);
+ if(cfg.petg)petgVeste(THREE,root,cfg.petg,pmT,k,IOS);
  const foot=Math.max(sz.x,sz.z)*k;const pr=Math.min(foot*1.3+.2,dist*1.5);plinth.scale.set(pr,1,pr);plinth.position.set(0,.04,-dist);
  shadow.scale.setScalar(foot*3);shadow.position.set(0,.003,-dist);
  if(cfg.idle)imx=idleLiga(THREE,root,gltf.animations,h);
