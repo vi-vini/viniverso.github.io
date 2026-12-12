@@ -33,7 +33,7 @@ button{font:inherit;color:inherit}
 #info small{display:block;font-size:13px;color:var(--muted)}
 #info h1{font:800 clamp(26px,3.4vw,40px)/1.02 Archivo,sans-serif;font-stretch:118%;margin:4px 0 6px;text-wrap:balance}
 #info .sub{margin:0 0 8px;font-weight:600;font-size:15px}
-#info .tx{margin:0;color:var(--muted);font-size:15px}
+#info .tx{margin:0;color:var(--muted);font-size:15px;max-height:38vh;overflow:auto;overscroll-behavior:contain}
 #info .st{margin:8px 0 0;font-size:13px;color:var(--red);min-height:1em}
 .acoes{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
 .btn{display:inline-flex;align-items:center;min-height:44px;padding:0 16px;background:var(--ink);color:#fff;text-decoration:none;font-weight:600;font-size:15px;border:0;cursor:pointer}
@@ -88,7 +88,7 @@ body.menus #mais{opacity:.9}
  <div class="acoes" id="ia"></div>
  <p class="st" id="ist"></p>
 </section>
-<p id="dica" class="ui">Role ou arraste para cima para andar pelo salão · arraste para o lado para girar · toque na escultura para ela dar uma volta</p>
+<p id="dica" class="ui">Role ou arraste para cima para andar pelo salão · arraste para o lado para girar · toque na obra em foco para ela se mover</p>
 <nav class="trilha ui" aria-label="Obras">
  <button class="seta" id="ant" type="button" aria-label="Obra anterior">‹</button>
  <div class="chips" id="chips"></div>
@@ -109,7 +109,8 @@ const OBRAS=[
  {id:"clara-camarao",tipo:"esc",t:"Clara Camarão",s:"Escultura impressa · 10 peças",x:"Escultura de Clara Camarão impressa em PLA vermelho acetinado, montada a partir de dez peças.",glb:"modelos/clara-camarao.glb",h:1.9,cor:[0xa60935,0,.34],loja:"clara-print",ver:"clara-camarao"},
  {id:"risoflora",tipo:"pin",t:"Risoflora",s:"Acrílico e óleo sobre tela · 170×150 cm · 2022",x:"Da série Doce Risoflora, que virou exposição individual no Seburubu em 2023. Corpo e ambiente em camadas de laranja, azul e verde.",img:"img/risoflora.jpg",h:2.6,loja:"risoflora"},
  {id:"deriva",tipo:"pin",t:"Deriva Situada",s:"Acrílico e óleo sobre linho · 60×36 cm · 2023",x:"Um mapa urbano em preto e vermelho sobre linho: a cidade percorrida vira pintura.",img:"img/deriva.jpg",h:2.1,loja:"deriva"},
- {id:"lavoura",tipo:"pin",t:"Lavoura",s:"Gravura · 14,8×21 cm",x:"Gravura em linóleo, nanquim, acrílica e giz sobre papel, da série Pendendo dos Ossos.",img:"img/lavoura.jpg",h:1.6,loja:"lavoura"}
+ {id:"lavoura",tipo:"pin",t:"Lavoura",s:"Gravura em linóleo, nanquim, acrílica e giz sobre papel · 14,8×21 cm · 2025",x:"Parte da série Pendendo dos Ossos, que sintetiza o corpo de memórias do trabalho brutal e a estética das construções precárias habitadas por José Diogo Filho, o avô, conhecido por morar num barraco feito de restos de madeira de demolição, sucata e papelão nos fundos da própria casa de alvenaria, hoje inabitada. Aqui a anatomia constrói uma iconografia de espirais e espinhos brancos: dentro do corpo de aura negra, o vermelho se mistura vestigial e forma um ícone ígneo junto ao lugar do sexo; as patas equinas são a base da figura que desfere um golpe de arma branca contra a plantação de cana esverdeada. A paleta é de contrastes complementares: preto, branco, vermelho e verde, decomposto também em amarelo.",img:"img/lavoura.jpg",h:1.6,loja:"lavoura"},
+ {id:"carne",tipo:"pin",t:"Carne",s:"Guache sobre papel, pintura digital e escultura 3D impressa em PLA · 79×79 cm · 2022",x:"Capa para a banda Marinheiro Porre, em que a pintura e a escultura impressa dividem o mesmo quadro. Nas pinturas HOAX, Quase último show da Botoboy, Carne, La Puerta e Você, trabalhou com bandas de rock do cenário underground de Parnamirim, alcançando uma estética também surrealista e transitando por thrash, emo, psicodélico e punk.",img:"img/carne.jpg",h:1.7,loja:null}
 ];
 const R=7.2,PED=.9,$=id=>document.getElementById(id);
 const TOQUE=matchMedia("(pointer: coarse)").matches,CALMO=matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -165,7 +166,8 @@ OBRAS.forEach((o,i)=>{
  }else{
   g.position.copy(dir(o.a).multiplyScalar(R+.1));
   o.centro=new THREE.Vector3(0,1.75,0);
-  const placa=new THREE.Mesh(new THREE.PlaneGeometry(1,1),new THREE.MeshStandardMaterial({color:0x1c1816,roughness:.9}));placa.position.copy(o.centro);placa.userData.i=i;g.add(placa);alvos.push(placa);o.placa=placa;
+  const quadro=new THREE.Group();quadro.position.copy(o.centro);g.add(quadro);o.quadro=quadro;
+  const placa=new THREE.Mesh(new THREE.BoxGeometry(1,1,1),new THREE.MeshStandardMaterial({color:0x1c1816,roughness:.9}));placa.userData.i=i;quadro.add(placa);alvos.push(placa);o.placa=placa;
  }
 });
 const centroMundo=o=>o.g.localToWorld(o.centro.clone());
@@ -179,8 +181,8 @@ function carregar(i){
  o.pronto=new Promise((ok,falha)=>{
   if(o.tipo==="pin"){texLoader.load(o.img,t=>{t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=Math.min(4,r.capabilities.getMaxAnisotropy());
    const asp=t.image.width/t.image.height,h=o.h,w=h*asp;
-   o.larg=w+.16;o.placa.scale.set(w+.16,h+.16,1);o.placa.position.z=.01;
-   const tela=new THREE.Mesh(new THREE.PlaneGeometry(w,h),new THREE.MeshStandardMaterial({map:t,roughness:.75}));tela.position.copy(o.centro);tela.position.z=.03;tela.userData.i=i;o.g.add(tela);alvos.push(tela);
+   o.larg=w+.16;o.placa.scale.set(w+.16,h+.16,.07);o.placa.position.z=.035;
+   const tela=new THREE.Mesh(new THREE.PlaneGeometry(w,h),new THREE.MeshStandardMaterial({map:t,roughness:.75}));tela.position.z=.072;tela.userData.i=i;o.quadro.add(tela);alvos.push(tela);
    const luz=new THREE.SpotLight(0xfff4e6,5,7,.42,.6,1.4);luz.position.set(0,4.1,1.6);luz.target=tela;o.g.add(luz);o.luz=luz;luz.intensity=1.2;
    ok()},undefined,falha);return}
   loader.load(o.glb,gl=>{
@@ -258,7 +260,7 @@ function legenda(o){
  const a=$("ia");a.replaceChildren();
  const link=(txt,href,alt)=>{const e=document.createElement("a");e.className="btn"+(alt?" alt":"");e.href=href;e.textContent=txt;a.append(e)};
  if(o.ver)link("Abrir no visualizador",SITE+"#modelo-"+o.ver);
- link("Ver na loja",SITE+"#galeria-"+o.loja,!!o.ver);
+ if(o.loja)link("Ver na loja",SITE+"#galeria-"+o.loja,!!o.ver);
 }
 let abreMenus=()=>{};
 {const mais=$("mais"),B=document.body;let tm=0;
@@ -289,7 +291,7 @@ tela.addEventListener("pointermove",e=>{
 tela.addEventListener("pointerup",e=>{if(!arr)return;const moveu=Math.hypot(e.clientX-arr.x0,e.clientY-arr.y0);arr=null;if(moveu>8)return;
  const b=tela.getBoundingClientRect();ptr.set((e.clientX-b.left)/b.width*2-1,-(e.clientY-b.top)/b.height*2+1);ray.setFromCamera(ptr,cam);
  const h=ray.intersectObjects(alvos,false)[0];if(!h||h.object.userData.i==null)return;const i=h.object.userData.i;
- if(i===atual&&OBRAS[i].giro&&!CALMO)OBRAS[i].volta=0;else ir(i)});
+ if(i===atual&&(OBRAS[i].giro||OBRAS[i].quadro)&&!CALMO)OBRAS[i].volta=0;else ir(i)});
 tela.addEventListener("pointercancel",()=>{arr=null});
 tela.addEventListener("pointerleave",e=>{if(e.pointerType==="mouse"&&!arr){U.px=0;U.py=0}});
 tela.addEventListener("wheel",e=>{e.preventDefault();const d=e.deltaMode===1?e.deltaY*16:e.deltaY;andar(Math.max(-80,Math.min(80,d))*.0045)},{passive:false});
@@ -311,6 +313,11 @@ r.setAnimationLoop(()=>{
   if(o.giro){ // a escultura em foco gira devagar no pedestal; um toque nela faz dar uma volta inteira
    if(foco&&!CALMO)o.giro.rotation.y+=dt*.22;
    if(o.volta!=null){const v=o.volta;o.volta=Math.min(1,v+dt/1.4);o.giro.rotation.y+=(ease(o.volta)-ease(v))*Math.PI*2;if(o.volta>=1)o.volta=null}
+  }
+  if(o.quadro&&!CALMO){ // a pintura em foco acompanha o cursor de leve; um toque nela faz ela sair da parede, girar como objeto e voltar
+   let z=0,ry=foco?U.px*.07:0,rx=foco?-U.py*.04:0;
+   if(o.volta!=null){o.volta=Math.min(1,o.volta+dt/2.2);const b=Math.sin(Math.PI*o.volta);z=b*.7;ry+=Math.sin(Math.PI*2*ease(o.volta))*.85;rx+=b*.06;if(o.volta>=1)o.volta=null}
+   const q=o.quadro,k=1-Math.exp(-dt*6);q.position.z+=(z-q.position.z)*k;q.rotation.y+=(ry-q.rotation.y)*k;q.rotation.x+=(rx-q.rotation.x)*k;
   }
   if(o.luz)o.luz.intensity+=((foco?6:1.2)-o.luz.intensity)*(1-Math.exp(-dt*3)); // a pintura em foco acende
  }
