@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>Nuvens da Baía · bancada WebGPU</title>
+    <style>
+      html,body{margin:0;width:100%;height:100%;background:#3a4655;color:#fff;font:16px system-ui,sans-serif}
+      canvas{display:block;width:100%;height:100%;touch-action:none}
+      aside{position:fixed;top:max(12px,env(safe-area-inset-top));left:max(12px,env(safe-area-inset-left));width:min(370px,calc(100vw - 48px));padding:15px 17px;border:1px solid #ffffff55;border-radius:12px;background:#182332d9;box-shadow:0 10px 30px #09132080;backdrop-filter:blur(12px)}
+      h1{margin:0 0 5px;font-size:20px;font-weight:700}p{margin:7px 0;line-height:1.35}small{opacity:.85}
+      .row{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px;align-items:center}
+      label{display:grid;gap:4px;flex:1;min-width:130px;font-size:14px}
+      select,button,a.action{border:1px solid #a8bbc8;border-radius:7px;background:#f0f3f4;color:#12202b;padding:8px 10px;font:600 14px system-ui,sans-serif}
+      button{cursor:pointer}a.action{text-decoration:none}select:focus-visible,button:focus-visible,a:focus-visible{outline:3px solid #ffd891;outline-offset:2px}
+      button:disabled,select:disabled{opacity:.55;cursor:not-allowed}
+      #status[data-state="error"]{color:#ffddbd}#metric{font-variant-numeric:tabular-nums}
+      @media(max-width:560px){aside{top:auto;bottom:max(12px,env(safe-area-inset-bottom));padding:12px 14px}h1{font-size:18px}p{margin:4px 0}}
+    </style>
+  </head>
+  <body>
+    <canvas aria-label="Céu volumétrico experimental"></canvas>
+    <aside>
+      <h1>Nuvens da Baía</h1>
+      <p><small>Bancada WebGPU isolada · arraste para olhar ao redor</small></p>
+      <div class="row">
+        <label>Formação
+          <select id="cloud-type">
+            <option value="stratocumulusDeck">Estratocúmulos</option>
+            <option value="overcastSheet">Camada encoberta</option>
+            <option value="mixedSky">Camadas mistas</option>
+          </select>
+        </label>
+        <label>Qualidade
+          <select id="quality">
+            <option value="low">Baixa</option>
+            <option value="lowEnd">Mínima</option>
+          </select>
+        </label>
+      </div>
+      <div class="row">
+        <button id="clouds-toggle" aria-pressed="true" disabled>Nuvens ligadas</button>
+        <button id="pause">Pausar</button>
+        <button id="seek">Reiniciar</button>
+        <button id="stop">Encerrar</button>
+      </div>
+      <p id="status" role="status" data-state="loading">Iniciando WebGPU…</p>
+      <p id="metric"><small>Tempo entre quadros: aguardando…</small></p>
+      <a class="action" href="https://felipe-camarao-mar-experimental.meshedzinnia16.chatgpt.site/quatro-momentos/?mostra=mar&amp;q=leve&amp;oceano=1&amp;nuvens=4">Ver céu leve na cena 2</a>
+      <p><small>Baseado em <a href="./THIRD_PARTY_LICENSE" style="color:#d7e8f2">three-clouds-webgpu (MIT)</a> · <a href="./THIRD_PARTY_NOTICES.md" style="color:#d7e8f2">créditos</a>. O custo real depende do aparelho.</small></p>
+    </aside>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
