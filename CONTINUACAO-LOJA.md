@@ -13,3 +13,11 @@
 - Duração de 6,55 s (passo de 0,60 s; duração de cada peça de 1,15 s). Botões existentes Montar e Ver peças habilitados; animação automática respeita redução de movimento.
 - Deslocamentos menores para Clara, para manter a composição mais próxima do enquadramento. O Leviathan conserva seus parâmetros anteriores.
 - Nenhuma alteração no jogo. Revisar animação e alinhamento dos encaixes em navegador real antes de publicar.
+
+## Lich, máscara de cosplay (12/12/2026)
+- Item `lich` na nova aba Cosplay, com 5 fotos do post de @arthurpaulocavalcante (a das peças sendo pintadas foi cortada para não mostrar ninguém).
+- Modelo web feito dos STL de F:\lich (crânio, mandíbula, chifre, chifre quebrado, coroa, prendedor, colar, caracol): `modelos/lich.glb` com 1,07 milhão de triângulos (5,8 MB) e `modelos/lich-leve.glb` com 320 mil (1,8 MB), meshopt. Os STL não vão para o repositório.
+- Sem UV: a pintura é por vértice, tirada da forma e das fotos: osso branco com linhas cinza-azuladas, órbitas e nariz pretos, dentes creme, gengiva vermelha escorrendo, chifres laranja com anéis claros, coroa dourada, gemas vermelhas no colar, interior em PLA cru (a topologia interna).
+- Chifres, coroa, prendedor, colar e caracol ficam no grupo `aderecos` (botão "Ocultar adereços").
+- `modelos/lich-efeitos.js`: LEDs verdes nos furos das órbitas (núcleo, halo e luz própria, que acendem mais quando ele fala); mandíbula girando entre os côndilos (botões "Falar" e "Falar no microfone": o volume da voz abre a boca, como o queixo de quem veste); "Raio-X" deixa crânio e adereços transparentes e mostra a mandíbula inteira por dentro. No imersivo ele fala sozinho de vez em quando.
+- Falta: os braços/mãos de osso (pasta braco-direito e braco-esquerdo no Drive). Os do lado esquerdo têm o mesmo tamanho dos do direito, então dá para usar só os 5 STL de braco-direito e espelhar.
