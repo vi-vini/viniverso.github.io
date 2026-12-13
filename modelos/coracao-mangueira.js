@@ -1,5 +1,5 @@
 // "Pôr mangueiras" (coração): em cada bico com rosca, um engate de mangueira de jardim chega, encosta na ponta da rosca
-// e rosqueia sozinho (gira e avança um passo de rosca por volta), enquanto a mangueira sai dele e desce até o chão.
+// e rosqueia sozinho (gira e avança um passo de rosca por volta), enquanto a mangueira sai dele e sobe por cima do coração.
 // Tudo é gerado em código: um torno (LatheGeometry) para o engate e um tubo (TubeGeometry) para a mangueira.
 // A rosca do modelo é G ½ (BSP de meia polegada): 20,955 mm por fora, passo 1,814 mm (14 fios por polegada), 12 mm de comprimento.
 
@@ -12,10 +12,10 @@ export function mangueiraPrepara({ THREE, root, texto = () => {} }, M) {
   const leve = !!M.leve;
   root.updateMatrixWorld(true);
   // chão: o ponto mais baixo do coração montado
-  const caixa = new THREE.Box3().setFromObject(root).applyMatrix4(root.matrixWorld.clone().invert()), chao = caixa.min.y;   // em mm, no espaço do próprio coração
+  const caixa = new THREE.Box3().setFromObject(root).applyMatrix4(root.matrixWorld.clone().invert()), chao = caixa.min.y, topo = caixa.max.y;   // em mm, no espaço do próprio coração
 
   const matEngate = new THREE.MeshStandardMaterial({ color: M.corEngate || 0xf0b21a, roughness: .42, metalness: 0 });
-  const matMang = new THREE.MeshStandardMaterial({ color: M.corMangueira || 0x2e8b3d, roughness: .33, metalness: 0 });
+  const matMang = new THREE.MeshStandardMaterial({ color: M.corMangueira || 0xc21a1f, roughness: .33, metalness: 0 });
   const matBorr = new THREE.MeshStandardMaterial({ color: 0x1d1f22, roughness: .7 });
 
   // engate fêmea: porca com estrias (onde a mão gira), depois o corpo que afina até o espigão da mangueira
@@ -45,17 +45,15 @@ export function mangueiraPrepara({ THREE, root, texto = () => {} }, M) {
     const cR = new THREE.Vector3(...b.c), aR = new THREE.Vector3(...b.a).normalize();
     const toLocal = new THREE.Matrix4().copy(pai.matrixWorld).invert().multiply(root.matrixWorld);
     const c = cR.clone().applyMatrix4(toLocal), a = cR.clone().add(aR).applyMatrix4(toLocal).sub(c).normalize();
-    // caminho da mangueira (no espaço do coração): sai reto do bico, faz a curva e deita no chão, indo para longe
+    // caminho da mangueira (no espaço do coração): sai reto do bico, faz uma curva larga para fora e sobe, passando acima do coração
     const h = new THREE.Vector3(aR.x, 0, aR.z); if (h.lengthSq() < 1e-4) h.set(1, 0, 0); h.normalize();
-    // corda pendurada: sai reto, faz um arco largo (sem dobra) e encosta no chão perto do coração, seguindo por ele
     const lado = new THREE.Vector3(-h.z, 0, h.x).multiplyScalar(i % 2 ? 1 : -1);
-    const yc = chao + raioMang;
     const p0 = cR.clone().addScaledVector(aR, R.comp + 18);
     const p1 = cR.clone().addScaledVector(aR, R.comp + 42);
-    const p2 = p1.clone().addScaledVector(h, 40).addScaledVector(aR, 10); p2.y = p1.y + Math.max(0, aR.y) * 18 - 14;
-    const p3 = cR.clone().addScaledVector(h, 120).addScaledVector(lado, 15); p3.y = yc + (p2.y - yc) * .45;
-    const p4 = cR.clone().addScaledVector(h, 175).addScaledVector(lado, 30); p4.y = yc;
-    const p5 = cR.clone().addScaledVector(h, 330).addScaledVector(lado, 90); p5.y = yc;
+    const p2 = p1.clone().addScaledVector(h, 30); p2.y = p1.y + 22 + Math.max(0, aR.y) * 20;
+    const p3 = cR.clone().addScaledVector(h, 62).addScaledVector(lado, 8); p3.y = Math.max(p2.y + 45, (p2.y + topo) * .5);
+    const p4 = cR.clone().addScaledVector(h, 68).addScaledVector(lado, 16); p4.y = Math.max(p3.y + 50, topo + 40);
+    const p5 = cR.clone().addScaledVector(h, 70).addScaledVector(lado, 22); p5.y = p4.y + 260;
     const curvaR = new THREE.CatmullRomCurve3([p0, p1, p2, p3, p4, p5], false, "centripetal");
     const curva = new THREE.CatmullRomCurve3(curvaR.points.map(p => p.clone().applyMatrix4(toLocal)), false, "centripetal");
     const SEG = leve ? 64 : 110, RAD = leve ? 8 : 12;
