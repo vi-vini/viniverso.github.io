@@ -10,8 +10,9 @@ export const P = {
   cor: 0x3dff6a,
   luz: { forca: 0.0007, alcance: 0.1, frente: 0.022 },   // luz verde que sai de cada órbita e pinta maçãs do rosto e nariz
   // a mandíbula gira em torno da linha entre os dois côndilos (quase paralela a X)
-  dobradica: { ponto: [0.0080, 0.1415, -0.0270], eixo: [1, 0.0063, 0.0067] },
-  abre: 0.25,          // abertura máxima, em radianos (~14°): o quanto o queixo de quem veste move a peça
+  dobradica: { ponto: [0.0075, 0.1417, -0.02655], eixo: [196.2, 1.2, 0.9] },   // medida pelo contato: os dois côndilos encostam no crânio em x = -90,6 e 105,6 mm
+  abre: 0.25,          // abertura máxima da fala, em radianos (~14°): o quanto o queixo de quem veste move a peça
+  ciclo: { max: 0.314, periodo: 2.6 },   // "Abrir e fechar": desce até 18° e sobe, sem parar (fecha em 0°; até 28° não toca o crânio)
   // no raio-X estas peças ficam transparentes; a mandíbula continua sólida
   fantasma: ["cranio", "aderecos"],
 };
@@ -67,6 +68,7 @@ export default function criar({ THREE, scene, root, camera, renderer, key, leve,
   }
 
   // fala por animação: sílabas de duração e abertura variadas, agrupadas em palavras com pausas
+  let abrindo = false, tAbre = 0;
   let falando = false, tFala = 0, sil = 0, silDur = 0.2, silAbre = 0, palavra = 0, pausa = 0;
   function proximaSilaba() {
     if (palavra <= 0) { palavra = 2 + Math.floor(Math.random() * 4); pausa = Math.random() < .35 ? .25 + Math.random() * .45 : .08; }
@@ -123,13 +125,14 @@ export default function criar({ THREE, scene, root, camera, renderer, key, leve,
     const b = document.createElement("button"); b.type = "button"; b.textContent = texto; b.setAttribute("aria-pressed", "false"); b.dataset.lich = "1";
     b.addEventListener("click", fn); if (barra) barra.insertBefore(b, antesDe || null); botoes.push(b); return b;
   }
-  let bFala = null, bMic = null, bRx = null;
-  const falaUI = () => { if (bFala) bFala.setAttribute("aria-pressed", String(falando)); if (bMic) { bMic.setAttribute("aria-pressed", String(!!mic)); } };
+  let bAbre = null, bFala = null, bMic = null, bRx = null;
+  const falaUI = () => { if (bAbre) bAbre.setAttribute("aria-pressed", String(abrindo)); if (bFala) bFala.setAttribute("aria-pressed", String(falando)); if (bMic) { bMic.setAttribute("aria-pressed", String(!!mic)); } };
   if (barra) {
-    bFala = botao("Falar", () => { if (mic) { micDesliga(); bMic.textContent = "Falar no microfone"; } falando = !falando; tFala = 0; palavra = 0; falaUI(); });
+    bAbre = botao("Abrir e fechar", () => { if (mic) { micDesliga(); bMic.textContent = "Falar no microfone"; } abrindo = !abrindo; tAbre = 0; if (abrindo) falando = false; falaUI(); });
+    bFala = botao("Falar", () => { if (mic) { micDesliga(); bMic.textContent = "Falar no microfone"; } falando = !falando; tFala = 0; palavra = 0; if (falando) abrindo = false; falaUI(); });
     bMic = botao("Falar no microfone", async () => {
       if (mic) { micDesliga(); bMic.textContent = "Falar no microfone"; falaUI(); return; }
-      falando = false; bMic.disabled = true; bMic.textContent = "Pedindo o microfone…";
+      falando = false; abrindo = false; bMic.disabled = true; bMic.textContent = "Pedindo o microfone…";
       try { await micLiga(); bMic.textContent = "Desligar microfone"; }
       catch (e) { console.warn("microfone:", e); bMic.textContent = "Microfone indisponível"; setTimeout(() => { if (!mic && bMic) bMic.textContent = "Falar no microfone"; }, 3500); }
       bMic.disabled = false; falaUI();
@@ -137,22 +140,26 @@ export default function criar({ THREE, scene, root, camera, renderer, key, leve,
     bRx = botao("Raio-X", () => { raioxAplica(!raiox); bRx.setAttribute("aria-pressed", String(raiox)); });
   }
   // montar e ver peças assumem as peças: a fala para e a mandíbula volta ao lugar
-  const pararTudo = () => { falando = false; if (mic) { micDesliga(); if (bMic) bMic.textContent = "Falar no microfone"; } ang = alvo = 0; if (mand && ultP) { mand.position.copy(p0); mand.quaternion.copy(q0); } ultP = ultQ = null; falaUI(); };
+  const pararTudo = () => { falando = false; abrindo = false; if (mic) { micDesliga(); if (bMic) bMic.textContent = "Falar no microfone"; } ang = alvo = 0; if (mand && ultP) { mand.position.copy(p0); mand.quaternion.copy(q0); } ultP = ultQ = null; falaUI(); };
   const outros = ["#vmontar", "#vpecas"].map(s => document.querySelector(s)).filter(Boolean);
   outros.forEach(b => b.addEventListener("click", pararTudo));
 
   let tAuto = 3;   // imersivo: fala sozinho por alguns segundos, de tempos em tempos
   function tick(dt, t) {
     // a mandíbula foi movida por outro (montagem, ver peças): para a fala e não mexe mais nela
-    if (mand && ultP && (!mand.position.equals(ultP) || !mand.quaternion.equals(ultQ))) { falando = false; if (mic) micDesliga(); ultP = ultQ = null; ang = alvo = 0; falaUI(); if (bMic) bMic.textContent = "Falar no microfone"; }
+    if (mand && ultP && (!mand.position.equals(ultP) || !mand.quaternion.equals(ultQ))) { falando = false; abrindo = false; if (mic) micDesliga(); ultP = ultQ = null; ang = alvo = 0; falaUI(); if (bMic) bMic.textContent = "Falar no microfone"; }
     if (imersivo) { tAuto -= dt; if (tAuto <= 0) { falando = !falando; tAuto = falando ? 2.2 + Math.random() * 1.6 : 6 + Math.random() * 6; palavra = 0; } }
-    alvo = mic ? micNivel() : falando ? falaTick(dt) : 0;
-    const antes = ang; ang += (alvo * P.abre - ang) * Math.min(1, dt * (alvo * P.abre > ang ? 22 : 12));
-    if (Math.abs(ang) < 1e-4 && !falando && !mic) ang = 0;
+    const antes = ang;
+    if (abrindo && !mic) { tAbre += dt; ang = P.ciclo.max * .5 * (1 - Math.cos(2 * Math.PI * tAbre / P.ciclo.periodo)); }   // desce e sobe, suave
+    else {
+      alvo = mic ? micNivel() : falando ? falaTick(dt) : 0;
+      ang += (alvo * P.abre - ang) * Math.min(1, dt * (alvo * P.abre > ang ? 22 : 12));
+      if (Math.abs(ang) < 1e-4 && !falando && !mic) ang = 0;
+    }
     if (mand && (ang !== antes || ultP)) poseMand(ang);
-    if (ang === 0 && ultP && !falando && !mic) ultP = ultQ = null;   // de volta ao lugar: solta a peça
+    if (ang === 0 && ultP && !falando && !abrindo && !mic) ultP = ultQ = null;   // de volta ao lugar: solta a peça
     // LEDs: tremulam de leve e acendem mais com a voz
-    const voz = P.abre ? ang / P.abre : 0;
+    const voz = Math.min(1, ang / P.abre);
     const fl = .92 + .05 * Math.sin(t * 13.1) + .03 * Math.sin(t * 31.7 + 1.3);
     for (const l of leds) {
       const f = fl * (1 + .9 * voz);
