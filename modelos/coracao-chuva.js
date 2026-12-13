@@ -1,20 +1,21 @@
 // Água do chuveiro coração: um botão liga os jatos que saem dos 37 furos da bacia e caem até o chão.
-// O coração sobe um pouco, como um chuveiro pendurado, para a água ter onde cair, e desce quando a água é desligada.
+// O coração sobe até a altura de um chuveiro de verdade (a base a 1,90 m do chão, em escala real) e a câmera se afasta
+// para mostrar a queda inteira; quando a água é desligada, ele desce e a câmera volta para perto.
 // Cada jato é uma fila de gotas alongadas (um InstancedMesh só): perto do furo elas se encostam e formam um filete;
 // mais abaixo, a velocidade aumenta, as gotas se separam e o filete vira pingos. No chão, cada jato abre um anel de respingo.
 // Tudo em mm, no espaço do modelo (filho de root). A saída de cada furo segue a altura da água: v = cd·√(2·g·h).
 
 const G = 9810;        // gravidade em mm/s²
 const PASSO = .011;    // intervalo entre gotas de um mesmo jato (s)
-const SOBE = .42;      // quanto o coração sobe, em alturas do modelo
-const T_SOBE = .7;     // duração da subida (s)
+const ALTURA = 1900;   // altura da base do coração até o chão quando a água está ligada (mm)
+const T_SOBE = 1.4;    // duração da subida (s)
 
 export async function chuvaPrepara(ctx, C) {
   const { THREE, root, holder, camera, controls } = ctx;
   const dados = await (await fetch(new URL(C.dados, location.href))).json();
   const furos = dados.furos, nivel = C.nivel ?? dados.nivel, cd = C.cd ?? .8;
   const box = new THREE.Box3().setFromObject(root).applyMatrix4(root.matrixWorld.clone().invert());
-  const altura = box.max.y - box.min.y, base = box.min.y;
+  const altura = box.max.y - box.min.y, base = box.min.y, alto = C.altura ?? ALTURA;
 
   // jatos: origem, velocidade inicial, raio
   const jatos = furos.map((f, j) => {
@@ -24,7 +25,7 @@ export async function chuvaPrepara(ctx, C) {
   });
   // quantas gotas cabem no caminho mais longo (do furo mais alto até o chão com o coração em cima)
   const queda = (j, chao) => { const a = .5 * G, b = -j.v.y, c = chao - j.o.y; return (b + Math.sqrt(b * b - 4 * a * c)) / (2 * a) };
-  const chaoMax = base - SOBE * altura;
+  const chaoMax = base - alto;
   const N = Math.ceil(Math.max(...jatos.map(j => queda(j, chaoMax))) / PASSO) + 2;
 
   const mat = new THREE.MeshStandardMaterial({ color: 0xdcefff, roughness: .04, metalness: 0, transparent: true, opacity: .55, envMapIntensity: 1.6, depthWrite: false });
@@ -42,15 +43,24 @@ export async function chuvaPrepara(ctx, C) {
   let T = 0, tLiga = -1, tDesliga = -1, ligada = false, sobe = 0, aplicado = 0, ativo = false;
   const y0 = holder.position.y;
   const eio = x => x < .5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2;
+  // em repouso: onde fica a base no mundo e quanto vale 1 mm (o holder tem a escala do modelo)
+  holder.updateMatrixWorld(true);
+  const mmW = root.localToWorld(P.set(0, 1, 0)).y - root.localToWorld(O.set(0, 0, 0)).y;
+  const baseW0 = root.localToWorld(P.set(0, base, 0)).y;
+  const H = alto * mmW - baseW0;                    // quanto o holder sobe para a base ficar a 1,90 m do chão
+  const topoW = alto * mmW + altura * mmW;          // topo do coração, lá em cima
+  let t0y = 0, d0 = 0, max0 = 0;                     // enquadramento de antes da subida, para voltar a ele
 
-  function levanta(x) {   // sobe o coração e afasta a câmera junto, sem tirar o ângulo que a pessoa escolheu
-    const H = SOBE * altura * holder.scale.y, d = (x - aplicado);
-    if (!d) return;
+  function levanta(x) {   // sobe o coração e afasta a câmera para caber do chão ao topo, sem tirar o ângulo que a pessoa escolheu
+    if (x === aplicado) return;
+    if (aplicado === 0) { t0y = controls.target.y; d0 = camera.position.distanceTo(controls.target); max0 = controls.maxDistance }
     holder.position.y = y0 + H * x;
-    const dy = H * d * .5;
-    controls.target.y += dy; camera.position.y += dy;
-    O.copy(camera.position).sub(controls.target).multiplyScalar((1 + .32 * x) / (1 + .32 * aplicado));
-    camera.position.copy(controls.target).add(O);
+    // do chão ao topo, com folga, cabendo na altura da tela
+    const v = camera.fov * Math.PI / 360, d1 = topoW * .68 / Math.tan(v);
+    O.copy(camera.position).sub(controls.target).normalize();
+    controls.target.y = t0y + (topoW * .44 - t0y) * x;
+    camera.position.copy(controls.target).addScaledVector(O, d0 + (d1 - d0) * x);
+    controls.maxDistance = x > 0 ? Math.max(max0, d1 * 1.8) : max0;
     aplicado = x; holder.updateMatrixWorld(true);
   }
 
@@ -88,7 +98,7 @@ export async function chuvaPrepara(ctx, C) {
   }
 
   const api = {
-    get ativo() { return ativo }, get ligada() { return ligada }, get erguido() { return aplicado > 0 },
+    get ativo() { return ativo }, get ligada() { return ligada }, get erguido() { return aplicado > 0 }, get subida() { return aplicado }, alturaMm: alto,
     liga() { if (ligada) return; ligada = true; ativo = true; tDesliga = -1; tLiga = T + Math.max(0, (1 - sobe) * T_SOBE * .8); grupo.visible = true },
     desliga(ja) {
       if (ja) { ligada = false; tLiga = tDesliga = -1; sobe = 0; levanta(0); grupo.visible = false; ativo = false; return }

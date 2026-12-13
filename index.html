@@ -165,7 +165,7 @@ a.add{display:inline-block;text-decoration:none}
 #viewer.pintando #stage{cursor:crosshair}
 @media (max-width:560px){.vtex{top:auto;left:0;width:auto;height:min(48vh,440px);border-left:0;border-top:2px solid var(--ink);padding-top:12px;padding-left:max(16px,env(safe-area-inset-left,0px))}.vtex header{margin-bottom:4px}.vtex label{padding:6px 0}.vtex label small{display:none}}
 .vinfo{position:absolute;left:0;right:0;bottom:calc(66px + env(safe-area-inset-bottom,0px));margin:0;text-align:center;font-size:13px;font-variant-numeric:tabular-nums;pointer-events:none}
-.vmedida{position:absolute;inset:0;pointer-events:none;color:currentColor;opacity:.5}.vmedida svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}.vmedida path{fill:none;stroke:currentColor;stroke-width:1;vector-effect:non-scaling-stroke}.vmedida span{position:absolute;font-size:11px;letter-spacing:.02em;font-variant-numeric:tabular-nums;white-space:nowrap;transform:translate(-50%,-50%)}.vmedida .valt{transform:translate(-50%,-50%) rotate(-90deg)}.vmedida .vcas{font-size:10px;transform:translate(0,-50%)}.vmedida rect{fill:none;stroke:currentColor;stroke-width:1}.vmedida .vcasca{fill:currentColor;fill-opacity:.35;stroke:none}
+.vmedida{position:absolute;inset:0;pointer-events:none;color:currentColor;opacity:.5}.vmedida svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}.vmedida path{fill:none;stroke:currentColor;stroke-width:1;vector-effect:non-scaling-stroke}.vmedida span{position:absolute;font-size:11px;letter-spacing:.02em;font-variant-numeric:tabular-nums;white-space:nowrap;transform:translate(-50%,-50%)}.vmedida .valt{transform:translate(-50%,-50%) rotate(-90deg)}.vmedida .vcas{font-size:10px;transform:translate(0,-50%)}.vmedida rect{fill:none;stroke:currentColor;stroke-width:1}.vmedida .vcasca{fill:currentColor;fill-opacity:.35;stroke:none}.vmedida.vchao .vlarg,.vmedida.vchao .vcas,.vmedida.vchao .vdet{display:none!important}
 .vhint{position:absolute;left:0;right:0;bottom:calc(88px + env(safe-area-inset-bottom,0px));margin:0;text-align:center;font-size:13px;pointer-events:none}
 @media (max-width:560px){#viewer.vrt-on .vinfo{bottom:calc(114px + env(safe-area-inset-bottom,0px))}#viewer.vrt-on .vhint{bottom:calc(136px + env(safe-area-inset-bottom,0px))}}
 
@@ -825,8 +825,9 @@ function medidaPrepara(cfg,root,sz,k){medida=null;medEl.hidden=true;const m=cfg.
  for(let i=pts.length-1;i>=0;i--){const p=pts[i];while(hi.length>1&&cr(hi[hi.length-2],hi[hi.length-1],p)<=0)hi.pop();hi.push(p)}
  const casco=lo.slice(0,-1).concat(hi.slice(0,-1));
  medC.hidden=!m.casca;medD.style.display=m.casca?"":"none";medC.textContent=m.casca?`casca ${String(m.casca).replace(".",",")} mm`:"";
- medida={sz:sz.clone(),k,mmU:mm/(sz.y*k),casco,larg:""}}
-function medidaTick(){if(!medida||!holder||(chuva&&chuva.erguido)||(dentro&&dentro.ativo)||vp||(mont&&mont.ativo)||host.classList.contains("pintando")){if(!medEl.hidden)medEl.hidden=true;return}
+ medida={sz:sz.clone(),k,mmU:mm/(sz.y*k),casco,larg:"",alt:medCm(mm)}}
+function medidaTick(){if(medida&&holder&&chuva&&chuva.erguido&&!(dentro&&dentro.ativo)&&!vp&&!(mont&&mont.ativo)){medidaChao();return}medEl.classList.remove("vchao");if(medida&&medT.textContent!==medida.alt)medT.textContent=medida.alt;
+ if(!medida||!holder||(chuva&&chuva.erguido)||(dentro&&dentro.ativo)||vp||(mont&&mont.ativo)||host.classList.contains("pintando")){if(!medEl.hidden)medEl.hidden=true;return}
  const {sz,k,casco}=medida,w=canvas.clientWidth,h=canvas.clientHeight;
  _mr.setFromMatrixColumn(camera.matrixWorld,0);_mr.y=0;if(_mr.lengthSq()<1e-6)_mr.set(1,0,0);_mr.normalize();
  let lo=1e9,hi=-1e9;for(const p of casco){const d=p[0]*_mr.x+p[1]*_mr.z;if(d<lo)lo=d;if(d>hi)hi=d}
@@ -844,6 +845,19 @@ function medidaTick(){if(!medida||!holder||(chuva&&chuva.erguido)||(dentro&&dent
  medT.style.left=x+"px";medT.style.top=m+"px";medL.style.left=lm+"px";medL.style.top=ly+"px";
  if(medD.style.display!=="none"){const dx=Math.max(8,Math.min(lx,w-110)),dy=Math.min(ly+14,h-58);medD.setAttribute("transform",`translate(${dx},${dy})`);medC.style.left=(dx+52)+"px";medC.style.top=(dy+22)+"px"}
  medEl.hidden=false}
+// com a água ligada o coração fica pendurado: uma cota do chão até a base, com a altura real (1,90 m)
+function medidaChao(){const {sz,k,casco}=medida,w=canvas.clientWidth,h=canvas.clientHeight,x1=chuva.subida;
+ if(x1<1){if(!medEl.hidden)medEl.hidden=true;return}
+ _mr.setFromMatrixColumn(camera.matrixWorld,0);_mr.y=0;if(_mr.lengthSq()<1e-6)_mr.set(1,0,0);_mr.normalize();
+ let hi=-1e9;for(const p of casco){const d=p[0]*_mr.x+p[1]*_mr.z;if(d>hi)hi=d}
+ holder.getWorldPosition(_mc);const yb=_mc.y-sz.y*k*.5;
+ _ma.copy(_mc).setY(0);_mb.copy(_mc).setY(yb);_ma.project(camera);_mb.project(camera);if(_ma.z>1||_mb.z>1){medEl.hidden=true;return}
+ const ay=(1-_ma.y)*h/2,by=(1-_mb.y)*h/2;let x=0;
+ for(const y of [0,yb]){_ma.copy(_mc).setY(y).addScaledVector(_mr,hi).project(camera);x=Math.max(x,(_ma.x+1)*w/2)}
+ x=Math.min(x+14,w-14);const m=(ay+by)/2,gap=Math.min(30,Math.abs(ay-by)/3);
+ medP.setAttribute("d",`M${x-4},${ay}h8M${x-4},${by}h8M${x},${ay}V${m+gap}M${x},${m-gap}V${by}`);
+ const t=(chuva.alturaMm/1000).toFixed(2).replace(".",",")+" m";if(medT.textContent!==t)medT.textContent=t;
+ medT.style.left=x+"px";medT.style.top=m+"px";medEl.classList.add("vchao");medEl.hidden=false}
 function vpMostra(i){mont.pcs.forEach((p,k)=>{p.o.visible=k===i;const U=luzU(p.o);if(U)U.luzMix.value=k===i?0:1});
  const o=mont.pcs[i].o;o.updateWorldMatrix(true,true);let sp;if(temPele(o))sp=caixaPeca(o).applyMatrix4(o.parent.matrixWorld).getBoundingSphere(new THREE.Sphere());else if(o.geometry){o.geometry.computeBoundingSphere();sp=o.geometry.boundingSphere.clone().applyMatrix4(o.matrixWorld)}else sp=new THREE.Box3().setFromObject(o).getBoundingSphere(new THREE.Sphere());vp.c.copy(sp.center);vp.r=sp.radius;vp.i=i;info()}
 function vpCam(){const a=vp.a0+2*Math.PI*((vp.t%vp.dur)/vp.dur),e=.3,v=THREE.MathUtils.degToRad(camera.fov),hf=2*Math.atan(Math.tan(v/2)*camera.aspect),d=vp.r/Math.sin(Math.min(v,hf)/2)*1.02;
