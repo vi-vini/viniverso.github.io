@@ -37,6 +37,23 @@ export async function chuvaPrepara(ctx, C) {
   aneis.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(jatos.length * 2 * 3), 3);
   const grupo = new THREE.Group(); grupo.add(gotas, aneis); grupo.visible = false; root.add(grupo);
 
+  // manequim (C.manequim): o corpo do manequim de mãos pretas, todo preto, em pé no chão logo abaixo do chuveiro.
+  // Some no fundo preto; só aparece quando o coração já subiu acima da cabeça dele. Não entra em nenhuma conta de câmera.
+  const MQ = C.manequim ? { obj: null, alturaMm: C.manequim.alturaMm ?? 1842, vivo: true } : null;
+  const matMQ = new THREE.MeshBasicMaterial({ color: 0x000000 });
+  const centro = jatos.reduce((s, j) => s.add(j.o), new THREE.Vector3()).multiplyScalar(1 / jatos.length);   // meio dos furos (mm)
+  if (MQ) Promise.all([import("three/addons/loaders/GLTFLoader.js"), import("three/addons/libs/meshopt_decoder.module.js")])
+    .then(([{ GLTFLoader }, { MeshoptDecoder }]) => new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(new URL(C.manequim.glb, location.href).href))
+    .then(g => {
+      if (!MQ.vivo) return;
+      const o = g.scene; o.name = "manequim";
+      o.traverse(m => { if (m.isMesh) { m.material.dispose(); m.material = matMQ; m.castShadow = m.receiveShadow = false } });
+      const w = root.localToWorld(centro.clone());
+      o.position.set(w.x, 0, w.z); o.scale.setScalar(1000 * mmW);   // o arquivo está em metros, os pés em y = 0
+      o.visible = false; holder.parent.add(o); MQ.obj = o; mqVe();
+    }).catch(e => console.warn("manequim:", e));
+  function mqVe() { if (MQ && MQ.obj) MQ.obj.visible = baseW0 + H * aplicado > (MQ.alturaMm + 20) * mmW }   // aparece com o coração acima da cabeça
+
   const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), S = new THREE.Vector3(), P = new THREE.Vector3(), V = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0), Z = new THREE.Matrix4().makeScale(0, 0, 0), O = new THREE.Vector3();
   const hash = (a, b) => { const s = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return s - Math.floor(s) };
 
@@ -74,7 +91,7 @@ export async function chuvaPrepara(ctx, C) {
     controls.target.lerpVectors(A.t, B.t, x);
     camera.position.copy(controls.target).addScaledVector(D, A.d + (B.d - A.d) * x);
     controls.maxDistance = x > 0 ? Math.max(max0, B.d * 1.8) : max0;
-    aplicado = x; holder.updateMatrixWorld(true);
+    aplicado = x; holder.updateMatrixWorld(true); mqVe();
   }
 
   function desenha() {
@@ -128,7 +145,8 @@ export async function chuvaPrepara(ctx, C) {
       desenha();
       if (!ligada && esvaziou && sobe <= 0) { grupo.visible = false; ativo = false; tLiga = tDesliga = -1 }
     },
-    dispose() { levanta(0); root.remove(grupo); gotas.geometry.dispose(); aneis.geometry.dispose(); mat.dispose(); matA.dispose() },
+    dispose() { levanta(0); root.remove(grupo);
+      if (MQ) { MQ.vivo = false; if (MQ.obj) { MQ.obj.removeFromParent(); MQ.obj.traverse(m => { if (m.isMesh) m.geometry.dispose() }) } } matMQ.dispose(); gotas.geometry.dispose(); aneis.geometry.dispose(); mat.dispose(); matA.dispose() },
   };
   return api;
 }

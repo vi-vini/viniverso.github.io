@@ -62,6 +62,9 @@ nav.top a::before{content:"✶ ";font-weight:400}
 #viewer .vbar,#viewer .vtools,#viewer .vinfo,#viewer .vhint{transition:opacity .7s ease}
 #viewer.ocioso .vbar,#viewer.ocioso .vtools,#viewer.ocioso .vinfo,#viewer.ocioso .vhint{opacity:0;pointer-events:none}
 #viewer.abrindo .vtools{display:none}   /* abertura do coração: os botões só aparecem no fim */
+/* com um visualizador aberto, o fundo vermelho da página não aparece em cima (barra do navegador, área do relógio, puxão da rolagem) */
+html:has(#viewer:not([hidden])),html:has(#viewer:not([hidden])) body,html:has(#imerso:not([hidden])),html:has(#imerso:not([hidden])) body{background:var(--dark)}
+html:has(#viewer.fundo-preto:not([hidden])),html:has(#viewer.fundo-preto:not([hidden])) body,#viewer.fundo-preto{background:#000}
 #vmostra{position:absolute;right:max(12px,env(safe-area-inset-right,0px));top:calc(12px + env(safe-area-inset-top,0px));z-index:6;min-width:44px;min-height:44px;padding:0 12px;background:transparent;border:1px solid color-mix(in srgb,var(--ink) 40%,transparent);color:color-mix(in srgb,var(--ink) 75%,transparent);font:700 18px/1 var(--wide);border-radius:0;cursor:pointer;opacity:.45;transition:opacity .4s}
 #vmostra:hover,#vmostra:focus-visible{opacity:1}
 #viewer:not(.ocioso) #vmostra{opacity:.3}
@@ -404,7 +407,7 @@ const MODELS={
  alternar:{peca:"bracos-demonio",rotulo:"bracinhos"},montagem:{grupos:true,passo:.55,dur:1.1,alcance:.36,altura:.24,incremento:.02,ordem:["pernas","tanga","capa","cinto","peitoral","braco-direito","braco-esquerdo","machados","bracos-demonio","capacete"],
   nomes:{"pernas":"pernas e cascos","tanga":"tanga","capa":"capa e cauda","cinto":"cinto e abdômen","peitoral":"peitoral e ombreiras","braco-direito":"braço direito","braco-esquerdo":"braço esquerdo","machados":"machados","bracos-demonio":"braços demoníacos","capacete":"capacete em chamas"}}},
 // quadro 750.03: a altura (mm) que a câmera da água usava até a versão de 14/12 de manhã (com as mangueiras curtas), para o enquadramento ficar igual ao aprovado
-"coracao":{titulo:"Chuveiro coração",sub:"6 peças de impressão · PETG transparente",zoom:.9,medida:{mm:1,casca:3},chuva:{dados:"modelos/coracao-chuva.json",quadro:750.03},glb:"modelos/coracao-petg.glb",rt:true,escalaImersa:1.6,
+"coracao":{titulo:"Chuveiro coração",sub:"6 peças de impressão · PETG transparente",zoom:.9,medida:{mm:1,casca:3},chuva:{dados:"modelos/coracao-chuva.json",quadro:750.03,manequim:{glb:"modelos/manequim-preto.glb.wasm",alturaMm:1842}},glb:"modelos/coracao-petg.glb",rt:true,escalaImersa:1.6,
  tremor:{amp:.35,vel:1},
  dentro:{agua:"modelos/coracao-agua",peca:"peca-3",furos:37,velocidade:1.7},   // velocidade 1.7: a água escoa mais rápido (antes 1.25)
  abertura:true,   // ao abrir: monta, põe as mangueiras, liga a água e mostra por dentro, em sequência; os botões só aparecem no fim
@@ -451,10 +454,14 @@ function gpLoad(i,play){const v=$("#gpv");if(gpi!==i){gpi=i;v.src=GPV[i]}$("#gp1
 function gpPause(){const v=document.querySelector("#gpv");if(v)v.pause()}
 function gpInit(){const v=$("#gpv");if(!v.dataset.ok){v.dataset.ok=1;$("#gp1").onclick=()=>gpLoad(0,true);$("#gp2").onclick=()=>gpLoad(1,true);v.addEventListener("ended",()=>{if(gpi===0)gpLoad(1,true)})}if(gpi<0)gpLoad(0,false)}
 const modeloDe=id=>Object.prototype.hasOwnProperty.call(MODELS,id)?MODELS[id]:undefined;
+// cor da barra do navegador: escura (ou preta) com um visualizador aberto, para não ficar a tarja vermelha da página em cima
+function temaCor(){let m=document.querySelector('meta[name="theme-color"]');const v=document.getElementById("viewer"),i=document.getElementById("imerso");
+ const cor=v&&!v.hidden?(v.classList.contains("fundo-preto")?"#000000":"#1a0505"):i&&!i.hidden?"#1a0505":"";
+ if(!cor){if(m)m.remove();return}if(!m){m=document.createElement("meta");m.name="theme-color";document.head.appendChild(m)}m.content=cor}
 function route(){
 let h="";try{h=decodeURIComponent(location.hash.slice(1))}catch(e){}   // hash malformado (ex.: %E0%A4%A) vira a página inicial
 const isM=h.startsWith("modelo-"),isI=h.startsWith("imerso-"),isQ=h==="qr-codes",isG=h.startsWith("galeria-"),isP=h==="gameplay";
-$("#site").hidden=isM||isI||isQ||isG||isP;$("#gameplay").hidden=!isP;if(!isP)gpPause();$("#viewer").hidden=!isM;$("#imerso").hidden=!isI;$("#qrview").hidden=!isQ;$("#galeria").hidden=!isG;if(!isG){const vv=document.querySelector("#gal video");if(vv)vv.pause()}
+$("#site").hidden=isM||isI||isQ||isG||isP;$("#viewer").hidden=!isM;$("#imerso").hidden=!isI;temaCor();$("#gameplay").hidden=!isP;if(!isP)gpPause();$("#viewer").hidden=!isM;$("#imerso").hidden=!isI;$("#qrview").hidden=!isQ;$("#galeria").hidden=!isG;if(!isG){const vv=document.querySelector("#gal video");if(vv)vv.pause()}
 if(isP){if(window.visualizador3d)window.visualizador3d.close();if(window.imersivo)window.imersivo.close();gpInit();window.scrollTo(0,0)}
 else if(isM){const id=h.slice(7);if(window.imersivo)window.imersivo.close();if(window.visualizador3d)window.visualizador3d.open(id,modeloDe(id))}
 else if(isI){const id=h.slice(7);if(window.visualizador3d)window.visualizador3d.close();if(window.imersivo)window.imersivo.open(id,modeloDe(id))}
@@ -1231,7 +1238,7 @@ function jigTick(dt,t){if(!JS.on)return;JIG.uJigT.value=t;
  JIG.uJigR.value.setFromMatrixColumn(camera.matrixWorld,0)}
 function clear(){abre=null;host.classList.remove("abrindo");if(chuva){chuva.dispose();chuva=null}chuvaCarga=null;chuvaCfg=null;btnAgua.hidden=true;aguaUI();medida=null;medEl.hidden=true;medD.style.display="none";medC.hidden=true;if(mang){mang.dispose();mang=null}mangCarga=null;mangTxt="";mangCfg=null;btnMang.hidden=true;if(som){som.dispose();som=null}somCfg=null;btnSom.hidden=true;somUI();if(dentro){dentro.dispose();dentro=null}dentroCarga=null;dentroTxt="";JS.on=false;mixer=null;if(fx){fx.dispose();fx=null}if(!holder)return;holder.traverse(o=>{if(o.userData.matOrig){(Array.isArray(o.material)?o.material:[o.material]).forEach(n=>n.dispose());o.material=o.userData.matOrig;delete o.userData.matOrig}});scene.remove(holder);holder.traverse(o=>{if(o.isMesh){o.geometry.dispose();(Array.isArray(o.material)?o.material:[o.material]).forEach(m=>{for(const k in m){if(m[k]&&m[k].isTexture)m[k].dispose()}m.dispose()})}});holder=null;mats=[]}
 let seq=0,fx=null,trem=null;const trQ=new THREE.Quaternion(),trQ0=new THREE.Quaternion();   // fx: efeitos animados do modelo (fogo, fumaça, luz própria), carregados de cfg.efeitos
-async function show(cfg){const meu=++seq;
+async function show(cfg){const meu=++seq;host.classList.toggle("fundo-preto",!!cfg.fundoPreto);temaCor();
 clear();mont=null;if(vp){vp=null;controls.enabled=true;btnPecas.textContent="Ver peças"}
 const leve=weak&&!!cfg.leve;if(RT)RT.ready=false;
 const ios2=IOS&&!leve&&!!cfg.glbIOS;const lmN=cfg.luzMat&&!leve&&!ios2?Object.keys(cfg.luzMat):[];   // a versão leve não tem os materiais à parte (ex.: a cabeça em alta do Leviathan)
