@@ -722,7 +722,12 @@ host.addEventListener("keydown",e=>{if(somCfg&&somQuer&&!(som&&som.tocando)&&e.t
 let mang=null,mangCfg=null,mangTxt="",mangCarga=null;const btnMang=$("#vmang");
 // prepara as mangueiras (e troca a rosca antiga pelos espigões) já ao abrir o modelo, sem animar
 function mangCarrega(){if(!mangCfg||!holder)return Promise.reject(new Error("sem modelo"));const meu=seq,raiz=holder.children[0];
- return mangCarga=mangCarga||import(new URL("modelos/coracao-mangueira.js",location.href).href).then(md=>{const m=md.mangueiraPrepara({THREE,root:raiz,texto:s=>{mangTxt=s;info()}},{...mangCfg,leve:weak||IOS});
+ return mangCarga=mangCarga||import(new URL("modelos/coracao-mangueira.js",location.href).href).then(md=>{
+  // prepara com as peças no lugar final: se a montagem estiver rodando, as peças estão deslocadas e os espigões e a rosca apagada sairiam fora do lugar
+  const ps=mont?mont.pcs.map(p=>[p.o.position.clone(),p.o.quaternion.clone(),p.o.scale.clone()]):null;
+  if(mont)mont.pcs.forEach(p=>{p.o.position.copy(p.p0);p.o.quaternion.copy(p.q0);p.o.scale.copy(p.s0)});
+  let m;try{m=md.mangueiraPrepara({THREE,root:raiz,texto:s=>{mangTxt=s;info()}},{...mangCfg,leve:weak||IOS})}
+  finally{if(ps)mont.pcs.forEach((p,i)=>{p.o.position.copy(ps[i][0]);p.o.quaternion.copy(ps[i][1]);p.o.scale.copy(ps[i][2])});raiz.updateMatrixWorld(true)}
   if(meu!==seq){m.dispose();throw new Error("outro modelo")}mang=m;mangUI();request();return m})}
 function mangUI(){const on=!!(mang&&mang.ativo),postas=!!(mang&&mang.postas);btnMang.textContent=on?"Pular":postas?"Tirar mangueiras":"Pôr mangueiras";btnMang.setAttribute("aria-pressed",String(on||postas))}
 btnMang.onclick=async()=>{if(!mangCfg||!holder)return;
