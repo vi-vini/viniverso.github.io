@@ -48,7 +48,8 @@ export async function chuvaPrepara(ctx, C) {
   const mmW = root.localToWorld(P.set(0, 1, 0)).y - root.localToWorld(O.set(0, 0, 0)).y;
   const baseW0 = root.localToWorld(P.set(0, base, 0)).y;
   const H = alto * mmW - baseW0;                    // quanto o holder sobe para a base ficar a 1,90 m do chão
-  const topoW = alto * mmW + altura * mmW;          // topo do coração, lá em cima
+  // C.quadro fixa a altura usada só no enquadramento (mm), para as mangueiras compridas não mudarem a câmera
+  const topoW = alto * mmW + (C.quadro ?? altura) * mmW;          // topo do coração, lá em cima
     // enquadramento com a água ligada, tirado do print que o Vinícius mandou (14/12): câmera de frente e na horizontal,
   // na altura de uma pessoa (47% do topo do coração, ~1,06 m) e a ~4,4 m; o topo fica a 7% da tela e o chão a 88%.
   const MIRA = .47, DIST = 1.81;   // em alturas do conjunto, do chão ao topo do coração

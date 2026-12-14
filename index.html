@@ -403,7 +403,8 @@ const MODELS={
 "fury":{titulo:"The Fury",sub:"Personagem para jogos · PBR 4K · fogo e fumaça em tempo real",zoom:.86,glb:"modelos/fury-pbr.glb.wasm",leve:"modelos/fury-pbr-1k.glb.wasm",efeitos:"modelos/fury-efeitos.js",rtExtra:true,pos:true,tom:"aces",sombra:true,peloExtra:true,jiggle:true,escalaImersa:3.4,distImersa:1.7,idle:true,cauda:{malha:"capa",osso:"quadril",ossos:8,lado:-1,tufo:{malhas:["pernas"],desde:.93,raio:.05}},camera:{az:0,el:3,zoom:1,mira:.5},
  alternar:{peca:"bracos-demonio",rotulo:"bracinhos"},montagem:{grupos:true,passo:.55,dur:1.1,alcance:.36,altura:.24,incremento:.02,ordem:["pernas","tanga","capa","cinto","peitoral","braco-direito","braco-esquerdo","machados","bracos-demonio","capacete"],
   nomes:{"pernas":"pernas e cascos","tanga":"tanga","capa":"capa e cauda","cinto":"cinto e abdômen","peitoral":"peitoral e ombreiras","braco-direito":"braço direito","braco-esquerdo":"braço esquerdo","machados":"machados","bracos-demonio":"braços demoníacos","capacete":"capacete em chamas"}}},
-"coracao":{titulo:"Chuveiro coração",sub:"6 peças de impressão · PETG transparente",zoom:.9,medida:{mm:1,casca:3},chuva:{dados:"modelos/coracao-chuva.json"},glb:"modelos/coracao-petg.glb",rt:true,escalaImersa:1.6,
+// quadro 750.03: a altura (mm) que a câmera da água usava até a versão de 14/12 de manhã (com as mangueiras curtas), para o enquadramento ficar igual ao aprovado
+"coracao":{titulo:"Chuveiro coração",sub:"6 peças de impressão · PETG transparente",zoom:.9,medida:{mm:1,casca:3},chuva:{dados:"modelos/coracao-chuva.json",quadro:750.03},glb:"modelos/coracao-petg.glb",rt:true,escalaImersa:1.6,
  tremor:{amp:.35,vel:1},
  dentro:{agua:"modelos/coracao-agua",peca:"peca-3",furos:37,velocidade:1.7},   // velocidade 1.7: a água escoa mais rápido (antes 1.25)
  abertura:true,   // ao abrir: monta, põe as mangueiras, liga a água e mostra por dentro, em sequência; os botões só aparecem no fim
