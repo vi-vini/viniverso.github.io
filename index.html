@@ -504,6 +504,16 @@ function floatGeo(THREE,g){const n=new THREE.BufferGeometry(),get=["getX","getY"
 function fundo(THREE){const W=8,H=64,d=new Float32Array(W*H*4),a=new THREE.Color(0x0e0202),b=new THREE.Color(0x5c1212),c=new THREE.Color();
  for(let j=0;j<H;j++){const y=Math.sin(((j+.5)/H-.5)*Math.PI);c.lerpColors(a,b,(y*.5+.5)**1.4);for(let i=0;i<W;i++){const o=(j*W+i)*4;d[o]=c.r;d[o+1]=c.g;d[o+2]=c.b;d[o+3]=1}}
  const t=new THREE.DataTexture(d,W,H,THREE.RGBAFormat,THREE.FloatType);t.mapping=THREE.EquirectangularReflectionMapping;t.magFilter=t.minFilter=THREE.LinearFilter;t.wrapS=THREE.RepeatWrapping;t.needsUpdate=true;return t}
+// fundo preto com PETG: o plástico transparente mostra o que está atrás dele (o passe de transmissão do three), e atrás só havia preto,
+// então o coração ficava preto. Esta esfera desenha um estúdio claro só dentro desse passe; na tela o fundo continua todo preto.
+function fundoRefracao(THREE){const U={vis:{value:0}};
+ const m=new THREE.ShaderMaterial({uniforms:U,side:THREE.BackSide,depthTest:false,depthWrite:false,
+  vertexShader:"varying vec3 vD;void main(){vD=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}",
+  fragmentShader:"uniform float vis;varying vec3 vD;void main(){if(vis<.5)discard;vec3 d=normalize(vD);vec3 c=mix(vec3(.14,.15,.16),vec3(.5,.52,.54),smoothstep(-.5,.9,d.y));"
+   +"c+=vec3(1.,.96,.9)*1.5*pow(max(dot(d,normalize(vec3(-.3,.4,-.87))),0.),20.);c+=vec3(.85,.9,1.)*.8*pow(max(dot(d,normalize(vec3(.75,.25,.6))),0.),16.);gl_FragColor=vec4(c,1.);}"});
+ const s=new THREE.Mesh(new THREE.SphereGeometry(50,32,16),m);s.name="fundo-refracao";s.renderOrder=-1e6;s.frustumCulled=false;s.visible=false;
+ s.onBeforeRender=r=>{const rt=r.getRenderTarget(),v=rt&&rt.texture&&rt.texture.generateMipmaps?1:0;if(U.vis.value!==v){U.vis.value=v;m.uniformsNeedUpdate=true}};   // só o alvo da transmissão gera mipmaps
+ return s}
 // luz pré-calculada (protocolo de bake): a irradiância difusa do estúdio, com sombras e rebatimentos traçados na malha alta,
 // vem de uma textura. O reflexo do cobre segue em tempo real; onde a normal curvada diz que o reflexo bate na própria peça,
 // ele mostra a cor do cobre ao redor. Constantes (0.5 no cone, 1.6 no reflexo) calibradas contra o path tracer.
@@ -581,11 +591,11 @@ function tremorQ(THREE,T,t,amp,q){const w=(T.vel??1)*t,a=THREE.MathUtils.degToRa
  f=(p)=>.62*Math.sin(1.13*w+p)+.27*Math.sin(2.71*w+p*1.7)+.11*Math.sin(5.9*w+p*2.3);
  return q.setFromEuler(new THREE.Euler(a*f(1.9),a*f(0),a*.35*f(4.2),"YXZ"))}
 function petgMapas(THREE,P){return new THREE.TextureLoader().loadAsync(P.mapas).then(t=>{t.flipY=false;t.anisotropy=4;t.colorSpace=THREE.NoColorSpace;return t})}
-function petgVeste(THREE,root,P,mp,k,simples){root.updateMatrixWorld(true);const inv=root.matrixWorld.clone().invert(),cor=P.cor??0xf3fbfc,tinta=new THREE.Color(P.tinta??0x8fd3dc);
+function petgVeste(THREE,root,P,mp,k,simples,escuro){root.updateMatrixWorld(true);const inv=root.matrixWorld.clone().invert(),cor=P.cor??0xf3fbfc,tinta=new THREE.Color(P.tinta??0x8fd3dc);
  root.traverse(o=>{if(!o.isMesh)return;const nm=o.material.name||"",pm=new THREE.Matrix4().multiplyMatrices(inv,o.matrixWorld);
   const esc=new THREE.Vector3().setFromMatrixColumn(pm,0).length()||1;   // mm por unidade da malha (o meshopt quantiza as posições)
   if(nm.startsWith("fixo-niquel")){const m=o.material;m.metalness=simples?.35:1;m.roughness=.28;m.color.setRGB(.78,.77,.74);m.envMapIntensity=1.2;return}   // ímãs
-  if(simples){o.material=new THREE.MeshStandardMaterial({name:nm,color:0xcfeef2,metalness:0,roughness:.14,transparent:true,opacity:nm==="petg"?.5:.35,depthWrite:false,side:THREE.DoubleSide,aoMap:nm==="petg"?mp:null,aoMapIntensity:.8});return}
+  if(simples){o.material=new THREE.MeshStandardMaterial({name:nm,color:0xcfeef2,metalness:0,roughness:.14,transparent:true,opacity:nm==="petg"?.5:.35,emissive:escuro?0x6f8588:0,emissiveIntensity:escuro?.35:1,depthWrite:false,side:THREE.DoubleSide,aoMap:nm==="petg"?mp:null,aoMapIntensity:.8});return}
   const m=new THREE.MeshPhysicalMaterial({name:nm,color:cor,metalness:0,roughness:P.rug??.16,ior:1.57,transmission:1,thickness:(nm==="petg"?15:5)/esc,
    attenuationColor:tinta,attenuationDistance:(P.dist??60)*k,specularIntensity:1,clearcoat:.65,clearcoatRoughness:.05,envMapIntensity:1.15,side:THREE.DoubleSide});
   if(nm!=="petg"){m.roughness=.3;m.clearcoat=0;o.material=m;return}   // pinos: PETG também, escondidos nos encaixes
@@ -673,7 +683,7 @@ async function posPrepara(){if(POS)return POS;const fino=!IOS&&!weak;
   comp.addPass(ao)}
  const bloom=new UnrealBloomPass(new THREE.Vector2(sz.x,sz.y),.8,.35,.72);comp.addPass(bloom);comp.addPass(new OutputPass());comp.addPass(new SMAAPass(sz.x*pr,sz.y*pr));
  POS={comp,bloom,ao};return POS}
-const usaPos=()=>posOn&&POS&&!wire&&!norm;let ENVPT=null,RT=null,rtCfg=false,rtExtra=false,rtUp=true,rtOn=false,EST=null,luzCfg=false,decal=null;const btnRT=$("#vrt"),MAXS=weak?160:600,DN=weak?48:96;
+const usaPos=()=>posOn&&POS&&!wire&&!norm;let ENVPT=null,RT=null,rtCfg=false,rtExtra=false,rtUp=true,rtOn=false,EST=null,FT=null,FTq=false,luzCfg=false,decal=null;const btnRT=$("#vrt"),MAXS=weak?160:600,DN=weak?48:96;
 async function rtSetup(){if(RT)return RT;const PT=await import("three-gpu-pathtracer");const pt=new PT.WebGLPathTracer(renderer);
  pt.tiles.set(weak?3:2,weak?3:2);pt.minSamples=weak?2:3;pt.renderDelay=120;pt.fadeDuration=350;pt.bounces=weak?3:4;pt.filterGlossyFactor=.5;
  pt.textureSize.set(weak?1024:2048,weak?1024:2048);
@@ -708,7 +718,7 @@ function estudioLiga(){if(!EST){const floor=new THREE.Mesh(new THREE.CircleGeome
 async function rtLiga(){const R=await rtSetup();if(!rtOn||!rtCfg)return;R.ready=false;info();await new Promise(r=>setTimeout(r,60));if(!rtOn||!rtCfg)return;
  R.pt.renderScale=rtEscala();if(rtExtra&&holder)holder.traverse(o=>{if(o.isMesh&&!(o.geometry.attributes.position.array instanceof Float32Array))o.geometry=floatGeo(THREE,o.geometry)});
  const fg=fx&&fx.grupo,fv=fg&&fg.visible;if(fg)fg.visible=false;if(decal)decal.visible=false;const fm=EST&&EST.floor.material;if(fm)fm.roughness=.82;const env0=scene.environment;if(env0&&!(env0.image&&env0.image.data)){ENVPT=ENVPT||estudio(THREE);scene.environment=ENVPT}   // o traçador só aceita ambiente equiretangular com dados (o PMREM da sala não serve)
- R.pt.setScene(scene,camera);scene.environment=env0;if(fm)fm.roughness=.74;if(decal)decal.visible=true;if(fg)fg.visible=fv;R.ready=true;R.pt.updateCamera();info();request()}
+ if(FT)FT.visible=false;R.pt.setScene(scene,camera);scene.environment=env0;if(fm)fm.roughness=.74;if(decal)decal.visible=true;if(fg)fg.visible=fv;R.ready=true;R.pt.updateCamera();info();request()}
 const usaRT=()=>rtCfg&&rtOn&&!wire&&!norm&&RT&&RT.ready;
 const btnUp=$("#vup"),rtEscala=()=>Math.min(1,(weak?1:1.5)/pr)*(rtUp?.5:1);
 function rtUI(){btnUp.hidden=!(rtCfg&&rtOn);btnUp.setAttribute("aria-pressed",String(rtUp))}
@@ -718,13 +728,13 @@ let mont=null;const btnMont=$("#vmontar");
 // "Ver por dentro" (coração): uma peça sai, a câmera entra e mostra a água da bacia escoando (malha fixa animada por textura, em modelos/coracao-dentro.js)
 let dentro=null,dentroCfg=null,dentroTxt="",dentroCarga=null,dentroDireto=false;const btnDentro=$("#vdentro");
 // som de coração (cfg.batida): o áudio só pode nascer num toque do usuário, então o contexto é criado ali, na hora
-let som=null,somCfg=null,somQuer=true,somTipo="coracao",somCtx=null,somCarga=null;const btnSom=$("#vsom");
-// o botão passa por: coração (natural) → experimental (pancadas na casca de PETG, com eco) → desligado
+let som=null,somCfg=null,somQuer=true,somTipo="petg",somCtx=null,somCarga=null;const btnSom=$("#vsom");
+// começa no experimental (pancadas na casca de PETG, com eco; pedido de 14/12); o botão passa por: experimental → coração (natural) → desligado
 function somUI(){btnSom.setAttribute("aria-pressed",String(!!(som&&som.tocando)));btnSom.textContent=!somQuer?"Som: desligado":somTipo==="petg"?"Som: experimental":"Som: coração"}
 function somAcorda(){if(!somCtx){const AC=window.AudioContext||window.webkitAudioContext;if(!AC)return false;somCtx=new AC()}if(somCtx.state!=="running")somCtx.resume();return true}
 function somLiga(){if(!somCfg||!somAcorda())return;const meu=seq;if(som){som.liga();somUI();return}
  somCarga=somCarga||import(new URL("modelos/batida.js",location.href).href);somCarga.then(md=>{if(meu!==seq||!somCfg||!somQuer)return;som=som||md.batida(somCtx,{...somCfg,tipo:somTipo});som.liga();somUI()}).catch(e=>console.warn("batida:",e))}
-btnSom.onclick=()=>{if(!somQuer){somQuer=true;somTipo="coracao"}else if(somTipo==="coracao"){somTipo="petg"}else{somQuer=false}
+btnSom.onclick=()=>{if(!somQuer){somQuer=true;somTipo="petg"}else if(somTipo==="petg"){somTipo="coracao"}else{somQuer=false}
  if(som)som.tipo=somTipo;if(somQuer)somLiga();else if(som)som.desliga();somUI()};
 // a batida começa sozinha ao abrir; o navegador só deixa tocar som depois de um toque, então o toque em "Ver em 3D" já acorda o áudio,
 // e se ele ainda estiver dormindo (aberto direto pelo endereço), o primeiro toque em qualquer lugar acorda
@@ -859,7 +869,7 @@ btnDentro.onclick=async()=>{if(!dentroCfg||!holder)return;aguaPara();
   btnDentro.disabled=false}
  dentro.inicia(dentroDireto);dentroDireto=false;dentroUI();request()};
 // abertura (cfg.abertura): ao abrir o modelo, as animações em sequência: 1 o coração se monta, 2 as mangueiras rosqueiam,
-// 3 a água sai (com o enquadramento de tela cheia) e desliga, 4 "Ver por dentro". Um toque ou uma tecla no visualizador interrompe o que falta.
+// 3 a água sai (com o enquadramento de tela cheia) e desliga, 4 "Ver por dentro". Só um botão do visualizador ou uma tecla interrompe o que falta.
 let abre=null;
 function aberturaPara(){abre=null;host.classList.remove("abrindo")}
 const abreEspera=(cond,meu,max)=>new Promise(ok=>{const t0=performance.now();(function v(){if(!abre||abre.meu!==meu||meu!==seq)return ok(false);if(cond()||performance.now()-t0>max*1000)return ok(true);setTimeout(v,120)})()});
@@ -876,11 +886,9 @@ async function aberturaInicia(meu){abre={meu};host.classList.add("abrindo");aber
  // corta direto do chuveiro jorrando para dentro da bacia, com o nível já baixando (sem o coração descer nem a câmera entrar pela abertura)
  if(dentroCfg&&!(dentro&&dentro.ativo)){dentroDireto=true;await btnDentro.onclick();dentroDireto=false;if(!vivo())return;await abreEspera(()=>dentro&&!dentro.ativo,meu,60)}
  aberturaPara()}
-// um toque simples (que também liga o som) não interrompe; arrastar, rolar, uma tecla ou um botão do visualizador sim
-{let px=0,py=0,dn=false;host.addEventListener("pointerdown",e=>{dn=true;px=e.clientX;py=e.clientY;if(e.target.closest&&e.target.closest("button"))aberturaPara()},{capture:true,passive:true});
- host.addEventListener("pointermove",e=>{if(dn&&Math.hypot(e.clientX-px,e.clientY-py)>10)aberturaPara()},{capture:true,passive:true});
- addEventListener("pointerup",()=>{dn=false},{passive:true});
- for(const ev of ["wheel","keydown"])host.addEventListener(ev,aberturaPara,{capture:true,passive:true})}
+// tocar, arrastar, girar ou dar zoom no coração não interrompe a abertura (14/12); só um botão do visualizador ou uma tecla
+host.addEventListener("pointerdown",e=>{if(e.target.closest&&e.target.closest("button"))aberturaPara()},{capture:true,passive:true});
+host.addEventListener("keydown",aberturaPara,{capture:true,passive:true});
 const btnPs1=$("#vps1");btnPs1.onclick=()=>{const on=PS.uJit.value<.5;PS.uJit.value=on?1:0;btnPs1.setAttribute("aria-pressed",String(on));request()};
 let vp=null;const btnPecas=$("#vpecas"),_c=new THREE.Vector3();
 /* Medida real: uma linha fina ao lado do objeto com a altura impressa (cfg.medida.mm = milímetros por unidade do arquivo, ou cfg.medida.altura em mm). */
@@ -947,7 +955,7 @@ const dist=camCfg?dims.y/2/Math.tan(v/2)/(camCfg.zoom||1)+dims.z/2   // camera: 
 const az=camCfg?THREE.MathUtils.degToRad(camCfg.az||0):0,el=camCfg?THREE.MathUtils.degToRad(camCfg.el||0):0;
 camera.position.copy(tgt).add((camCfg?new THREE.Vector3(Math.sin(az)*Math.cos(el),Math.sin(el),Math.cos(az)*Math.cos(el)):new THREE.Vector3(.8,.45,1).normalize()).multiplyScalar(dist));controls.target.copy(tgt);controls.minDistance=Math.min(radius*1.25,dist*.4);controls.maxDistance=dist*2.5;controls.update();request()}
 function request(){if(active&&!raf)raf=requestAnimationFrame(tick)}
-function tick(t){raf=0;if(!active)return;const dt=Math.min(.1,(t-lastT)/1000||.016);
+function tick(t){raf=0;if(!active)return;if(FT)FT.visible=FTq&&!usaRT();const dt=Math.min(.1,(t-lastT)/1000||.016);
 if(mang&&mang.ativo){mang.tick(dt);if(!mang.ativo)mangUI()}
 if(chuva&&chuva.ativo)chuva.tick(dt);
 if(dentro&&dentro.ativo){dentro.tick(dt);if(!dentro.ativo)dentroUI()}else if(vp){vp.t+=dt;const i=Math.floor(vp.t/vp.dur);if(i>=vp.n){vpSai();montInicia()}else{if(i!==vp.i)vpMostra(i);vpCam()}}else controls.update(dt);let mais=false;
@@ -1255,7 +1263,7 @@ luzCfg=!!lz;decal=null;
 if(lz){luzTodos(THREE,root,cfg,lz,lmN,lzM);decal=decalChao(THREE,lz.ch,cfg.luz);gltf.scene.add(decal)}
 if(cfg.rt)root.traverse(o=>{if(o.isMesh)o.geometry=floatGeo(THREE,o.geometry)});   // o traçador de raios precisa de posições em ponto flutuante (o meshopt quantiza)
 const k=1/Math.max(sz.x,sz.y,sz.z),h=new THREE.Group();h.add(root);h.scale.setScalar(k);h.position.y=sz.y*k/2;
-if(cfg.petg)petgVeste(THREE,root,cfg.petg,pmT,k,IOS);
+if(cfg.petg)petgVeste(THREE,root,cfg.petg,pmT,k,IOS,!!cfg.fundoPreto);
 tris=0;const set=new Set();
 root.traverse(o=>{if(o.isMesh&&!o.userData.decal){const gm=o.geometry;tris+=(gm.index?gm.index.count:gm.attributes.position.count)/3;(Array.isArray(o.material)?o.material:[o.material]).forEach(m=>{m.wireframe=wire;set.add(m)})}});
 mats=[...set];holder=h;scene.add(h);txPrepara(root,cfg);
@@ -1263,6 +1271,7 @@ shadow.scale.setScalar(Math.max(sz.x,sz.z)*k*2.6);
 radius=.5*Math.hypot(sz.x,sz.y,sz.z)*k;tgt.set(0,sz.y*k/2,0);dims.set(Math.max(sz.x,sz.z)*k*1.08,sz.y*k,Math.min(sz.x,sz.z)*k);zoomCfg=cfg.zoom||0;camCfg=cfg.camera||null;if(camCfg)tgt.y=sz.y*k*(camCfg.mira??.5);
 trem=cfg.tremor||null;rtExtra=!!cfg.rtExtra;rtCfg=!!cfg.rt||rtExtra;btnRT.hidden=!rtCfg;host.classList.toggle("vrt-on",rtCfg);rtUI();
 if(cfg.rt||luzCfg)estudioLiga();
+FTq=!!(cfg.fundoPreto&&EST&&cfg.petg&&!IOS);if(FTq&&!FT){FT=fundoRefracao(THREE);scene.add(FT)}if(FT)FT.visible=FTq;
 if(cfg.fundoPreto&&EST){scene.background=new THREE.Color(0);EST.floor.visible=false}   // fundo todo preto, sem chão nem horizonte
 else{scene.environment=roomEnv;scene.environmentIntensity=cfg.ambiente??.7;scene.background=null;renderer.toneMappingExposure=cfg.exposicao??1;key.intensity=cfg.luzChave??.9;key.visible=true;shadow.visible=true;if(EST)EST.floor.visible=false}
 if(cfg.efeitos){try{const md=await import(new URL(cfg.efeitos,location.href).href);if(meu!==seq)return;fx=md.default({THREE,scene,root,camera,renderer,key,leve:weak||IOS})}catch(e){console.warn("efeitos:",e)}}
