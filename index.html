@@ -891,7 +891,7 @@ if(lastT&&t-lastT<250&&!usaRT()){if(t-lastT>34){if(++slow>=24&&pr>1){pr=Math.max
 lastT=t;if(controls.autoRotate||mais||(mont&&mont.ativo)||vp||fx||JS.on||tr||(dentro&&dentro.ativo)||(mang&&mang.ativo)||(chuva&&chuva.ativo))request()}
 // o arraste com dois dedos não deixa o modelo sair da tela: o alvo fica preso numa caixa em volta dele
 const _pmin=new THREE.Vector3(),_pmax=new THREE.Vector3();
-controls.addEventListener("change",()=>{if(!vp&&holder){_pmin.set(dims.x*.4,dims.y*.45,dims.x*.4);_pmax.copy(tgt).add(_pmin);_pmin.subVectors(tgt,_pmin);const a=controls.target.clone();controls.target.clamp(_pmin,_pmax);camera.position.add(controls.target.clone().sub(a))}if(usaRT())RT.pt.updateCamera();request()});
+controls.addEventListener("change",()=>{if(!vp&&holder&&!(chuva&&chuva.subida>0)){_pmin.set(dims.x*.4,dims.y*.45,dims.x*.4);_pmax.copy(tgt).add(_pmin);_pmin.subVectors(tgt,_pmin);const a=controls.target.clone();controls.target.clamp(_pmin,_pmax);camera.position.add(controls.target.clone().sub(a))}if(usaRT())RT.pt.updateCamera();request()});
 new ResizeObserver(size).observe(host);
 document.addEventListener("visibilitychange",()=>{if(!document.hidden)request()});
 canvas.addEventListener("webglcontextlost",e=>{e.preventDefault();status("O aparelho pausou o gráfico 3D. Volte para esta tela para continuar.")});
