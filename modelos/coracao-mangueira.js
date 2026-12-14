@@ -1,93 +1,136 @@
-// "Pôr mangueiras" (coração): em cada bico com rosca, um engate de mangueira de jardim chega, encosta na ponta da rosca
-// e rosqueia sozinho (gira e avança um passo de rosca por volta), enquanto a mangueira sai dele e sobe por cima do coração.
-// Tudo é gerado em código: um torno (LatheGeometry) para o engate e um tubo (TubeGeometry) para a mangueira.
-// A rosca do modelo é G ½ (BSP de meia polegada): 20,955 mm por fora, passo 1,814 mm (14 fios por polegada), 12 mm de comprimento.
+// Mangueiras do coração, no espigão (como no relatório do chuveiro, 14/12): os 3 bicos são espigões de ½″ com 5 anéis,
+// a mangueira entra empurrada até encostar no vaso e uma abraçadeira de inox aperta entre o 2º e o 4º anel.
+// O modelo 3D ainda tem os bicos antigos com rosca G ½: o código apaga a rosca da casca e desenha o espigão no lugar,
+// já quando o modelo abre. "Pôr mangueiras" anima o encaixe; tudo é gerado em código (torno, tubo e cilindros).
+//
+// Espigão (mm, ao longo do eixo do bico, z = 0 na ponta do vaso): 3 de pescoço, 5 anéis com passo de 4,6
+// (Ø16,5 no anel, Ø15 na raiz, face de trás a 45° virada para o vaso, rampa para a ponta), 1 de ponta com Ø13,8, furo de Ø10.
 
-const ease = x => x < 0 ? 0 : x > 1 ? 1 : 1 - Math.pow(1 - x, 3);          // sai rápido e freia, como o aperto final
+const ease = x => x < 0 ? 0 : x > 1 ? 1 : 1 - Math.pow(1 - x, 3);
 const suave = x => x < 0 ? 0 : x > 1 ? 1 : x * x * (3 - 2 * x);
+// empurrão: anda com esforço, um pequeno tranco em cada um dos 5 anéis (sempre para a frente)
+const empurra = x => { const e = suave(x); return e + .025 * Math.sin(Math.PI * 2 * 5 * e) };
 
 export function mangueiraPrepara({ THREE, root, texto = () => {} }, M) {
-  const R = Object.assign({ d: 20.955, passo: 1.814, comp: 12 }, M.rosca || {});
-  const raioMang = M.raio ?? 9;                         // mangueira de ½″: uns 18 mm por fora
+  const E = Object.assign({ aneis: 5, passo: 4.6, rAnel: 8.25, rRaiz: 7.5, rPonta: 6.9, rFuro: 5, pescoco: 3, ponta: 1, rosca: { r: 10.9, z: 12.8 } }, M.espigao || {});
+  const L = E.pescoco + E.aneis * E.passo + E.ponta;    // 27 mm
+  const raioMang = M.raio ?? 10;                        // mangueira de ½″ esticada no espigão: uns 20 mm por fora
   const leve = !!M.leve;
   root.updateMatrixWorld(true);
-  // chão: o ponto mais baixo do coração montado
-  const caixa = new THREE.Box3().setFromObject(root).applyMatrix4(root.matrixWorld.clone().invert()), chao = caixa.min.y, topo = caixa.max.y;   // em mm, no espaço do próprio coração
+  const rootInv = root.matrixWorld.clone().invert();
+  const caixa = new THREE.Box3().setFromObject(root).applyMatrix4(rootInv), topo = caixa.max.y;
 
-  const matEngate = new THREE.MeshStandardMaterial({ color: M.corEngate || 0xf0b21a, roughness: .42, metalness: 0 });
-  const matMang = new THREE.MeshStandardMaterial({ color: M.corMangueira || 0xc21a1f, roughness: .33, metalness: 0 });
-  const matBorr = new THREE.MeshStandardMaterial({ color: 0x1d1f22, roughness: .7 });
+  const matMang = new THREE.MeshStandardMaterial({ color: M.corMangueira || 0xc21a1f, roughness: .33, metalness: 0, side: THREE.DoubleSide });
+  const matInox = new THREE.MeshStandardMaterial({ color: 0xc9ccd0, roughness: .3, metalness: 1, side: THREE.DoubleSide });
 
-  // engate fêmea: porca com estrias (onde a mão gira), depois o corpo que afina até o espigão da mangueira
-  const geoEngate = (() => {
-    const p = [], r0 = R.d / 2 + 2.6;
-    const pts = [[R.d / 2 + .4, -1], [r0, -1], [r0, 13], [r0 - 1.6, 15], [12.4, 17], [11.6, 24], [raioMang + .8, 25], [raioMang + .8, 30]];
-    for (const [r, y] of pts) p.push(new THREE.Vector2(r, y));
-    const g = new THREE.LatheGeometry(p, leve ? 24 : 40);
-    const pos = g.attributes.position, v = new THREE.Vector3();
-    for (let i = 0; i < pos.count; i++) {               // 12 estrias na porca
-      v.fromBufferAttribute(pos, i); if (v.y < -.5 || v.y > 13.5) continue;
-      const r = Math.hypot(v.x, v.z); if (r < r0 - .1) continue;
-      const k = 1 + .045 * Math.cos(Math.atan2(v.z, v.x) * 12);
-      pos.setXYZ(i, v.x * k, v.y, v.z * k);
-    }
-    g.computeVertexNormals();
-    g.rotateX(Math.PI / 2);                             // eixo do torno (Y) vira o eixo do bico (Z local)
-    return g;
-  })();
-  const geoAnel = new THREE.TorusGeometry(R.d / 2 - .6, .9, 6, leve ? 16 : 24);   // vedação de borracha dentro do engate
+  // perfil do espigão (raio, z), fechado: colar na ponta do vaso, pescoço, 5 anéis, ponta e o furo por dentro
+  const perfil = [[E.rFuro, 0], [10.7, 0], [10.7, .8], [E.rRaiz, .8], [E.rRaiz, E.pescoco]];
+  for (let k = 0; k < E.aneis; k++) {
+    const z0 = E.pescoco + k * E.passo, d = E.rAnel - E.rRaiz;
+    perfil.push([E.rAnel, z0 + d]);                     // face de trás a 45°, virada para o vaso (segura a mangueira)
+    perfil.push([E.rRaiz + .05, z0 + E.passo - .05]);   // rampa até o próximo anel (por onde a mangueira entra)
+  }
+  perfil.push([E.rPonta, L - E.ponta], [E.rPonta, L], [E.rFuro, L], [E.rFuro, 0]);
+  const geoEsp = new THREE.LatheGeometry(perfil.map(([r, z]) => new THREE.Vector2(r, z)), leve ? 28 : 48);
+  geoEsp.rotateX(Math.PI / 2);                          // eixo do torno (Y) vira o eixo do bico (Z local)
+
+  // abraçadeira: cinta de inox, a caixinha do parafuso e o parafuso sem-fim
+  const RC = raioMang + .9, HC = 8;
+  const geoCinta = new THREE.CylinderGeometry(RC, RC, HC, leve ? 32 : 56, 1, true); geoCinta.rotateX(Math.PI / 2);
+  const geoCaixa = new THREE.BoxGeometry(11, 5, HC + 1.5);
+  const geoParaf = new THREE.CylinderGeometry(2.1, 2.1, 15, 12); geoParaf.rotateZ(Math.PI / 2);
+  const geoCabeca = new THREE.CylinderGeometry(3.4, 3.4, 2.2, 6); geoCabeca.rotateZ(Math.PI / 2);
 
   const peca = n => root.getObjectByName("peca-" + n) || root;
-  const Z = new THREE.Vector3(0, 0, 1);
+  const Z = new THREE.Vector3(0, 0, 1), v = new THREE.Vector3(), m4 = new THREE.Matrix4();
+  const extras = [], apagados = [];
+
+  // apaga a rosca antiga da casca: triângulos cujos 3 vértices estão dentro do cilindro da rosca
+  function apagaRosca(pai, cR, aR) {
+    pai.traverse(o => {
+      if (!o.isMesh || !o.geometry.index || !/^casca/.test(o.parent.name)) return;
+      const g = o.geometry, p = g.attributes.position, ix = g.index; m4.multiplyMatrices(rootInv, o.matrixWorld);
+      const dentro = new Uint8Array(p.count);
+      for (let i = 0; i < p.count; i++) {
+        v.fromBufferAttribute(p, i).applyMatrix4(m4).sub(cR); const z = v.dot(aR);
+        dentro[i] = z > .4 && z < E.rosca.z && v.lengthSq() - z * z < E.rosca.r * E.rosca.r ? 1 : 0;
+      }
+      const novo = [];
+      for (let t = 0; t < ix.count; t += 3) { const a = ix.getX(t), b = ix.getX(t + 1), c = ix.getX(t + 2); if (!(dentro[a] && dentro[b] && dentro[c])) novo.push(a, b, c) }
+      if (novo.length === ix.count) return;
+      apagados.push({ g, ix });
+      g.setIndex(new THREE.BufferAttribute(p.count > 65535 ? new Uint32Array(novo) : new Uint16Array(novo), 1));
+    });
+  }
+  // material do espigão: o mesmo PETG da casca (sem os mapas de AO e espessura, que são da malha da casca)
+  function matEspigao(pai) {
+    let casca = null; pai.traverse(o => { if (!casca && o.isMesh && /^casca/.test(o.parent.name)) casca = o });
+    if (!casca) return new THREE.MeshStandardMaterial({ color: 0xcfeef2, roughness: .14, transparent: true, opacity: .6 });
+    const m = casca.material.clone(); m.aoMap = null; if ("thicknessMap" in m) m.thicknessMap = null;
+    if (m.thickness) m.thickness *= casca.matrixWorld.getMaxScaleOnAxis() / pai.matrixWorld.getMaxScaleOnAxis() * .5;
+    m.needsUpdate = true; extras.push(m); return m;
+  }
+
   const itens = (M.bicos || []).map((b, i) => {
     const pai = peca(b.peca);
-    // posição e direção do bico, do espaço do coração (root) para o espaço da peça
     const cR = new THREE.Vector3(...b.c), aR = new THREE.Vector3(...b.a).normalize();
     const toLocal = new THREE.Matrix4().copy(pai.matrixWorld).invert().multiply(root.matrixWorld);
     const c = cR.clone().applyMatrix4(toLocal), a = cR.clone().add(aR).applyMatrix4(toLocal).sub(c).normalize();
-    // caminho da mangueira (no espaço do coração): sai reto do bico, faz uma curva larga para fora e sobe, passando acima do coração
+    apagaRosca(pai, cR, aR);
+    const q = new THREE.Quaternion().setFromUnitVectors(Z, a);
+    const esp = new THREE.Mesh(geoEsp, matEspigao(pai)); esp.position.copy(c); esp.quaternion.copy(q); esp.name = "espigao-" + (i + 1);
+    pai.add(esp);
+    // caminho da mangueira (espaço do coração): reta por cima do espigão, curva larga para fora e sobe acima do coração
     const h = new THREE.Vector3(aR.x, 0, aR.z); if (h.lengthSq() < 1e-4) h.set(1, 0, 0); h.normalize();
     const lado = new THREE.Vector3(-h.z, 0, h.x).multiplyScalar(i % 2 ? 1 : -1);
-    const p0 = cR.clone().addScaledVector(aR, R.comp + 18);
-    const p1 = cR.clone().addScaledVector(aR, R.comp + 42);
+    const em = z => cR.clone().addScaledVector(aR, z);
+    const p1 = em(L + 37);
     const p2 = p1.clone().addScaledVector(h, 30); p2.y = p1.y + 22 + Math.max(0, aR.y) * 20;
     const p3 = cR.clone().addScaledVector(h, 62).addScaledVector(lado, 8); p3.y = Math.max(p2.y + 45, (p2.y + topo) * .5);
     const p4 = cR.clone().addScaledVector(h, 68).addScaledVector(lado, 16); p4.y = Math.max(p3.y + 50, topo + 40);
     const p5 = cR.clone().addScaledVector(h, 70).addScaledVector(lado, 22); p5.y = p4.y + 260;
-    const curvaR = new THREE.CatmullRomCurve3([p0, p1, p2, p3, p4, p5], false, "centripetal");
+    const curvaR = new THREE.CatmullRomCurve3([em(1), em(L * .5), em(L + 13), p1, p2, p3, p4, p5], false, "centripetal");
     const curva = new THREE.CatmullRomCurve3(curvaR.points.map(p => p.clone().applyMatrix4(toLocal)), false, "centripetal");
-    const SEG = leve ? 64 : 110, RAD = leve ? 8 : 12;
+    const SEG = leve ? 72 : 130, RAD = leve ? 10 : 16;
     const geoMang = new THREE.TubeGeometry(curva, SEG, raioMang, RAD, false);
     const mang = new THREE.Mesh(geoMang, matMang); mang.castShadow = true; mang.name = "mangueira-" + (i + 1);
     geoMang.setDrawRange(0, 0);
-    // o engate vive num grupo alinhado ao bico: z = 0 na base da rosca, z = comp na ponta
-    const eixo = new THREE.Group(); eixo.position.copy(c); eixo.quaternion.setFromUnitVectors(Z, a);
-    const engate = new THREE.Group(); eixo.add(engate);
-    const corpo = new THREE.Mesh(geoEngate, matEngate); corpo.castShadow = true; engate.add(corpo);
-    const anel = new THREE.Mesh(geoAnel, matBorr); anel.position.z = 14.2; engate.add(anel);
+    // a abraçadeira vive num grupo alinhado ao bico: z = 0 na ponta do vaso
+    const eixo = new THREE.Group(); eixo.position.copy(c); eixo.quaternion.copy(q);
+    const abr = new THREE.Group(), aro = new THREE.Group(); abr.add(aro); eixo.add(abr);
+    aro.add(new THREE.Mesh(geoCinta, matInox));
+    const caixaM = new THREE.Mesh(geoCaixa, matInox); caixaM.position.y = RC + 2.2; aro.add(caixaM);
+    const paraf = new THREE.Group(); paraf.position.y = RC + 4.6; aro.add(paraf);
+    paraf.add(new THREE.Mesh(geoParaf, matInox)); const cab = new THREE.Mesh(geoCabeca, matInox); cab.position.x = 8; paraf.add(cab);
+    abr.traverse(o => { if (o.isMesh) o.castShadow = true });
     const grupo = new THREE.Group(); grupo.name = "mangueiras-" + (i + 1); grupo.add(eixo, mang); grupo.visible = false;
     pai.add(grupo);
-    return { grupo, engate, mang, a, SEG, RAD, atraso: i * .45 };
+    return { grupo, abr, aro, paraf, mang, a, SEG, RAD, atraso: i * .45 };
   });
 
-  // tempos de cada mangueira (s): aparece, encosta na rosca, rosqueia, mangueira cresce
-  const voltas = R.comp / R.passo;                      // ~6,6 voltas para cobrir 12 mm de rosca
-  const A = .35, B = .35, C = 1.8, CRESCE = 2.4;
-  const DUR = A + B + C + .25, FIM = Math.max(...itens.map(x => x.atraso), 0) + Math.max(DUR, .2 + CRESCE);
+  // tempos (s): aparece, chega na ponta do espigão, é empurrada até o vaso, a abraçadeira desce e aperta
+  const A = .3, B = .3, C = 1.5, D = .45, F = 1.0, CRESCE = 2.4, LONGE = 44, ZC = E.pescoco + 2.5 * E.passo;   // entre o 2º e o 4º anel
+  const DUR = A + B + C + D + F, FIM = Math.max(...itens.map(x => x.atraso), 0) + Math.max(DUR, .2 + CRESCE);
   let t = 0, alvo = 0, ativo = false, postas = false, vel = 1;
 
   function pose(it, tt) {
     const x = tt - it.atraso;
     it.grupo.visible = x > 0;
     if (x <= 0) return;
-    // z do engate: começa 40 mm além da ponta, encosta na ponta (z = comp), depois avança rosqueando até z = 0
-    let z, giro = 0, s = 1;
-    if (x < A) { s = suave(x / A); z = R.comp + 40 } else if (x < A + B) { z = R.comp + 40 * (1 - suave((x - A) / B)) }
-    else { const k = ease((x - A - B) / C); z = R.comp * (1 - k); giro = k * voltas * Math.PI * 2 }
-    it.engate.position.z = z; it.engate.rotation.z = -giro; it.engate.scale.setScalar(.6 + .4 * s);
-    // a mangueira acompanha o engate e se estende até o chão (não gira: o engate gira solto na mangueira)
-    it.mang.position.copy(it.a).multiplyScalar(z);
-    const f = suave((x - .2) / CRESCE);
+    // off: quanto a boca da mangueira ainda está além do encosto (no vaso, z = 1)
+    let off, zc, aperto = 0;
+    if (x < A) off = LONGE;
+    else if (x < A + B) off = LONGE - (LONGE - L + 1) * ease((x - A) / B);
+    else off = (L - 1) * (1 - empurra((x - A - B) / C));
+    const x2 = x - A - B - C;
+    if (x2 < 0) zc = 1 + off + 26;                      // a abraçadeira vem solta na mangueira, um pouco atrás da boca
+    else { zc = 27 + (ZC - 27) * suave(x2 / D); aperto = suave((x2 - D) / F) }
+    it.mang.position.copy(it.a).multiplyScalar(off);
+    it.abr.position.z = zc;
+    const s = 1.14 - .14 * aperto; it.aro.scale.set(s, s, 1);
+    it.paraf.rotation.x = -aperto * Math.PI * 2 * 6;     // umas 6 voltas no parafuso
+    it.abr.visible = x > A * .5;
+    const f = suave((x - .1) / CRESCE);
     it.mang.geometry.setDrawRange(0, Math.floor(f * it.SEG) * it.RAD * 6);
   }
 
@@ -95,7 +138,7 @@ export function mangueiraPrepara({ THREE, root, texto = () => {} }, M) {
   return {
     get ativo() { return ativo },
     get postas() { return postas },
-    poe() { alvo = FIM; vel = 1; ativo = true; texto(`Rosqueando as mangueiras: rosca de ½″ (G ½, 14 fios por polegada)`) },
+    poe() { alvo = FIM; vel = 1; ativo = true; texto(`Empurrando as mangueiras no espigão de ½″ (5 anéis) até encostar no vaso, e apertando a abraçadeira`) },
     tira() { alvo = 0; vel = 2.2; ativo = true; texto("") },
     pula() { t = alvo; aplica(); ativo = false; postas = alvo > 0; texto("") },
     tick(dt) {
@@ -106,7 +149,10 @@ export function mangueiraPrepara({ THREE, root, texto = () => {} }, M) {
     },
     dispose() {
       for (const it of itens) { it.grupo.removeFromParent(); it.mang.geometry.dispose() }
-      geoEngate.dispose(); geoAnel.dispose(); matEngate.dispose(); matMang.dispose(); matBorr.dispose();
+      const esps = []; root.traverse(o => { if (/^espigao-/.test(o.name)) esps.push(o) }); esps.forEach(o => o.removeFromParent());
+      for (const { g, ix } of apagados) g.setIndex(ix);
+      for (const g of [geoEsp, geoCinta, geoCaixa, geoParaf, geoCabeca]) g.dispose();
+      for (const m of [matMang, matInox, ...extras]) m.dispose();
     }
   };
 }
