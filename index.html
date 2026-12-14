@@ -706,7 +706,7 @@ btnUp.onclick=()=>{rtUp=!rtUp;rtUI();if(RT&&RT.ready){RT.pt.renderScale=rtEscala
 // montagem animada das peças de impressão: cada peça entra voando, girando em torno do próprio centro, na ordem de encaixe
 let mont=null;const btnMont=$("#vmontar");
 // "Ver por dentro" (coração): uma peça sai, a câmera entra e mostra a água da bacia escoando (malha fixa animada por textura, em modelos/coracao-dentro.js)
-let dentro=null,dentroCfg=null,dentroTxt="",dentroCarga=null;const btnDentro=$("#vdentro");
+let dentro=null,dentroCfg=null,dentroTxt="",dentroCarga=null,dentroDireto=false;const btnDentro=$("#vdentro");
 // som de coração (cfg.batida): o áudio só pode nascer num toque do usuário, então o contexto é criado ali, na hora
 let som=null,somCfg=null,somQuer=true,somTipo="coracao",somCtx=null,somCarga=null;const btnSom=$("#vsom");
 // o botão passa por: coração (natural) → experimental (pancadas na casca de PETG, com eco) → desligado
@@ -834,16 +834,17 @@ function peloCamada(root){const novos=[];root.traverse(o=>{const m=o.material;if
   n.customProgramCacheKey=()=>m.customProgramCacheKey()+"|camada"+d;c.material=n;c.castShadow=false;o.parent.add(c);PELOS.push(c);mats.push(n)}}}
 function montInicia(){if(!mont)return;if(rtOn){rtOn=false;btnRT.setAttribute("aria-pressed","false");if(RT)RT.ready=false;rtUI()}fade.t=0;fade.on=true;fadeDefine(true);PS.uFade.value=0;request()}
 function montFim(){if(!mont)return;mont.t=mont.fim;mont.ativo=false;montPose(mont);info()}
+const dentroCarrega=raiz=>dentroCarga=dentroCarga||import(new URL("modelos/coracao-dentro.js",location.href).href).then(md=>md.dentroPrepara({THREE,root:raiz,camera,controls,texto:s=>{dentroTxt=s;info()}},dentroCfg));
 btnDentro.onclick=async()=>{if(!dentroCfg||!holder)return;aguaPara();
  if(dentro&&dentro.ativo){dentro.para();dentroUI();info();request();return}
  if(vp)vpSai();if(mont&&mont.ativo)montFim();setRot(false);
  if(rtOn){rtOn=false;btnRT.setAttribute("aria-pressed","false");if(RT)RT.ready=false;rtUI()}
  if(!dentro){const meu=seq,raiz=holder.children[0];btnDentro.disabled=true;dentroTxt="Abrindo o coração…";info();
-  try{dentroCarga=dentroCarga||import(new URL("modelos/coracao-dentro.js",location.href).href).then(md=>md.dentroPrepara({THREE,root:raiz,camera,controls,texto:s=>{dentroTxt=s;info()}},dentroCfg));
+  try{dentroCarrega(raiz);
    const d=await dentroCarga;if(meu!==seq){d.dispose();return}dentro=d}
   catch(e){console.warn("dentro:",e);dentroTxt="";info();btnDentro.disabled=false;return}
   btnDentro.disabled=false}
- dentro.inicia();dentroUI();request()};
+ dentro.inicia(dentroDireto);dentroDireto=false;dentroUI();request()};
 // abertura (cfg.abertura): ao abrir o modelo, as animações em sequência: 1 o coração se monta, 2 as mangueiras rosqueiam,
 // 3 a água sai (com o enquadramento de tela cheia) e desliga, 4 "Ver por dentro". Um toque ou uma tecla no visualizador interrompe o que falta.
 let abre=null;
@@ -855,11 +856,10 @@ async function aberturaInicia(meu){abre={meu};const vivo=()=>abre&&abre.meu===me
  if(mangCfg&&!(mang&&mang.postas)){await btnMang.onclick();if(!vivo()||!await abreEspera(()=>mang&&!mang.ativo,meu,20))return}
  if(!await abreEspera(()=>false,meu,.6))return;
  if(chuvaCfg){if(!(chuva&&chuva.ligada))await btnAgua.onclick();if(!vivo())return;
-  if(!await abreEspera(()=>false,meu,7.5))return;          // a água cai um tempo com o coração lá em cima
-  if(chuva&&chuva.ligada){chuva.desliga();aguaUI();request()}
-  if(!await abreEspera(()=>chuva&&!chuva.ativo,meu,15))return}
- if(!await abreEspera(()=>false,meu,.5))return;
- if(dentroCfg&&!(dentro&&dentro.ativo)){await btnDentro.onclick();if(!vivo())return;await abreEspera(()=>dentro&&!dentro.ativo,meu,60)}
+  if(dentroCfg&&holder)dentroCarrega(holder.children[0]).catch(()=>{});   // já carrega a vista de dentro enquanto a água cai
+  if(!await abreEspera(()=>false,meu,7.5))return}          // a água cai um tempo com o coração lá em cima
+ // corta direto do chuveiro jorrando para dentro da bacia, com o nível já baixando (sem o coração descer nem a câmera entrar pela abertura)
+ if(dentroCfg&&!(dentro&&dentro.ativo)){dentroDireto=true;await btnDentro.onclick();dentroDireto=false;if(!vivo())return;await abreEspera(()=>dentro&&!dentro.ativo,meu,60)}
  abre=null}
 // um toque simples (que também liga o som) não interrompe; arrastar, rolar, uma tecla ou um botão do visualizador sim
 {let px=0,py=0,dn=false;host.addEventListener("pointerdown",e=>{dn=true;px=e.clientX;py=e.clientY;if(e.target.closest&&e.target.closest("button"))aberturaPara()},{capture:true,passive:true});

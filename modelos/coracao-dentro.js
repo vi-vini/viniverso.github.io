@@ -121,9 +121,10 @@ export async function dentroPrepara(ctx, D) {
   }
   return {
     get ativo() { return S.ativo }, tempos: { T1, T2, T3, T4, T5, T6, T7 }, nivel: () => U.uNivel.value,
-    inicia() {
+    inicia(direto) {   // direto: já começa dentro, com a peça fora e a água começando a baixar (usado na abertura)
       S.A.copy(local(camera.position)); S.At.copy(local(controls.target)); S.t = 0; S.ativo = true; S.fov = camera.fov;
       controls.enabled = false; malha.visible = true; agua(0); U.uTempo.value = 0;
+      if (direto) { S.t = T3; pecaPose(1); this.tick(0) }
     },
     para() { if (S.ativo) termina() },
     tick(dt) {
