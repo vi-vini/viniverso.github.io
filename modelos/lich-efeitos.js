@@ -1,5 +1,7 @@
-// Efeitos do Lich no visualizador da loja: LEDs verdes nas órbitas, mandíbula que fala (animação ou microfone)
-// e raio-X que mostra a topologia interna (o crânio fica transparente e a mandíbula, presa ao queixo, aparece inteira).
+// Efeitos do Lich no visualizador da loja: LEDs verdes nas órbitas, mandíbula que fala (animação ou microfone),
+// raio-X que mostra a topologia interna (crânio, adereços e roupa ficam transparentes: aparece a cabeça de quem veste,
+// com a mandíbula presa ao queixo), mãos de esqueleto que abrem e fecham (cada falange gira na sua junta) e a
+// montagem em cena: cada encaixe num plano detalhe (cabeça e corpo, crânio, um chifre, o outro, mandíbula, LEDs ligam).
 // Uso: const fx = (await import("modelos/lich-efeitos.js")).default({THREE, scene, root, camera, renderer, key, leve, imersivo});
 //      a cada quadro fx.tick(dt, t); ao trocar de modelo fx.dispose().
 // As medidas estão em metros, no espaço do GLB (Y para cima, frente para +Z), tiradas dos STL originais.
@@ -14,8 +16,32 @@ export const P = {
   abre: 0.25,          // abertura máxima da fala, em radianos (~14°): o quanto o queixo de quem veste move a peça
   ciclo: { max: 0.314, periodo: 2.6 },   // "Abrir e fechar": desce até 18° e sobe, sem parar (fecha em 0°; até 28° não toca o crânio)
   // no raio-X estas peças ficam transparentes; a mandíbula continua sólida
-  fantasma: ["cranio", "aderecos"],
+  fantasma: ["cranio", "aderecos", "roupa"],
+  maos: { periodo: 2.8, atraso: 0.32 },   // abrir e fechar: ciclo e atraso de um dedo para o outro (rad de fase)
 };
+
+// ---------- montagem em cena: planos (câmera e alvo em metros do GLB), peças que entram e legenda ----------
+// e: [nome, início no plano (s), duração (s), deslocamento de partida [x,y,z], giro de partida [eixo x,y,z, graus], tipo]
+const PLANOS = [
+  { d: 2.6, leg: "Cabeça de quem veste", cam: [[0.62, 0.30, 0.80], [0.46, 0.24, 0.62]], alvo: [[0.0, 0.12, -0.05], [0.0, 0.14, -0.05]],
+    e: [["cabeca", 0.2, 1.6, [0, -0.32, 0], null]] },
+  { d: 2.8, leg: "Roupa e braços", cam: [[-1.7, 0.15, 2.7], [-0.95, 0.05, 3.0]], alvo: [[0, -0.6, 0], [0, -0.5, 0]],
+    e: [["roupa", 0.1, 1.5, [0, 0.75, 0], null], ["braco-direito", 0.9, 1.3, [-0.45, -0.3, 0.1], [0, 0, 1, -40]], ["braco-esquerdo", 1.1, 1.3, [0.45, -0.3, 0.1], [0, 0, 1, 40]]] },
+  { d: 2.7, leg: "O crânio encaixa no rosto", cam: [[0.36, 0.27, 0.64], [0.27, 0.23, 0.56]], alvo: [[0.02, 0.17, 0.04], [0.02, 0.17, 0.03]],
+    e: [["cranio", 0.25, 1.7, [0, 0.03, 0.42], [1, 0, 0, -10], "encaixe"]] },
+  { d: 2.4, leg: "Chifre", cam: [[0.50, 0.46, 0.46], [0.42, 0.40, 0.52]], alvo: [[0.13, 0.25, -0.03], [0.12, 0.24, -0.02]],
+    e: [["chifre", 0.2, 1.5, [0.30, 0.10, 0.04], [0, 1, 0, 25], "encaixe"]] },
+  { d: 2.4, leg: "Chifre quebrado", cam: [[-0.50, 0.44, 0.46], [-0.42, 0.38, 0.52]], alvo: [[-0.10, 0.23, -0.01], [-0.10, 0.23, 0.0]],
+    e: [["chifre-quebrado", 0.2, 1.5, [-0.30, 0.10, 0.04], [0, 1, 0, -25], "encaixe"]] },
+  { d: 2.9, leg: "Mandíbula na dobradiça, presa ao queixo", cam: [[0.46, 0.05, 0.40], [0.38, 0.08, 0.44]], alvo: [[0.03, 0.10, 0.01], [0.02, 0.11, 0.02]],
+    e: [["mandibula", 0.2, 1.9, [0, -0.07, 0.03], "dobradica", "encaixe"]] },
+  { d: 3.0, leg: "LEDs ligam", cam: [[0.0, 0.175, 0.36], [0.0, 0.17, 0.25]], alvo: [[0.006, 0.163, 0.04], [0.006, 0.163, 0.04]], e: [], leds: 0.5 },
+  { d: 2.6, leg: "Coroa e prendedor", cam: [[0.34, 0.66, 0.58], [0.20, 0.60, 0.64]], alvo: [[0.01, 0.31, -0.02], [0.01, 0.31, -0.02]],
+    e: [["coroa", 0.15, 1.5, [0, 0.30, 0], [0, 1, 0, 70], "encaixe"], ["prendedor", 1.1, 1.0, [0, 0.02, -0.14], null, "encaixe"]] },
+  { d: 2.5, leg: "Colar e caracol", cam: [[-0.40, 0.06, 0.80], [-0.24, 0.04, 0.86]], alvo: [[0.02, 0.0, 0.03], [0.02, 0.0, 0.03]],
+    e: [["colar", 0.1, 1.4, [0, 0.2, 0.05], [1, 0, 0, 25], "encaixe"], ["caracol", 1.0, 0.9, [0, 0, 0], null, "cresce"]] },
+  { d: 3.2, leg: "Lich", cam: [[1.0, 0.35, 2.2], null], alvo: [[0, -0.4, 0], null], e: [], maos: true },
+];
 
 const VS_FANT = /* glsl */ `
 varying vec3 vN; varying vec3 vV;
@@ -100,6 +126,18 @@ export default function criar({ THREE, scene, root, camera, renderer, key, leve,
     return Math.max(0, Math.min(1, (rms - mic.piso * 1.6) / (mic.pico - mic.piso * 1.6)));
   }
 
+  // ---------- mãos: as juntas vêm do GLB (extras.junta: base, abertura e flexão aberta/fechada, ordem do dedo) ----------
+  const juntas = []; root.traverse(o => { const j = o.userData && o.userData.junta; if (j) juntas.push({ o, j, q0: o.quaternion.clone() }); });
+  const qa = new THREE.Quaternion(), qb = new THREE.Quaternion(), EZ = new THREE.Vector3(0, 0, 1), EX = new THREE.Vector3(1, 0, 0), D2R = Math.PI / 180;
+  let maosOn = juntas.length > 0, tMaos = 0, fechaMaos = 0;
+  function poseMaos(c) {   // c: 0 aberta .. 1 fechada (número ou função do dedo)
+    for (const { o, j } of juntas) {
+      const x = typeof c === "function" ? c(j.ordem) : c;
+      o.quaternion.fromArray(j.base).multiply(qa.setFromAxisAngle(EZ, (j.abd[0] + (j.abd[1] - j.abd[0]) * x) * D2R))
+        .multiply(qb.setFromAxisAngle(EX, (j.flex[0] + (j.flex[1] - j.flex[0]) * x) * D2R));
+    }
+  }
+
   // ---------- raio-X ----------
   let raiox = false; const guardados = new Map();
   const matFant = new THREE.ShaderMaterial({ vertexShader: VS_FANT, fragmentShader: FS_FANT, transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending,
@@ -110,6 +148,7 @@ export default function criar({ THREE, scene, root, camera, renderer, key, leve,
       const o = root.getObjectByName(n); if (!o) continue;
       o.traverse(m => {
         if (!m.isMesh || m.parent === grupo || m === grupo) return;
+        if (m.material && m.material.alphaTest > 0) { m.visible = !on; return; }   // pele solta (cards com alfa): some no raio-X
         // com "Ver normais" ligado o material da tela é a cópia de normais e o original fica em userData.matOrig: troca lá
         const u = m.userData, temN = !!u.matOrig;
         if (on) { if (!guardados.has(m)) guardados.set(m, temN ? u.matOrig : m.material); if (temN) u.matOrig = matFant; else m.material = matFant; m.castShadow = false; }
@@ -125,7 +164,7 @@ export default function criar({ THREE, scene, root, camera, renderer, key, leve,
     const b = document.createElement("button"); b.type = "button"; b.textContent = texto; b.setAttribute("aria-pressed", "false"); b.dataset.lich = "1";
     b.addEventListener("click", fn); if (barra) barra.insertBefore(b, antesDe || null); botoes.push(b); return b;
   }
-  let bAbre = null, bFala = null, bMic = null, bRx = null;
+  let bAbre = null, bFala = null, bMic = null, bRx = null, bMaos = null;
   const falaUI = () => { if (bAbre) bAbre.setAttribute("aria-pressed", String(abrindo)); if (bFala) bFala.setAttribute("aria-pressed", String(falando)); if (bMic) { bMic.setAttribute("aria-pressed", String(!!mic)); } };
   if (barra) {
     bAbre = botao("Abrir e fechar", () => { if (mic) { micDesliga(); bMic.textContent = "Falar no microfone"; } abrindo = !abrindo; tAbre = 0; if (abrindo) falando = false; falaUI(); });
@@ -138,14 +177,109 @@ export default function criar({ THREE, scene, root, camera, renderer, key, leve,
       bMic.disabled = false; falaUI();
     });
     bRx = botao("Raio-X", () => { raioxAplica(!raiox); bRx.setAttribute("aria-pressed", String(raiox)); });
+    if (juntas.length) { bMaos = botao("Abrir e fechar as mãos", () => { maosOn = !maosOn; bMaos.setAttribute("aria-pressed", String(maosOn)); }); bMaos.setAttribute("aria-pressed", String(maosOn)); }
   }
   // montar e ver peças assumem as peças: a fala para e a mandíbula volta ao lugar
   const pararTudo = () => { falando = false; abrindo = false; if (mic) { micDesliga(); if (bMic) bMic.textContent = "Falar no microfone"; } ang = alvo = 0; if (mand && ultP) { mand.position.copy(p0); mand.quaternion.copy(q0); } ultP = ultQ = null; falaUI(); };
-  const outros = ["#vmontar", "#vpecas"].map(s => document.querySelector(s)).filter(Boolean);
+  const outros = ["#vpecas"].map(s => document.querySelector(s)).filter(Boolean);
   outros.forEach(b => b.addEventListener("click", pararTudo));
 
+  // ---------- montagem em cena ----------
+  const holderEl = renderer.domElement.parentElement;
+  let cine = null;
+  const _v1 = new THREE.Vector3(), _v2 = new THREE.Vector3(), _q1 = new THREE.Quaternion();
+  const eoC = x => 1 - Math.pow(1 - x, 3), eio = x => x < .5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2;
+  const eoBack = x => { const c1 = 1.25, c3 = c1 + 1; return 1 + c3 * Math.pow(x - 1, 3) + c1 * Math.pow(x - 1, 2); };
+  function camW(a, out) { return root.localToWorld(out.set(a[0], a[1], a[2])); }
+  function overlay() {
+    const o = document.createElement("div"); o.className = "lich-cine";
+    o.style.cssText = "position:absolute;inset:0;pointer-events:none;z-index:3;overflow:hidden";
+    const barra1 = document.createElement("div"), barra2 = document.createElement("div"), leg = document.createElement("div");
+    for (const b of [barra1, barra2]) b.style.cssText = "position:absolute;left:0;right:0;height:0;background:#000;transition:height .6s ease";
+    barra1.style.top = "0"; barra2.style.bottom = "0";
+    leg.style.cssText = "position:absolute;left:0;right:0;bottom:11%;text-align:center;color:#f2f2ea;font:600 clamp(13px,2.1vw,20px)/1.2 system-ui,sans-serif;letter-spacing:.04em;text-shadow:0 1px 6px #000;opacity:0;transition:opacity .35s";
+    o.append(barra1, barra2, leg);
+    if (getComputedStyle(holderEl).position === "static") holderEl.style.position = "relative";
+    holderEl.appendChild(o); requestAnimationFrame(() => { barra1.style.height = barra2.style.height = "9%"; });
+    return { o, barra1, barra2, leg };
+  }
+  function cineInicia() {
+    if (imersivo || !root) return;
+    if (cine) cineFim(true);
+    pararTudo(); if (raiox) { raioxAplica(false); if (bRx) bRx.setAttribute("aria-pressed", "false"); }
+    const pecas = new Map(); let t = 0; const planos = [];
+    for (const p of PLANOS) {
+      const pl = Object.assign({ t0: t }, p); planos.push(pl);
+      for (const [nome, ini, dur, off, giro, tipo] of p.e) {
+        const o = root.getObjectByName(nome); if (!o) continue;
+        pecas.set(o, { o, t0: t + ini, dur, off: new THREE.Vector3(...off), giro, tipo, p0: o.position.clone(), q0: o.quaternion.clone(), s0: o.scale.clone(), snap: false });
+      }
+      t += p.d;
+    }
+    for (const pc of pecas.values()) pc.o.visible = false;
+    const ov = barra ? overlay() : null;
+    let bPula = null;
+    if (barra) { bPula = document.createElement("button"); bPula.type = "button"; bPula.textContent = "Pular montagem"; bPula.dataset.lich = "1"; bPula.addEventListener("click", () => cineFim(true)); barra.insertBefore(bPula, barra.firstChild); }
+    cine = { t: 0, fim: t, planos, pecas, ov, bPula, cam0: camera.position.clone(), q0: camera.quaternion.clone(), leds: 0, ledT0: null, treme: 0, legAtual: null };
+    maosT = 0;
+  }
+  function cinePose(c, dt) {
+    const T = c.t;
+    for (const pc of c.pecas.values()) {
+      const x = Math.min(1, Math.max(0, (T - pc.t0) / pc.dur)); const o = pc.o;
+      o.visible = T >= pc.t0;
+      if (pc.tipo === "cresce") { o.scale.copy(pc.s0).multiplyScalar(Math.max(1e-3, eoBack(x))); continue; }
+      if (pc.giro === "dobradica") {   // a mandíbula sobe girando na dobradiça e encosta nos côndilos
+        const a = (1 - eoC(x)) * 0.62; qR.setFromAxisAngle(eixo, a);
+        o.position.copy(pc.p0).sub(piv).applyQuaternion(qR).add(piv).addScaledVector(pc.off, Math.pow(1 - x, 2)); o.quaternion.copy(qR).multiply(pc.q0);
+      } else {
+        const e = pc.tipo === "encaixe" ? eoBack(x) : eoC(x);
+        o.position.copy(pc.p0).addScaledVector(pc.off, 1 - e);
+        if (pc.giro) { _q1.setFromAxisAngle(_v1.set(pc.giro[0], pc.giro[1], pc.giro[2]).normalize(), pc.giro[3] * D2R * (1 - e)); o.quaternion.copy(_q1).multiply(pc.q0); }
+      }
+      if (pc.tipo === "encaixe" && !pc.snap && x >= .72) { pc.snap = true; c.treme = .22; }   // o clique do encaixe: tremidinha
+    }
+    // câmera: dentro de cada plano, um movimento lento; entre planos, corte seco (o último volta para a câmera do usuário)
+    const i = c.planos.findIndex(p => T < p.t0 + p.d); const p = c.planos[i < 0 ? c.planos.length - 1 : i];
+    const u = Math.min(1, (T - p.t0) / p.d), e = eio(u);
+    if (p.cam[1]) { camW(p.cam[0], _v1); camW(p.cam[1], _v2); camera.position.lerpVectors(_v1, _v2, e); camW(p.alvo[0], _v1); camW(p.alvo[1], _v2); _v1.lerp(_v2, e); camera.lookAt(_v1); }
+    else {   // último plano: sai do plano aberto e encontra a câmera de antes da montagem
+      camW(p.cam[0], _v1); camera.position.lerpVectors(_v1, c.cam0, e);
+      const m = new THREE.Matrix4().lookAt(_v1, camW(p.alvo[0], _v2), camera.up); _q1.setFromRotationMatrix(m); camera.quaternion.slerpQuaternions(_q1, c.q0, e);
+    }
+    if (c.treme > 0) { c.treme -= dt; const a = c.treme * 0.012 * k; camera.position.x += (Math.random() - .5) * a; camera.position.y += (Math.random() - .5) * a; }
+    camera.updateMatrixWorld();
+    if (c.ov && c.legAtual !== p.leg) { c.legAtual = p.leg; const L = c.ov.leg; L.style.opacity = "0"; setTimeout(() => { if (cine === c) { L.textContent = p.leg; L.style.opacity = "1"; } }, 180); }
+    // LEDs: apagados até o plano deles; acendem piscando
+    const pl = c.planos.find(q => q.leds != null);
+    c.leds = pl ? (T < pl.t0 + pl.leds ? 0 : liga(T - pl.t0 - pl.leds)) : 1;
+    c.maos = !!(p.maos);
+  }
+  function liga(t) {   // curva de ligar: piscadas curtas e depois firme
+    if (t > 1.1) return 1;
+    const pisca = [[0, .05], [.12, .18], [.3, .34], [.42, .52]]; let v = .0;
+    for (const [a, b] of pisca) if (t >= a && t < b) v = .85;
+    return t > .55 ? Math.min(1, .3 + (t - .55) * 1.4) : v;
+  }
+  function cineFim(pular) {
+    const c = cine; if (!c) return; cine = null;
+    for (const pc of c.pecas.values()) { pc.o.visible = true; pc.o.position.copy(pc.p0); pc.o.quaternion.copy(pc.q0); pc.o.scale.copy(pc.s0); }
+    if (pular) { camera.position.copy(c.cam0); camera.quaternion.copy(c.q0); camera.updateMatrixWorld(); }
+    if (c.ov) { c.ov.barra1.style.height = c.ov.barra2.style.height = "0"; c.ov.leg.style.opacity = "0"; setTimeout(() => c.ov.o.remove(), 700); }
+    if (c.bPula) c.bPula.remove();
+  }
+  const bMont = document.querySelector("#vmontar");
+  const montaCine = e => { e.stopImmediatePropagation(); e.preventDefault(); cineInicia(); };
+  if (bMont && !imersivo) bMont.addEventListener("click", montaCine, true);
+  let jaViu = false; try { jaViu = sessionStorage.getItem("lich-montagem") === "1"; sessionStorage.setItem("lich-montagem", "1"); } catch (e) { }
+  if (!imersivo && barra && !jaViu && !/[?&]semmontagem/.test(location.search)) setTimeout(() => { if (!cine && root.parent) cineInicia(); }, 350);
+  let maosT = 0;
+  if (/[?&]teste/.test(location.search)) window.__lich = { vai(t) { if (cine) cine.t = t; }, emCena: () => !!cine, tempo: () => cine && cine.t, fim: () => cine && cine.fim, monta: () => cineInicia() };
+
   let tAuto = 3;   // imersivo: fala sozinho por alguns segundos, de tempos em tempos
+  let ledNivel = 1, ledAntes = true, ledT = 9;
   function tick(dt, t) {
+    if (cine) { cine.t += dt; cinePose(cine, dt); if (cine.t >= cine.fim) cineFim(false); }
     // a mandíbula foi movida por outro (montagem, ver peças): para a fala e não mexe mais nela
     if (mand && ultP && (!mand.position.equals(ultP) || !mand.quaternion.equals(ultQ))) { falando = false; abrindo = false; if (mic) micDesliga(); ultP = ultQ = null; ang = alvo = 0; falaUI(); if (bMic) bMic.textContent = "Falar no microfone"; }
     if (imersivo) { tAuto -= dt; if (tAuto <= 0) { falando = !falando; tAuto = falando ? 2.2 + Math.random() * 1.6 : 6 + Math.random() * 6; palavra = 0; } }
@@ -158,18 +292,34 @@ export default function criar({ THREE, scene, root, camera, renderer, key, leve,
     }
     if (mand && (ang !== antes || ultP)) poseMand(ang);
     if (ang === 0 && ultP && !falando && !abrindo && !mic) ultP = ultQ = null;   // de volta ao lugar: solta a peça
-    // LEDs: tremulam de leve e acendem mais com a voz
+    // mãos: abrem e fecham, um dedo atrás do outro
+    if (juntas.length) {
+      const anda = cine ? cine.maos : maosOn;
+      if (anda) { maosT += dt; const w = 2 * Math.PI * maosT / P.maos.periodo; poseMaos(ord => .5 - .5 * Math.cos(w - ord * P.maos.atraso)); fechaMaos = 1; }
+      else if (fechaMaos) { poseMaos(0); fechaMaos = 0; maosT = 0; }
+    }
+    // LEDs: só acendem com a mandíbula no lugar (montagem e "ver peças"); ao acender, piscam; tremulam e acendem mais com a voz
+    let on;
+    if (cine) on = cine.leds;
+    else {
+      const montado = !!(cran && cran.visible && mand && mand.visible && Math.abs(mand.scale.x / (mand.userData._s0 || (mand.userData._s0 = mand.scale.x)) - 1) < 1e-3);
+      if (montado && !ledAntes) ledT = 0; ledAntes = montado; ledT += dt;
+      on = montado ? liga(ledT) : 0;
+    }
+    ledNivel = on;
     const voz = Math.min(1, ang / P.abre);
     const fl = .92 + .05 * Math.sin(t * 13.1) + .03 * Math.sin(t * 31.7 + 1.3);
     for (const l of leds) {
-      const f = fl * (1 + .9 * voz);
+      l.spr.visible = l.luz.visible = ledNivel > .01;
+      const f = fl * (1 + .9 * voz) * ledNivel;
       l.luz.intensity = P.luz.forca * k * k * f;
-      l.matNuc.color.copy(cor).multiplyScalar(6 * f);
+      l.matNuc.color.copy(cor).multiplyScalar(Math.max(.05, 6 * f));
       l.spr.scale.setScalar(0.03 * (.9 + .35 * voz));
     }
   }
 
   function dispose() {
+    cineFim(true); if (bMont) bMont.removeEventListener("click", montaCine, true); poseMaos(0);
     pararTudo(); micDesliga(); raioxAplica(false);
     outros.forEach(b => b.removeEventListener("click", pararTudo));
     botoes.forEach(b => b.remove());
@@ -178,5 +328,5 @@ export default function criar({ THREE, scene, root, camera, renderer, key, leve,
     leds.forEach(l => { l.matNuc.dispose(); l.spr.material.dispose(); });
   }
 
-  return { grupo, tick, dispose, ocultar(on) { grupo.visible = !on; } };
+  return { grupo, tick, dispose, ocultar(on) { grupo.visible = !on; }, montagem: cineInicia, emCena: () => !!cine };
 }

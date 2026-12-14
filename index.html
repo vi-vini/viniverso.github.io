@@ -383,10 +383,11 @@ $("#msg").onsubmit=e=>{e.preventDefault();window.open(`https://wa.me/${WA}?text=
 /* MODELS: um item por modelo 3D. glb = arquivo .glb publicado junto da página. Aqui ele leva o sufixo .wasm só porque a hospedagem de artefatos não serve .glb; num domínio próprio use .glb puro. Prefira arquivos comprimidos com meshopt. */
 const MODELS={
 "escultura-cav":{titulo:"Escultura anatômica",sub:"Modelo digital · polipintura do ZBrush",zoom:.86,glb:"modelos/escultura-cav.glb.wasm",leve:"modelos/escultura-cav-leve.glb.wasm",rt:true,pos:true,tom:"aces",sombra:true,bloom:[.15,.3,1.6],escalaImersa:1.95,camera:{az:-14,el:8,zoom:.86,mira:.50}},
-"lich":{titulo:"Lich",pintura:true,sub:"Máscara de cosplay · LEDs nas órbitas · mandíbula que fala · dá para pintar",zoom:.9,glb:"modelos/lich.glb",leve:"modelos/lich-leve.glb",efeitos:"modelos/lich-efeitos.js",pos:true,tom:"aces",sombra:true,bloom:[.6,.35,1.6],ambiente:.5,exposicao:.95,luzChave:.8,escalaImersa:1.7,camera:{az:-20,el:6,zoom:.92,mira:.52},
+"lich":{titulo:"Lich",pintura:true,sub:"Cosplay inteiro · LEDs nas órbitas · mandíbula que fala · mãos de esqueleto · dá para pintar",zoom:.95,glb:"modelos/lich.glb",leve:"modelos/lich-leve.glb",efeitos:"modelos/lich-efeitos.js",pos:true,tom:"aces",sombra:true,bloom:[.6,.35,1.6],ambiente:.5,exposicao:.95,luzChave:.8,escalaImersa:1.88,camera:{az:0,el:3,zoom:.95,mira:.5},   // de frente, ocupando ~90% da tela
  alternar:{peca:"aderecos",rotulo:"adereços"},   // chifres, coroa, prendedor, colar e caracol ficam num grupo só; o botão mostra o crânio sozinho
- montagem:{grupos:true,passo:.55,dur:1.1,alcance:.34,altura:.22,incremento:.02,ordem:["cranio","mandibula","coroa","prendedor","chifre","chifre-quebrado","colar","caracol"],
-  nomes:{"cranio":"crânio com os LEDs","mandibula":"mandíbula presa ao queixo","coroa":"coroa","prendedor":"prendedor da coroa","chifre":"chifre","chifre-quebrado":"chifre quebrado","colar":"colar com as gemas","caracol":"caracol"}}},
+ // "Montar de novo" toca a montagem em cena do modelos/lich-efeitos.js (cada encaixe num plano detalhe); esta ordem vale para "Ver peças"
+ montagem:{grupos:true,passo:.55,dur:1.1,alcance:.34,altura:.22,incremento:.02,ordem:["cabeca","roupa","bracos","cranio","chifre","chifre-quebrado","mandibula","coroa","prendedor","colar","caracol"],
+  nomes:{"cabeca":"cabeça de quem veste (manequim até chegar o scan)","roupa":"roupa: capuz, capa, túnica e saia","bracos":"braços e mãos de esqueleto na luva","cranio":"crânio com os LEDs","mandibula":"mandíbula presa ao queixo","coroa":"coroa","prendedor":"prendedor da coroa","chifre":"chifre","chifre-quebrado":"chifre quebrado","colar":"colar com as gemas","caracol":"caracol"}}},
 "clara-camarao":{titulo:"Clara Camarão",sub:"10 peças de impressão · PLA vermelho acetinado",glb:"modelos/clara-camarao.glb",material:"pla-vermelho",rt:true,escalaImersa:1.9,
  montagem:{passo:.60,dur:1.15,alcance:.30,altura:.21,incremento:.018,
   ordem:["pe-clara","BOLA-PE","saia","pernbola-a","BOLA-TRONCO","tronco","BOLA-BRACO1","braco-direito","BOLA-BRACO","mao-esquerda"],
@@ -971,7 +972,7 @@ function ptBlit(tex,dst){const Q=ptQuad();Q.copia.uniforms.src.value=tex;ptPasse
 function ptLimpa(){PT.grupos.forEach(g=>{["rt","tmp","ilha","cav"].forEach(k=>g[k]&&g[k].dispose())});PT.hist.forEach(h=>h.forEach(r=>r.dispose()));PT.grupos=[];PT.hist=[];btnPint.hidden=true;pintFecha()}
 function ptPrepara(root,cfg){ptLimpa();PT.cfg=cfg;if(!cfg.pintura)return;PT.id=txId;
  const por=new Map(),base=IOS||weak?2048:4096;
- root.traverse(o=>{if(!o.isMesh||o.isSkinnedMesh||!o.geometry.attributes.uv)return;const m=o.material;if(Array.isArray(m)||!m.map)return;let g=por.get(m);if(!g){g={m,meshes:[]};por.set(m,g)}g.meshes.push(o)});
+ root.traverse(o=>{if(!o.isMesh||o.isSkinnedMesh||!o.geometry.attributes.uv)return;const m=o.material;if(Array.isArray(m)||!m.map||(m.userData&&m.userData.semPintura))return;let g=por.get(m);if(!g){g={m,meshes:[]};por.set(m,g)}g.meshes.push(o)});
  PT.grupos=[...por.values()];PT.grupos.forEach((g,i)=>{g.n=i===0?base:2048;g.chave=(g.m.name||("g"+i)).replace(/[^\w-]+/g,"-");
   g.rt=ptRT(g.n);g.tmp=ptRT(g.n);g.ilha=ptRT(g.n);g.cav=ptRT(g.n);
   const U={pintura:{value:g.rt.texture},temPintura:{value:1},mascara:{value:g.cav.texture},verMasc:{value:0},invMasc:{value:0}};g.U=U;
