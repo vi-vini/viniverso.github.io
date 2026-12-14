@@ -16,31 +16,44 @@ export const P = {
   abre: 0.25,          // abertura máxima da fala, em radianos (~14°): o quanto o queixo de quem veste move a peça
   ciclo: { max: 0.314, periodo: 2.6 },   // "Abrir e fechar": desce até 18° e sobe, sem parar (fecha em 0°; até 28° não toca o crânio)
   // no raio-X estas peças ficam transparentes; a mandíbula continua sólida
-  fantasma: ["cranio", "aderecos", "roupa"],
+  fantasma: ["cranio", "aderecos", "roupa"],   // roupa: quando voltar a existir no GLB
   maos: { periodo: 2.8, atraso: 0.32 },   // abrir e fechar: ciclo e atraso de um dedo para o outro (rad de fase)
 };
 
-// ---------- montagem em cena: planos (câmera e alvo em metros do GLB), peças que entram e legenda ----------
-// e: [nome, início no plano (s), duração (s), deslocamento de partida [x,y,z], giro de partida [eixo x,y,z, graus], tipo]
-const PLANOS = [
-  { d: 2.6, leg: "Cabeça de quem veste", cam: [[0.62, 0.30, 0.80], [0.46, 0.24, 0.62]], alvo: [[0.0, 0.12, -0.05], [0.0, 0.14, -0.05]],
-    e: [["cabeca", 0.2, 1.6, [0, -0.32, 0], null]] },
-  { d: 2.8, leg: "Roupa e braços", cam: [[-1.7, 0.15, 2.7], [-0.95, 0.05, 3.0]], alvo: [[0, -0.6, 0], [0, -0.5, 0]],
-    e: [["roupa", 0.1, 1.5, [0, 0.75, 0], null], ["braco-direito", 0.9, 1.3, [-0.45, -0.3, 0.1], [0, 0, 1, -40]], ["braco-esquerdo", 1.1, 1.3, [0.45, -0.3, 0.1], [0, 0, 1, 40]]] },
-  { d: 2.7, leg: "O crânio encaixa no rosto", cam: [[0.36, 0.27, 0.64], [0.27, 0.23, 0.56]], alvo: [[0.02, 0.17, 0.04], [0.02, 0.17, 0.03]],
-    e: [["cranio", 0.25, 1.7, [0, 0.03, 0.42], [1, 0, 0, -10], "encaixe"]] },
-  { d: 2.4, leg: "Chifre", cam: [[0.50, 0.46, 0.46], [0.42, 0.40, 0.52]], alvo: [[0.13, 0.25, -0.03], [0.12, 0.24, -0.02]],
-    e: [["chifre", 0.2, 1.5, [0.30, 0.10, 0.04], [0, 1, 0, 25], "encaixe"]] },
-  { d: 2.4, leg: "Chifre quebrado", cam: [[-0.50, 0.44, 0.46], [-0.42, 0.38, 0.52]], alvo: [[-0.10, 0.23, -0.01], [-0.10, 0.23, 0.0]],
-    e: [["chifre-quebrado", 0.2, 1.5, [-0.30, 0.10, 0.04], [0, 1, 0, -25], "encaixe"]] },
-  { d: 2.9, leg: "Mandíbula na dobradiça, presa ao queixo", cam: [[0.46, 0.05, 0.40], [0.38, 0.08, 0.44]], alvo: [[0.03, 0.10, 0.01], [0.02, 0.11, 0.02]],
-    e: [["mandibula", 0.2, 1.9, [0, -0.07, 0.03], "dobradica", "encaixe"]] },
-  { d: 3.0, leg: "LEDs ligam", cam: [[0.0, 0.175, 0.36], [0.0, 0.17, 0.25]], alvo: [[0.006, 0.163, 0.04], [0.006, 0.163, 0.04]], e: [], leds: 0.5 },
-  { d: 2.6, leg: "Coroa e prendedor", cam: [[0.34, 0.66, 0.58], [0.20, 0.60, 0.64]], alvo: [[0.01, 0.31, -0.02], [0.01, 0.31, -0.02]],
-    e: [["coroa", 0.15, 1.5, [0, 0.30, 0], [0, 1, 0, 70], "encaixe"], ["prendedor", 1.1, 1.0, [0, 0.02, -0.14], null, "encaixe"]] },
-  { d: 2.5, leg: "Colar e caracol", cam: [[-0.40, 0.06, 0.80], [-0.24, 0.04, 0.86]], alvo: [[0.02, 0.0, 0.03], [0.02, 0.0, 0.03]],
-    e: [["colar", 0.1, 1.4, [0, 0.2, 0.05], [1, 0, 0, 25], "encaixe"], ["caracol", 1.0, 0.9, [0, 0, 0], null, "cresce"]] },
-  { d: 3.2, leg: "Lich", cam: [[1.0, 0.35, 2.2], null], alvo: [[0, -0.4, 0], null], e: [], maos: true },
+// ---------- montagem em cena ----------
+// Cada encaixe anda em linha reta pela direção de encaixe medida nas malhas e para exatamente no lugar (sem quique).
+// Direções (metros do GLB): chifre = normal do apoio no crânio; coroa desce; prendedor entra pelo eixo do pino, por trás;
+// crânio vem de frente até o rosto do scan; mandíbula sobe aberta até os côndilos e fecha girando na dobradiça.
+const DIR = {
+  cranio: [0, 0, 0.30], chifre: [0.93 * .2, -0.044 * .2, 0.364 * .2], "chifre-quebrado": [-0.92 * .2, -0.055 * .2, 0.389 * .2],
+  coroa: [0, 0.17, 0], prendedor: [0.042 * .06, 0.139 * .06, -0.989 * .06],
+};
+const QUEIXO = [0.0133, 0.0877, 0.0146];   // onde o queixo do scan encosta na mandíbula
+// e: [peça, início no plano (s), duração (s), tipo]  tipos: "reto" (desliza pela DIR), "dobradica", "maos"
+// fx: efeitos do plano: scan (o scan surge), pint (pintura aparece), pele (cards crescem), eixo (eixo da dobradiça),
+//     fantasma (mandíbula transparente), leds (acendem), maos (abrem e fecham)
+const PASSO = [
+  { d: 4.6, leg: "Scan 3D do rosto do cliente", cam: [[0.46, 0.26, 0.56], [0.10, 0.21, 0.70]], alvo: [[0, 0.15, -0.04], [0, 0.15, -0.04]], fx: { scan: [0.2, 1.4] } },
+  { d: 3.6, leg: "Crânio impresso, sem pintura, encaixando no rosto", cam: [[0.44, 0.22, 0.48], [0.36, 0.21, 0.55]], alvo: [[0.01, 0.17, 0.0], [0.01, 0.17, 0.01]], e: [["cranio", 0.3, 2.6, "reto"]] },
+  { d: 4.8, leg: "Mandíbula: o eixo de rotação passa pelos dois côndilos", cam: [[0.34, 0.17, 0.12], [0.29, 0.16, 0.17]], alvo: [[0.06, 0.13, -0.02], [0.05, 0.13, -0.02]], e: [["mandibula", 0.6, 3.6, "dobradica"]], fx: { eixo: [0.1, 99] } },
+  { d: 3.6, leg: "O queixo do scan apoia na mandíbula", cam: [[-0.26, 0.03, 0.30], [-0.21, 0.04, 0.33]], alvo: [QUEIXO, QUEIXO], fx: { fantasma: [0.2, 3.2], eixo: [0, 2.8] } },
+  { d: 2.8, leg: "Chifre", cam: [[0.42, 0.40, 0.42], [0.35, 0.36, 0.47]], alvo: [[0.12, 0.25, -0.03], [0.11, 0.24, -0.02]], e: [["chifre", 0.3, 2.0, "reto"]] },
+  { d: 2.8, leg: "Chifre quebrado", cam: [[-0.42, 0.38, 0.42], [-0.35, 0.34, 0.47]], alvo: [[-0.10, 0.23, -0.01], [-0.10, 0.23, 0.0]], e: [["chifre-quebrado", 0.3, 2.0, "reto"]] },
+  { d: 3.2, leg: "Coroa e prendedor", cam: [[0.30, 0.56, 0.50], [0.20, 0.52, 0.55]], alvo: [[0.01, 0.31, -0.02], [0.01, 0.31, -0.02]], e: [["coroa", 0.2, 1.6, "reto"], ["prendedor", 1.9, 1.1, "reto"]] },
+  { d: 4.2, leg: "Pintura", cam: [[0.0, 0.21, 0.66], [0.07, 0.19, 0.56]], alvo: [[0.008, 0.18, 0.0], [0.008, 0.18, 0.0]], fx: { pint: [0.3, 3.4] } },
+  { d: 2.8, leg: "Pele solta (cards)", cam: [[0.19, 0.11, 0.34], [0.15, 0.10, 0.31]], alvo: [[0.01, 0.09, 0.05], [0.01, 0.09, 0.05]], fx: { pele: [0.2, 2.0] } },
+  { d: 2.6, leg: "LEDs", cam: [[0.0, 0.175, 0.36], [0.0, 0.17, 0.26]], alvo: [[0.006, 0.163, 0.04], [0.006, 0.163, 0.04]], fx: { leds: 0.4 } },
+  { d: 4.4, leg: "Mãos impressas, presas à luva", cam: [[0.0, 0.12, 1.45], null], alvo: [[0.0, 0.10, 0.0], null], e: [["maos", 0.1, 2.0, "maos"]], fx: { maos: [1.4, 99] } },
+];
+const RAPIDA = [
+  { d: 2.0, leg: "Scan do rosto", cam: [[0.40, 0.24, 0.55], [0.22, 0.21, 0.64]], alvo: [[0, 0.15, -0.04], [0, 0.15, -0.04]], fx: { scan: [0.1, 1.2] } },
+  { d: 2.4, leg: "Crânio", cam: [[0.40, 0.22, 0.50], [0.34, 0.21, 0.55]], alvo: [[0.01, 0.17, 0.01], [0.01, 0.17, 0.01]], e: [["cranio", 0.1, 1.8, "reto"]] },
+  { d: 2.2, leg: "Chifre", cam: [[0.42, 0.40, 0.42], [0.36, 0.37, 0.46]], alvo: [[0.12, 0.25, -0.03], [0.11, 0.24, -0.02]], e: [["chifre", 0.1, 1.6, "reto"]] },
+  { d: 2.2, leg: "Chifre quebrado", cam: [[-0.42, 0.38, 0.42], [-0.36, 0.35, 0.46]], alvo: [[-0.10, 0.23, -0.01], [-0.10, 0.23, 0.0]], e: [["chifre-quebrado", 0.1, 1.6, "reto"]] },
+  { d: 2.6, leg: "Mandíbula na dobradiça", cam: [[0.40, 0.08, 0.36], [0.34, 0.09, 0.40]], alvo: [[0.03, 0.10, 0.01], [0.02, 0.11, 0.02]], e: [["mandibula", 0.1, 2.2, "dobradica"]] },
+  { d: 2.2, leg: "LEDs ligam", cam: [[0.0, 0.175, 0.36], [0.0, 0.17, 0.27]], alvo: [[0.006, 0.163, 0.04], [0.006, 0.163, 0.04]], fx: { leds: 0.3 } },
+  { d: 2.4, leg: "Coroa e prendedor", cam: [[0.30, 0.56, 0.50], [0.22, 0.52, 0.54]], alvo: [[0.01, 0.31, -0.02], [0.01, 0.31, -0.02]], e: [["coroa", 0.1, 1.2, "reto"], ["prendedor", 1.3, 0.9, "reto"]] },
+  { d: 3.4, leg: "Lich", cam: [[0.0, 0.12, 1.45], null], alvo: [[0.0, 0.10, 0.0], null], e: [["maos", 0.1, 1.6, "maos"]], fx: { maos: [1.2, 99] } },
 ];
 
 const VS_FANT = /* glsl */ `
@@ -188,98 +201,155 @@ export default function criar({ THREE, scene, root, camera, renderer, key, leve,
   const holderEl = renderer.domElement.parentElement;
   let cine = null;
   const _v1 = new THREE.Vector3(), _v2 = new THREE.Vector3(), _q1 = new THREE.Quaternion();
-  const eoC = x => 1 - Math.pow(1 - x, 3), eio = x => x < .5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2;
-  const eoBack = x => { const c1 = 1.25, c3 = c1 + 1; return 1 + c3 * Math.pow(x - 1, 3) + c1 * Math.pow(x - 1, 2); };
+  const eio = x => x < .5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2;    // entra e sai suave, sem passar do ponto
+  const cl01 = x => Math.min(1, Math.max(0, x));
   function camW(a, out) { return root.localToWorld(out.set(a[0], a[1], a[2])); }
+
+  // shaders extras: o scan surge por uma linha de varredura, a pintura cobre o branco da impressão, a pele cresce da raiz
+  const U = { scan: { value: 1 }, pint: { value: 1 }, pele: { value: 1 }, inv: { value: new THREE.Matrix4() } };   // inv: mundo -> espaço do GLB (o gltfpack quantiza as posições)
+  const SCAN_Y = [-0.01, 0.30];
+  function remenda(m, chave, vs, fs) {
+    if (!m || m.userData.lichFx) return; m.userData.lichFx = 1;
+    const antes = m.onBeforeCompile, ck = m.customProgramCacheKey.bind(m);
+    m.onBeforeCompile = (sh, r) => {
+      if (antes) antes.call(m, sh, r);
+      Object.assign(sh.uniforms, { uLScan: U.scan, uLPint: U.pint, uLPele: U.pele, uLInv: U.inv });
+      sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nvarying vec3 vLPos;\nuniform mat4 uLInv;").replace("#include <begin_vertex>", "#include <begin_vertex>\nvLPos = (uLInv * modelMatrix * vec4(transformed, 1.0)).xyz;");
+      sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\nvarying vec3 vLPos;\nuniform float uLScan,uLPint,uLPele;\nfloat lHash(vec3 p){p=fract(p*.3183+.1);p*=17.;return fract(p.x*p.y*p.z*(p.x+p.y+p.z));}\nfloat lRuido(vec3 x){vec3 i=floor(x),f=fract(x);f=f*f*(3.-2.*f);return mix(mix(mix(lHash(i),lHash(i+vec3(1,0,0)),f.x),mix(lHash(i+vec3(0,1,0)),lHash(i+vec3(1,1,0)),f.x),f.y),mix(mix(lHash(i+vec3(0,0,1)),lHash(i+vec3(1,0,1)),f.x),mix(lHash(i+vec3(0,1,1)),lHash(i+vec3(1,1,1)),f.x),f.y),f.z);}");
+      if (vs) sh.vertexShader = vs(sh.vertexShader);
+      sh.fragmentShader = fs(sh.fragmentShader);
+    };
+    m.customProgramCacheKey = () => ck() + "|lich-" + chave; m.needsUpdate = true;
+  }
+  const mats = { scan: null, lich: null, pele: null };
+  root.traverse(o => { if (!o.isMesh || !o.material) return; const n = o.material.name; if (n === "scan") mats.scan = o.material; if (n === "lich") mats.lich = o.material; if (n === "pele-solta") mats.pele = o.material; });
+  remenda(mats.scan, "scan", null, f => f.replace("#include <clipping_planes_fragment>", "#include <clipping_planes_fragment>\n float lCorte=mix(" + SCAN_Y[1].toFixed(3) + "," + SCAN_Y[0].toFixed(3) + ",uLScan); if(uLScan<1.0&&vLPos.y<lCorte) discard;")
+    .replace("#include <emissivemap_fragment>", "#include <emissivemap_fragment>\n if(uLScan<1.0){float b=1.-smoothstep(0.,.006,vLPos.y-lCorte); totalEmissiveRadiance+=vec3(.25,1.,.6)*b*3.; diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.55,.95,.75),b*.6);}"));
+  remenda(mats.lich, "pint", null, f => f.replace("#include <map_fragment>", "#include <map_fragment>\n if(uLPint<1.0){float h=1.-(vLPos.y+.06)/.48+ (lRuido(vLPos*90.)-.5)*.18 + (lRuido(vLPos*18.)-.5)*.22; float pr=smoothstep(h-.02,h+.02,uLPint*1.35-.12); diffuseColor.rgb=mix(vec3(.92,.92,.9),diffuseColor.rgb,pr);}"));
+  remenda(mats.pele, "pele", null, f => f.replace("#include <map_fragment>", "#include <map_fragment>\n#ifdef USE_MAP\n if(uLPele<1.0&&fract(vMapUv.y*4.)>uLPele*.985) discard;\n#endif"));
+
+  // eixo da dobradiça: uma barra fina que passa pelos dois côndilos, com um anel em cada um
+  const eixoG = new THREE.Group(); eixoG.visible = false; grupo.add(eixoG);
+  const matEixo = new THREE.MeshBasicMaterial({ color: 0xffc23a, toneMapped: false, transparent: true, opacity: .95, depthTest: false });
+  { const L = 0.27, g1 = new THREE.CylinderGeometry(0.0011, 0.0011, L, 10), bar = new THREE.Mesh(g1, matEixo); bar.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), eixo); bar.position.copy(piv); bar.renderOrder = 9; bar.userData.decal = true; eixoG.add(bar);
+    for (const x of [0.1056, -0.0906]) { const g2 = new THREE.TorusGeometry(0.008, 0.0012, 8, 32), an = new THREE.Mesh(g2, matEixo); an.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), eixo); an.position.copy(piv).addScaledVector(eixo, (x - piv.x) / eixo.x); an.renderOrder = 9; an.userData.decal = true; eixoG.add(an); } }
+  // mandíbula transparente para ver o queixo do scan por dentro
+  let mandMat = null; const matVidro = mats.lich ? mats.lich.clone() : null;
+  if (matVidro) { matVidro.map = null; matVidro.color.set(0xe9eef2); matVidro.transparent = true; matVidro.opacity = .3; matVidro.depthWrite = false; }
+  function vidro(on) {
+    if (!mand || !matVidro) return;
+    mand.traverse(m => { if (!m.isMesh) return; if (m.material && m.material.alphaTest > 0) { m.visible = !on; return; }
+      if (on) { if (!m.userData.lichMat) m.userData.lichMat = m.material; m.material = matVidro; } else if (m.userData.lichMat) { m.material = m.userData.lichMat; delete m.userData.lichMat; } });
+  }
+  const maosG = root.getObjectByName("maos");
+
   function overlay() {
     const o = document.createElement("div"); o.className = "lich-cine";
     o.style.cssText = "position:absolute;inset:0;pointer-events:none;z-index:3;overflow:hidden";
     const barra1 = document.createElement("div"), barra2 = document.createElement("div"), leg = document.createElement("div");
     for (const b of [barra1, barra2]) b.style.cssText = "position:absolute;left:0;right:0;height:0;background:#000;transition:height .6s ease";
     barra1.style.top = "0"; barra2.style.bottom = "0";
-    leg.style.cssText = "position:absolute;left:0;right:0;bottom:11%;text-align:center;color:#f2f2ea;font:600 clamp(13px,2.1vw,20px)/1.2 system-ui,sans-serif;letter-spacing:.04em;text-shadow:0 1px 6px #000;opacity:0;transition:opacity .35s";
+    leg.style.cssText = "position:absolute;left:4%;right:4%;bottom:11%;text-align:center;color:#f2f2ea;font:600 clamp(13px,2.1vw,20px)/1.25 system-ui,sans-serif;letter-spacing:.03em;text-shadow:0 1px 6px #000;opacity:0;transition:opacity .35s";
     o.append(barra1, barra2, leg);
     if (getComputedStyle(holderEl).position === "static") holderEl.style.position = "relative";
     holderEl.appendChild(o); requestAnimationFrame(() => { barra1.style.height = barra2.style.height = "9%"; });
     return { o, barra1, barra2, leg };
   }
-  function cineInicia() {
+  function cineInicia(lista) {
     if (imersivo || !root) return;
     if (cine) cineFim(true);
     pararTudo(); if (raiox) { raioxAplica(false); if (bRx) bRx.setAttribute("aria-pressed", "false"); }
     const pecas = new Map(); let t = 0; const planos = [];
-    for (const p of PLANOS) {
-      const pl = Object.assign({ t0: t }, p); planos.push(pl);
-      for (const [nome, ini, dur, off, giro, tipo] of p.e) {
+    for (const p of lista) {
+      const pl = Object.assign({ t0: t, e: [], fx: {} }, p); planos.push(pl);
+      for (const [nome, ini, dur, tipo] of pl.e) {
         const o = root.getObjectByName(nome); if (!o) continue;
-        pecas.set(o, { o, t0: t + ini, dur, off: new THREE.Vector3(...off), giro, tipo, p0: o.position.clone(), q0: o.quaternion.clone(), s0: o.scale.clone(), snap: false });
+        pecas.set(o, { o, nome, t0: t + ini, dur, tipo, p0: o.position.clone(), q0: o.quaternion.clone(), s0: o.scale.clone() });
       }
       t += p.d;
     }
+    const temScan = lista.some(p => p.fx && p.fx.scan), temPint = lista.some(p => p.fx && p.fx.pint), temPele = lista.some(p => p.fx && p.fx.pele);
     for (const pc of pecas.values()) pc.o.visible = false;
+    U.scan.value = temScan ? 0 : 1; U.pint.value = temPint ? 0 : 1; U.pele.value = temPele ? 0 : 1;
     const ov = barra ? overlay() : null;
     let bPula = null;
-    if (barra) { bPula = document.createElement("button"); bPula.type = "button"; bPula.textContent = "Pular montagem"; bPula.dataset.lich = "1"; bPula.addEventListener("click", () => cineFim(true)); barra.insertBefore(bPula, barra.firstChild); }
-    cine = { t: 0, fim: t, planos, pecas, ov, bPula, cam0: camera.position.clone(), q0: camera.quaternion.clone(), leds: 0, ledT0: null, treme: 0, legAtual: null };
+    if (barra) { bPula = document.createElement("button"); bPula.type = "button"; bPula.textContent = "Pular"; bPula.dataset.lich = "1"; bPula.addEventListener("click", () => cineFim(true)); barra.insertBefore(bPula, barra.firstChild); }
+    cine = { t: 0, fim: t, planos, pecas, ov, bPula, cam0: camera.position.clone(), q0: camera.quaternion.clone(), leds: 0, legAtual: null, maos: false, temScan, temPint, temPele };
     maosT = 0;
   }
-  function cinePose(c, dt) {
+  function janela(fx, T0, T) { if (!fx) return null; return cl01((T - T0 - fx[0]) / (fx[1] - fx[0] || 1e-3)); }
+  function cinePose(c) {
     const T = c.t;
     for (const pc of c.pecas.values()) {
-      const x = Math.min(1, Math.max(0, (T - pc.t0) / pc.dur)); const o = pc.o;
+      const x = cl01((T - pc.t0) / pc.dur), e = eio(x), o = pc.o;
       o.visible = T >= pc.t0;
-      if (pc.tipo === "cresce") { o.scale.copy(pc.s0).multiplyScalar(Math.max(1e-3, eoBack(x))); continue; }
-      if (pc.giro === "dobradica") {   // a mandíbula sobe girando na dobradiça e encosta nos côndilos
-        const a = (1 - eoC(x)) * 0.62; qR.setFromAxisAngle(eixo, a);
-        o.position.copy(pc.p0).sub(piv).applyQuaternion(qR).add(piv).addScaledVector(pc.off, Math.pow(1 - x, 2)); o.quaternion.copy(qR).multiply(pc.q0);
+      if (pc.tipo === "dobradica") {   // sobe aberta até os côndilos (60% do tempo) e fecha girando no eixo (40%)
+        const a1 = eio(cl01(x / .55)), a2 = eio(cl01((x - .55) / .45)), abre = 0.42 * (1 - a2);
+        qR.setFromAxisAngle(eixo, abre);
+        o.position.copy(pc.p0).sub(piv).applyQuaternion(qR).add(piv).add(_v1.set(0, -0.09 * (1 - a1), 0.03 * (1 - a1)));
+        o.quaternion.copy(qR).multiply(pc.q0);
+      } else if (pc.tipo === "maos") {   // as mãos sobem de baixo, retas, cada uma pelo seu lado
+        o.position.copy(pc.p0).add(_v1.set(0, -0.32 * (1 - e), 0.05 * (1 - e)));
       } else {
-        const e = pc.tipo === "encaixe" ? eoBack(x) : eoC(x);
-        o.position.copy(pc.p0).addScaledVector(pc.off, 1 - e);
-        if (pc.giro) { _q1.setFromAxisAngle(_v1.set(pc.giro[0], pc.giro[1], pc.giro[2]).normalize(), pc.giro[3] * D2R * (1 - e)); o.quaternion.copy(_q1).multiply(pc.q0); }
+        const d = DIR[pc.nome] || [0, 0, 0];
+        o.position.copy(pc.p0).add(_v1.set(d[0], d[1], d[2]).multiplyScalar(1 - e)); o.quaternion.copy(pc.q0);
       }
-      if (pc.tipo === "encaixe" && !pc.snap && x >= .72) { pc.snap = true; c.treme = .22; }   // o clique do encaixe: tremidinha
     }
-    // câmera: dentro de cada plano, um movimento lento; entre planos, corte seco (o último volta para a câmera do usuário)
+    // efeitos por plano (cada um continua no estado final depois do seu plano)
+    let ledsOn = 0, eixoOn = false, vidroOn = false, maosOn2 = false;
+    for (const p of c.planos) {
+      if (T < p.t0) break;
+      const f = p.fx;
+      if (f.scan) U.scan.value = eio(janela(f.scan, p.t0, T));
+      if (f.pint) U.pint.value = janela(f.pint, p.t0, T);
+      if (f.pele) U.pele.value = eio(janela(f.pele, p.t0, T));
+      if (f.eixo) eixoOn = T >= p.t0 + f.eixo[0] && T < p.t0 + f.eixo[1];
+      if (f.fantasma) vidroOn = T >= p.t0 + f.fantasma[0] && T < p.t0 + f.fantasma[1];
+      if (f.leds != null) ledsOn = T < p.t0 + f.leds ? 0 : liga(T - p.t0 - f.leds);
+      if (f.maos) maosOn2 = T >= p.t0 + f.maos[0];
+    }
+    const temLeds = c.planos.some(p => p.fx.leds != null);
+    c.leds = temLeds ? ledsOn : 1; c.maos = maosOn2;
+    eixoG.visible = eixoOn; if (vidroOn !== !!c.vidro) { vidro(vidroOn); c.vidro = vidroOn; }
+    // câmera: dentro de cada plano, um movimento lento; entre planos, corte seco; o último volta para a câmera de antes
     const i = c.planos.findIndex(p => T < p.t0 + p.d); const p = c.planos[i < 0 ? c.planos.length - 1 : i];
-    const u = Math.min(1, (T - p.t0) / p.d), e = eio(u);
+    const u = cl01((T - p.t0) / p.d), e = eio(u);
     if (p.cam[1]) { camW(p.cam[0], _v1); camW(p.cam[1], _v2); camera.position.lerpVectors(_v1, _v2, e); camW(p.alvo[0], _v1); camW(p.alvo[1], _v2); _v1.lerp(_v2, e); camera.lookAt(_v1); }
-    else {   // último plano: sai do plano aberto e encontra a câmera de antes da montagem
+    else {
       camW(p.cam[0], _v1); camera.position.lerpVectors(_v1, c.cam0, e);
       const m = new THREE.Matrix4().lookAt(_v1, camW(p.alvo[0], _v2), camera.up); _q1.setFromRotationMatrix(m); camera.quaternion.slerpQuaternions(_q1, c.q0, e);
     }
-    if (c.treme > 0) { c.treme -= dt; const a = c.treme * 0.012 * k; camera.position.x += (Math.random() - .5) * a; camera.position.y += (Math.random() - .5) * a; }
     camera.updateMatrixWorld();
     if (c.ov && c.legAtual !== p.leg) { c.legAtual = p.leg; const L = c.ov.leg; L.style.opacity = "0"; setTimeout(() => { if (cine === c) { L.textContent = p.leg; L.style.opacity = "1"; } }, 180); }
-    // LEDs: apagados até o plano deles; acendem piscando
-    const pl = c.planos.find(q => q.leds != null);
-    c.leds = pl ? (T < pl.t0 + pl.leds ? 0 : liga(T - pl.t0 - pl.leds)) : 1;
-    c.maos = !!(p.maos);
   }
   function liga(t) {   // curva de ligar: piscadas curtas e depois firme
     if (t > 1.1) return 1;
-    const pisca = [[0, .05], [.12, .18], [.3, .34], [.42, .52]]; let v = .0;
+    const pisca = [[0, .05], [.12, .18], [.3, .34], [.42, .52]]; let v = 0;
     for (const [a, b] of pisca) if (t >= a && t < b) v = .85;
     return t > .55 ? Math.min(1, .3 + (t - .55) * 1.4) : v;
   }
   function cineFim(pular) {
     const c = cine; if (!c) return; cine = null;
     for (const pc of c.pecas.values()) { pc.o.visible = true; pc.o.position.copy(pc.p0); pc.o.quaternion.copy(pc.q0); pc.o.scale.copy(pc.s0); }
+    U.scan.value = U.pint.value = U.pele.value = 1; eixoG.visible = false; if (c.vidro) vidro(false);
     if (pular) { camera.position.copy(c.cam0); camera.quaternion.copy(c.q0); camera.updateMatrixWorld(); }
     if (c.ov) { c.ov.barra1.style.height = c.ov.barra2.style.height = "0"; c.ov.leg.style.opacity = "0"; setTimeout(() => c.ov.o.remove(), 700); }
     if (c.bPula) c.bPula.remove();
   }
   const bMont = document.querySelector("#vmontar");
-  const montaCine = e => { e.stopImmediatePropagation(); e.preventDefault(); cineInicia(); };
+  const montaCine = e => { e.stopImmediatePropagation(); e.preventDefault(); cineInicia(RAPIDA); };
   if (bMont && !imersivo) bMont.addEventListener("click", montaCine, true);
+  let bPasso = null;
+  if (barra && !imersivo) { bPasso = botao("Apresentação passo a passo", () => cineInicia(PASSO)); }
   let jaViu = false; try { jaViu = sessionStorage.getItem("lich-montagem") === "1"; sessionStorage.setItem("lich-montagem", "1"); } catch (e) { }
-  if (!imersivo && barra && !jaViu && !/[?&]semmontagem/.test(location.search)) setTimeout(() => { if (!cine && root.parent) cineInicia(); }, 350);
+  if (!imersivo && barra && !jaViu && !/[?&]semmontagem/.test(location.search)) setTimeout(() => { if (!cine && root.parent) cineInicia(PASSO); }, 350);
   let maosT = 0;
-  if (/[?&]teste/.test(location.search)) window.__lich = { vai(t) { if (cine) cine.t = t; }, emCena: () => !!cine, tempo: () => cine && cine.t, fim: () => cine && cine.fim, monta: () => cineInicia() };
+  if (/[?&]teste/.test(location.search)) window.__lich = { vai(t) { if (cine) cine.t = t; }, emCena: () => !!cine, tempo: () => cine && cine.t, fim: () => cine && cine.fim, passo: () => cineInicia(PASSO), rapida: () => cineInicia(RAPIDA) };
 
   let tAuto = 3;   // imersivo: fala sozinho por alguns segundos, de tempos em tempos
   let ledNivel = 1, ledAntes = true, ledT = 9;
   function tick(dt, t) {
-    if (cine) { cine.t += dt; cinePose(cine, dt); if (cine.t >= cine.fim) cineFim(false); }
+    if (cine) { U.inv.value.copy(root.matrixWorld).invert(); cine.t += dt; cinePose(cine); if (cine.t >= cine.fim) cineFim(false); }
     // a mandíbula foi movida por outro (montagem, ver peças): para a fala e não mexe mais nela
     if (mand && ultP && (!mand.position.equals(ultP) || !mand.quaternion.equals(ultQ))) { falando = false; abrindo = false; if (mic) micDesliga(); ultP = ultQ = null; ang = alvo = 0; falaUI(); if (bMic) bMic.textContent = "Falar no microfone"; }
     if (imersivo) { tAuto -= dt; if (tAuto <= 0) { falando = !falando; tAuto = falando ? 2.2 + Math.random() * 1.6 : 6 + Math.random() * 6; palavra = 0; } }
@@ -320,6 +390,7 @@ export default function criar({ THREE, scene, root, camera, renderer, key, leve,
 
   function dispose() {
     cineFim(true); if (bMont) bMont.removeEventListener("click", montaCine, true); poseMaos(0);
+    eixoG.traverse(o => { if (o.geometry) o.geometry.dispose(); }); matEixo.dispose(); if (matVidro) matVidro.dispose();
     pararTudo(); micDesliga(); raioxAplica(false);
     outros.forEach(b => b.removeEventListener("click", pararTudo));
     botoes.forEach(b => b.remove());
