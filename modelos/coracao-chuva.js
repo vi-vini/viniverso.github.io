@@ -1,6 +1,6 @@
 // Água do chuveiro coração: um botão liga os jatos que saem dos 37 furos da bacia e caem até o chão.
 // O coração sobe até a altura de um chuveiro de verdade (a base a 1,90 m do chão, em escala real) e a câmera vai para a frente,
-// com o chão e o topo do coração ocupando 90% da altura da tela; quando a água é desligada, ele desce e a câmera volta para perto.
+// com o enquadramento do print que o Vinícius mandou; quando a água é desligada, ele desce e a câmera volta para perto.
 // Cada jato é uma fila de gotas alongadas (um InstancedMesh só): perto do furo elas se encostam e formam um filete;
 // mais abaixo, a velocidade aumenta, as gotas se separam e o filete vira pingos. No chão, cada jato abre um anel de respingo.
 // Tudo em mm, no espaço do modelo (filho de root). A saída de cada furo segue a altura da água: v = cd·√(2·g·h).
@@ -49,19 +49,17 @@ export async function chuvaPrepara(ctx, C) {
   const baseW0 = root.localToWorld(P.set(0, base, 0)).y;
   const H = alto * mmW - baseW0;                    // quanto o holder sobe para a base ficar a 1,90 m do chão
   const topoW = alto * mmW + altura * mmW;          // topo do coração, lá em cima
-  const prof = (box.max.z - box.min.z) * mmW;
-  // enquadramento de frente com a água ligada: do chão ao topo do coração ocupando 90% da altura da tela
-  const ELEV = 3 * Math.PI / 180, ENCHE = .87;   // do chão ao topo no meio; com os respingos que vêm para a frente, o conjunto ocupa 90% da altura
+    // enquadramento com a água ligada, tirado do print que o Vinícius mandou (14/12): câmera de frente e na horizontal,
+  // na altura de uma pessoa (47% do topo do coração, ~1,06 m) e a ~4,4 m; o topo fica a 7% da tela e o chão a 88%.
+  const MIRA = .47, DIST = 1.96;   // em alturas do conjunto, do chão ao topo do coração
   const A = { t: new THREE.Vector3(), d: 0, dir: new THREE.Vector3() }, B = { t: new THREE.Vector3(), d: 0, dir: new THREE.Vector3() };
   const qA = new THREE.Quaternion(), qB = new THREE.Quaternion(), D = new THREE.Vector3();
   let max0 = 0, descendo = false;
   const estado = (e) => { e.t.copy(controls.target); e.d = camera.position.distanceTo(controls.target); e.dir.copy(camera.position).sub(controls.target).normalize() };
-  function frente() {   // o fim da subida: câmera de frente, quase na horizontal
-    const v = camera.fov * Math.PI / 360, hv = Math.tan(v), hh = hv * camera.aspect;
-    const meio = topoW * .5 / ENCHE, larg = altura * mmW * 1.6 / ENCHE * .5;
-    B.t.set(holder.position.x, topoW * .49, holder.position.z);
-    B.d = Math.max(meio / hv, larg / hh) + prof * .5;
-    B.dir.set(0, Math.sin(ELEV), Math.cos(ELEV));
+  function frente() {   // o fim da subida
+    B.t.set(holder.position.x, topoW * MIRA, holder.position.z);
+    B.d = topoW * DIST;
+    B.dir.set(0, 0, 1);
   }
 
   function levanta(x) {   // sobe o coração e leva a câmera para a frente, com o chão e o topo dentro da tela; na descida, volta para onde estava
