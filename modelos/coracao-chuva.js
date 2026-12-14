@@ -51,7 +51,7 @@ export async function chuvaPrepara(ctx, C) {
   const topoW = alto * mmW + altura * mmW;          // topo do coração, lá em cima
     // enquadramento com a água ligada, tirado do print que o Vinícius mandou (14/12): câmera de frente e na horizontal,
   // na altura de uma pessoa (47% do topo do coração, ~1,06 m) e a ~4,4 m; o topo fica a 7% da tela e o chão a 88%.
-  const MIRA = .47, DIST = 1.96;   // em alturas do conjunto, do chão ao topo do coração
+  const MIRA = .47, DIST = 1.81;   // em alturas do conjunto, do chão ao topo do coração
   const A = { t: new THREE.Vector3(), d: 0, dir: new THREE.Vector3() }, B = { t: new THREE.Vector3(), d: 0, dir: new THREE.Vector3() };
   const qA = new THREE.Quaternion(), qB = new THREE.Quaternion(), D = new THREE.Vector3();
   let max0 = 0, descendo = false;

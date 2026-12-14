@@ -404,7 +404,8 @@ const MODELS={
   nomes:{"pernas":"pernas e cascos","tanga":"tanga","capa":"capa e cauda","cinto":"cinto e abdômen","peitoral":"peitoral e ombreiras","braco-direito":"braço direito","braco-esquerdo":"braço esquerdo","machados":"machados","bracos-demonio":"braços demoníacos","capacete":"capacete em chamas"}}},
 "coracao":{titulo:"Chuveiro coração",sub:"6 peças de impressão · PETG transparente",zoom:.9,medida:{mm:1,casca:3},chuva:{dados:"modelos/coracao-chuva.json"},glb:"modelos/coracao-petg.glb",rt:true,escalaImersa:1.6,
  tremor:{amp:.35,vel:1},
- dentro:{agua:"modelos/coracao-agua",peca:"peca-3",furos:37},
+ dentro:{agua:"modelos/coracao-agua",peca:"peca-3",furos:37,velocidade:1.7},   // velocidade 1.7: a água escoa mais rápido (antes 1.25)
+ abertura:true,   // ao abrir: monta, põe as mangueiras, liga a água e mostra por dentro, em sequência
  mangueiras:{rosca:{d:20.955,passo:1.814,comp:12},   // "Pôr mangueiras": engates de jardim rosqueiam sozinhos nos 3 bicos (rosca G ½, 14 fios por polegada)
   bicos:[{c:[-109.47,170.02,64.54],a:[-.6343,.5221,.5702],peca:2},{c:[68.67,87.42,28.53],a:[.8068,-.3195,-.497],peca:1},{c:[31.41,116.29,-53.53],a:[.5526,-.3764,-.7436],peca:1}]},
  batida:{bpm:66},   // som de coração batendo, feito em código (modelos/batida.js): começa no primeiro toque no visualizador
@@ -808,6 +809,28 @@ btnDentro.onclick=async()=>{if(!dentroCfg||!holder)return;aguaPara();
   catch(e){console.warn("dentro:",e);dentroTxt="";info();btnDentro.disabled=false;return}
   btnDentro.disabled=false}
  dentro.inicia();dentroUI();request()};
+// abertura (cfg.abertura): ao abrir o modelo, as animações em sequência: 1 o coração se monta, 2 as mangueiras rosqueiam,
+// 3 a água sai (com o enquadramento de tela cheia) e desliga, 4 "Ver por dentro". Um toque ou uma tecla no visualizador interrompe o que falta.
+let abre=null;
+function aberturaPara(){abre=null}
+const abreEspera=(cond,meu,max)=>new Promise(ok=>{const t0=performance.now();(function v(){if(!abre||abre.meu!==meu||meu!==seq)return ok(false);if(cond()||performance.now()-t0>max*1000)return ok(true);setTimeout(v,120)})()});
+async function aberturaInicia(meu){abre={meu};const vivo=()=>abre&&abre.meu===meu&&meu===seq;
+ if(mont){mont.t=0;mont.ativo=true;montPose(mont);info();request();if(!await abreEspera(()=>!mont.ativo,meu,20))return}
+ if(!await abreEspera(()=>false,meu,.5))return;
+ if(mangCfg&&!(mang&&mang.postas)){await btnMang.onclick();if(!vivo()||!await abreEspera(()=>mang&&!mang.ativo,meu,20))return}
+ if(!await abreEspera(()=>false,meu,.6))return;
+ if(chuvaCfg){if(!(chuva&&chuva.ligada))await btnAgua.onclick();if(!vivo())return;
+  if(!await abreEspera(()=>false,meu,7.5))return;          // a água cai um tempo com o coração lá em cima
+  if(chuva&&chuva.ligada){chuva.desliga();aguaUI();request()}
+  if(!await abreEspera(()=>chuva&&!chuva.ativo,meu,15))return}
+ if(!await abreEspera(()=>false,meu,.5))return;
+ if(dentroCfg&&!(dentro&&dentro.ativo)){await btnDentro.onclick();if(!vivo())return;await abreEspera(()=>dentro&&!dentro.ativo,meu,60)}
+ abre=null}
+// um toque simples (que também liga o som) não interrompe; arrastar, rolar, uma tecla ou um botão do visualizador sim
+{let px=0,py=0,dn=false;host.addEventListener("pointerdown",e=>{dn=true;px=e.clientX;py=e.clientY;if(e.target.closest&&e.target.closest("button"))aberturaPara()},{capture:true,passive:true});
+ host.addEventListener("pointermove",e=>{if(dn&&Math.hypot(e.clientX-px,e.clientY-py)>10)aberturaPara()},{capture:true,passive:true});
+ addEventListener("pointerup",()=>{dn=false},{passive:true});
+ for(const ev of ["wheel","keydown"])host.addEventListener(ev,aberturaPara,{capture:true,passive:true})}
 const btnPs1=$("#vps1");btnPs1.onclick=()=>{const on=PS.uJit.value<.5;PS.uJit.value=on?1:0;btnPs1.setAttribute("aria-pressed",String(on));request()};
 let vp=null;const btnPecas=$("#vpecas"),_c=new THREE.Vector3();
 /* Medida real: uma linha fina ao lado do objeto com a altura impressa (cfg.medida.mm = milímetros por unidade do arquivo, ou cfg.medida.altura em mm). */
@@ -1163,7 +1186,7 @@ function jigTick(dt,t){if(!JS.on)return;JIG.uJigT.value=t;
  for(let n=0;n<2;n++){const a1=K*(JS.az-JS.sAz)-Cm*JS.vAz;JS.vAz+=a1*h/2;JS.sAz+=JS.vAz*h/2;const a2=K*(JS.pol-JS.sPol)-Cm*JS.vPol;JS.vPol+=a2*h/2;JS.sPol+=JS.vPol*h/2}
  const cl=x=>Math.max(-.6,Math.min(.6,x));JIG.uJigYaw.value=cl(JS.az-JS.sAz);JIG.uJigPit.value=cl(JS.pol-JS.sPol);
  JIG.uJigR.value.setFromMatrixColumn(camera.matrixWorld,0)}
-function clear(){if(chuva){chuva.dispose();chuva=null}chuvaCarga=null;chuvaCfg=null;btnAgua.hidden=true;aguaUI();medida=null;medEl.hidden=true;medD.style.display="none";medC.hidden=true;if(mang){mang.dispose();mang=null}mangCarga=null;mangTxt="";mangCfg=null;btnMang.hidden=true;if(som){som.dispose();som=null}somCfg=null;btnSom.hidden=true;somUI();if(dentro){dentro.dispose();dentro=null}dentroCarga=null;dentroTxt="";JS.on=false;mixer=null;if(fx){fx.dispose();fx=null}if(!holder)return;holder.traverse(o=>{if(o.userData.matOrig){(Array.isArray(o.material)?o.material:[o.material]).forEach(n=>n.dispose());o.material=o.userData.matOrig;delete o.userData.matOrig}});scene.remove(holder);holder.traverse(o=>{if(o.isMesh){o.geometry.dispose();(Array.isArray(o.material)?o.material:[o.material]).forEach(m=>{for(const k in m){if(m[k]&&m[k].isTexture)m[k].dispose()}m.dispose()})}});holder=null;mats=[]}
+function clear(){abre=null;if(chuva){chuva.dispose();chuva=null}chuvaCarga=null;chuvaCfg=null;btnAgua.hidden=true;aguaUI();medida=null;medEl.hidden=true;medD.style.display="none";medC.hidden=true;if(mang){mang.dispose();mang=null}mangCarga=null;mangTxt="";mangCfg=null;btnMang.hidden=true;if(som){som.dispose();som=null}somCfg=null;btnSom.hidden=true;somUI();if(dentro){dentro.dispose();dentro=null}dentroCarga=null;dentroTxt="";JS.on=false;mixer=null;if(fx){fx.dispose();fx=null}if(!holder)return;holder.traverse(o=>{if(o.userData.matOrig){(Array.isArray(o.material)?o.material:[o.material]).forEach(n=>n.dispose());o.material=o.userData.matOrig;delete o.userData.matOrig}});scene.remove(holder);holder.traverse(o=>{if(o.isMesh){o.geometry.dispose();(Array.isArray(o.material)?o.material:[o.material]).forEach(m=>{for(const k in m){if(m[k]&&m[k].isTexture)m[k].dispose()}m.dispose()})}});holder=null;mats=[]}
 let seq=0,fx=null,trem=null;const trQ=new THREE.Quaternion(),trQ0=new THREE.Quaternion();   // fx: efeitos animados do modelo (fogo, fumaça, luz própria), carregados de cfg.efeitos
 async function show(cfg){const meu=++seq;
 clear();mont=null;if(vp){vp=null;controls.enabled=true;btnPecas.textContent="Ver peças"}
@@ -1213,6 +1236,7 @@ posOn=!!cfg.pos;posCfg=cfg;if(posOn)posPrepara().then(P=>{if(meu!==seq)return;co
 if(norm)normAplica();
 size();frameCam();
 if(mont)montFim();   // começa montado; a montagem agora é o fade in pelo botão
+if(cfg.abertura)aberturaInicia(meu);
 info();
 if(rtCfg&&rtOn&&!(mont&&mont.ativo)){if(controls.autoRotate)setRot(false);rtLiga()}}
 return{show,request,size}}
