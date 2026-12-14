@@ -374,6 +374,11 @@ function applyCam(){if(window.__dbgCam){const d=window.__dbgCam;camera.position.
   camera.position.set((mobile?172.65:175)+1.4*k,-55.65+.65*k+Math.sin(T*.45)*.035,143.33-3.1*k);
   eul.set(mobile?-.14+.05*k:-.07+.02*k,mobile?-1.-.05*k:-1.42+.04*k,0,'YXZ');camera.quaternion.setFromEuler(eul);
   const fov=mobile?66:60;if(camera.fov!==fov){camera.fov=fov;camera.updateProjectionMatrix()}sky.position.copy(camera.position);return}
+ // Na prévia do mar, a chegada mostra as caravelas em vez da folhagem que bloqueia a câmera exportada.
+ if(MAR_SHOW&&ci===1&&ri===0){const mobile=camera.aspect<1;
+  camera.position.set(mobile?172.65:175,-55.65+Math.sin(T*.45)*.035,143.33);
+  eul.set(mobile?-.14:-.07,mobile?-1:-1.42,0,'YXZ');camera.quaternion.setFromEuler(eul);
+  sky.position.copy(camera.position);return}
  const r=route();if(!r)return;const u=Math.min(1,tR/durR);
  if(r.stub){const p0=r.pts[0],p1=r.pts[r.pts.length-1],k=r.comp>.2?u:0;P.set(p0[0]+(p1[0]-p0[0])*k,p0[1]+(p1[1]-p0[1])*k,p0[2]+(p1[2]-p0[2])*k);P.x+=Math.sin(T*.31)*.07;P.y+=Math.sin(T*.43)*.03;P.z+=Math.cos(T*.27)*.07}
  else pointAt(r.pts,u,r.fechado,P);
