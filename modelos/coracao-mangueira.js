@@ -21,6 +21,8 @@ export function mangueiraPrepara({ THREE, root, texto = () => {} }, M) {
   const caixa = new THREE.Box3().setFromObject(root).applyMatrix4(rootInv), topo = caixa.max.y;
 
   const matMang = new THREE.MeshStandardMaterial({ color: M.corMangueira || 0xc21a1f, roughness: .33, metalness: 0, side: THREE.DoubleSide });
+  const ESTICA = M.estica ?? 6000;                      // 6 m de mangueira subindo: sempre sai do quadro
+  const geoExt = new THREE.CylinderGeometry(raioMang, raioMang, ESTICA, leve ? 10 : 16, 1, true); geoExt.translate(0, ESTICA / 2, 0);
   const matInox = new THREE.MeshStandardMaterial({ color: 0xc9ccd0, roughness: .3, metalness: 1, side: THREE.DoubleSide });
 
   // perfil do espigão (raio, z), fechado: colar na ponta do vaso, pescoço, 5 anéis, ponta e o furo por dentro
@@ -86,15 +88,20 @@ export function mangueiraPrepara({ THREE, root, texto = () => {} }, M) {
     const em = z => cR.clone().addScaledVector(aR, z);
     const p1 = em(L + 37);
     const p2 = p1.clone().addScaledVector(h, 30); p2.y = p1.y + 22 + Math.max(0, aR.y) * 20;
-    const p3 = cR.clone().addScaledVector(h, 62).addScaledVector(lado, 8); p3.y = Math.max(p2.y + 45, (p2.y + topo) * .5);
-    const p4 = cR.clone().addScaledVector(h, 68).addScaledVector(lado, 16); p4.y = Math.max(p3.y + 50, topo + 40);
-    const p5 = cR.clone().addScaledVector(h, 70).addScaledVector(lado, 22); p5.y = p4.y + 260;
+    // depois da curva, sobe reta (esticada) e continua num trecho reto bem longo, que sai por cima do quadro
+    const p3 = p2.clone().addScaledVector(h, 12).addScaledVector(lado, 4); p3.y = Math.max(p2.y + 55, (p2.y + topo) * .5);
+    const p4 = p3.clone(); p4.y = Math.max(p3.y + 60, topo + 40);
+    const p5 = p4.clone(); p5.y = p4.y + 120;
     const curvaR = new THREE.CatmullRomCurve3([em(1), em(L * .5), em(L + 13), p1, p2, p3, p4, p5], false, "centripetal");
     const curva = new THREE.CatmullRomCurve3(curvaR.points.map(p => p.clone().applyMatrix4(toLocal)), false, "centripetal");
     const SEG = leve ? 72 : 130, RAD = leve ? 10 : 16;
     const geoMang = new THREE.TubeGeometry(curva, SEG, raioMang, RAD, false);
     const mang = new THREE.Mesh(geoMang, matMang); mang.castShadow = true; mang.name = "mangueira-" + (i + 1);
     geoMang.setDrawRange(0, 0);
+    // trecho reto de cima: um cilindro vertical a partir do fim do tubo, ESTICA mm para cima (muito além do quadro da água)
+    const ext = new THREE.Mesh(geoExt, matMang); ext.position.copy(p5.clone().applyMatrix4(toLocal));
+    ext.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), p5.clone().add(new THREE.Vector3(0, 1, 0)).applyMatrix4(toLocal).sub(ext.position).normalize());
+    ext.scale.y = 0; ext.visible = false; mang.add(ext);
     // a abraçadeira vive num grupo alinhado ao bico: z = 0 na ponta do vaso
     const eixo = new THREE.Group(); eixo.position.copy(c); eixo.quaternion.copy(q);
     const abr = new THREE.Group(), aro = new THREE.Group(); abr.add(aro); eixo.add(abr);
@@ -105,7 +112,7 @@ export function mangueiraPrepara({ THREE, root, texto = () => {} }, M) {
     abr.traverse(o => { if (o.isMesh) o.castShadow = true });
     const grupo = new THREE.Group(); grupo.name = "mangueiras-" + (i + 1); grupo.add(eixo, mang); grupo.visible = false;
     pai.add(grupo);
-    return { grupo, abr, aro, paraf, mang, a, SEG, RAD, atraso: i * .45 };
+    return { grupo, abr, aro, paraf, mang, ext, a, SEG, RAD, atraso: i * .45 };
   });
 
   // tempos (s): aparece, chega na ponta do espigão, é empurrada até o vaso, a abraçadeira desce e aperta
@@ -130,8 +137,9 @@ export function mangueiraPrepara({ THREE, root, texto = () => {} }, M) {
     const s = 1.14 - .14 * aperto; it.aro.scale.set(s, s, 1);
     it.paraf.rotation.x = -aperto * Math.PI * 2 * 6;     // umas 6 voltas no parafuso
     it.abr.visible = x > A * .5;
-    const f = suave((x - .1) / CRESCE);
-    it.mang.geometry.setDrawRange(0, Math.floor(f * it.SEG) * it.RAD * 6);
+    const f = suave((x - .1) / CRESCE), g = Math.min(1, f / .8);   // 80% do tempo no tubo, o resto no trecho reto que sobe
+    it.mang.geometry.setDrawRange(0, Math.floor(g * it.SEG) * it.RAD * 6);
+    const e = Math.max(0, (f - .8) / .2); it.ext.visible = e > 0; it.ext.scale.y = Math.max(1e-4, e);
   }
 
   function aplica() { for (const it of itens) pose(it, t) }
@@ -151,7 +159,7 @@ export function mangueiraPrepara({ THREE, root, texto = () => {} }, M) {
       for (const it of itens) { it.grupo.removeFromParent(); it.mang.geometry.dispose() }
       const esps = []; root.traverse(o => { if (/^espigao-/.test(o.name)) esps.push(o) }); esps.forEach(o => o.removeFromParent());
       for (const { g, ix } of apagados) g.setIndex(ix);
-      for (const g of [geoEsp, geoCinta, geoCaixa, geoParaf, geoCabeca]) g.dispose();
+      for (const g of [geoEsp, geoCinta, geoCaixa, geoParaf, geoCabeca, geoExt]) g.dispose();
       for (const m of [matMang, matInox, ...extras]) m.dispose();
     }
   };
