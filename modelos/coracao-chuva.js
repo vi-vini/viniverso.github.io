@@ -1,5 +1,5 @@
 // Água do chuveiro coração: um botão liga os jatos que saem dos 37 furos da bacia e caem até o chão.
-// O coração sobe até a altura de um chuveiro de verdade (a base a 1,90 m do chão, em escala real) e a câmera vai para a frente,
+// O coração sobe até a altura de um chuveiro de verdade (a base a 1,85 m do chão em escala real, logo acima da cabeça do manequim; C.altura) e a câmera vai para a frente,
 // com o enquadramento do print que o Vinícius mandou; quando a água é desligada, ele desce e a câmera volta para perto.
 // Cada jato é uma fila de gotas alongadas (um InstancedMesh só): perto do furo elas se encostam e formam um filete;
 // mais abaixo, a velocidade aumenta, as gotas se separam e o filete vira pingos. No chão, cada jato abre um anel de respingo.
@@ -37,21 +37,22 @@ export async function chuvaPrepara(ctx, C) {
   aneis.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(jatos.length * 2 * 3), 3);
   const grupo = new THREE.Group(); grupo.add(gotas, aneis); grupo.visible = false; root.add(grupo);
 
-  // manequim (C.manequim): o corpo do manequim de mãos pretas, todo preto, em pé no chão logo abaixo do chuveiro.
-  // Some no fundo preto; só aparece quando o coração já subiu acima da cabeça dele. Não entra em nenhuma conta de câmera.
-  const MQ = C.manequim ? { obj: null, alturaMm: C.manequim.alturaMm ?? 1842, vivo: true } : null;
-  const matMQ = new THREE.MeshBasicMaterial({ color: 0x000000 });
+  // manequim (C.manequim): um corpo gordo, preto com a silhueta brilhando, em pé no chão logo abaixo do chuveiro, tomando banho
+  // (coracao-banho.js). Só aparece quando o coração já subiu acima da cabeça dele. Não entra em nenhuma conta de câmera.
+  const MQ = C.manequim ? { obj: null, banho: null, alturaMm: C.manequim.alturaMm ?? 1730, vivo: true } : null;
   const centro = jatos.reduce((s, j) => s.add(j.o), new THREE.Vector3()).multiplyScalar(1 / jatos.length);   // meio dos furos (mm)
-  if (MQ) Promise.all([import("three/addons/loaders/GLTFLoader.js"), import("three/addons/libs/meshopt_decoder.module.js")])
-    .then(([{ GLTFLoader }, { MeshoptDecoder }]) => new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(new URL(C.manequim.glb, location.href).href))
-    .then(g => {
-      if (!MQ.vivo) return;
-      const o = g.scene; o.name = "manequim";
-      o.traverse(m => { if (m.isMesh) { m.material.dispose(); m.material = matMQ; m.castShadow = m.receiveShadow = false } });
-      const w = root.localToWorld(centro.clone());
-      o.position.set(w.x, 0, w.z); o.scale.setScalar(1000 * mmW);   // o arquivo está em metros, os pés em y = 0
-      o.visible = false; holder.parent.add(o); MQ.obj = o; mqVe();
-    }).catch(e => console.warn("manequim:", e));
+  if (MQ) Promise.all([import("three/addons/loaders/GLTFLoader.js"), import("three/addons/libs/meshopt_decoder.module.js"), import(new URL(C.manequim.js ?? "coracao-banho.js", import.meta.url).href)])
+    .then(([{ GLTFLoader }, { MeshoptDecoder }, { banhoPrepara }]) => new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(new URL(C.manequim.glb, location.href).href)
+      .then(g => {
+        if (!MQ.vivo) return;
+        const o = g.scene; o.name = "manequim";
+        const w = root.localToWorld(centro.clone());
+        o.position.set(w.x, 0, w.z); o.scale.setScalar(1000 * mmW);   // o arquivo está em metros, os pés em y = 0, de frente para +z
+        holder.parent.add(o); o.updateMatrixWorld(true);
+        MQ.banho = banhoPrepara(THREE, o, C.manequim); MQ.banho.tick(T);
+        o.visible = false; MQ.obj = o; mqVe();
+      }))
+    .catch(e => console.warn("manequim:", e));
   function mqVe() { if (MQ && MQ.obj) MQ.obj.visible = baseW0 + H * aplicado > (MQ.alturaMm + 20) * mmW }   // aparece com o coração acima da cabeça
 
   const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), S = new THREE.Vector3(), P = new THREE.Vector3(), V = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0), Z = new THREE.Matrix4().makeScale(0, 0, 0), O = new THREE.Vector3();
@@ -143,10 +144,11 @@ export async function chuvaPrepara(ctx, C) {
       sobe = Math.min(1, Math.max(0, sobe + (alvo ? 1 : -1) * dt / T_SOBE));
       levanta(eio(sobe));
       desenha();
+      if (MQ && MQ.banho && MQ.obj.visible) MQ.banho.tick(T);
       if (!ligada && esvaziou && sobe <= 0) { grupo.visible = false; ativo = false; tLiga = tDesliga = -1 }
     },
     dispose() { levanta(0); root.remove(grupo);
-      if (MQ) { MQ.vivo = false; if (MQ.obj) { MQ.obj.removeFromParent(); MQ.obj.traverse(m => { if (m.isMesh) m.geometry.dispose() }) } } matMQ.dispose(); gotas.geometry.dispose(); aneis.geometry.dispose(); mat.dispose(); matA.dispose() },
+      if (MQ) { MQ.vivo = false; if (MQ.banho) MQ.banho.dispose(); if (MQ.obj) { MQ.obj.removeFromParent(); MQ.obj.traverse(m => { if (m.isMesh) m.geometry.dispose() }) } } gotas.geometry.dispose(); aneis.geometry.dispose(); mat.dispose(); matA.dispose() },
   };
   return api;
 }

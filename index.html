@@ -407,7 +407,7 @@ const MODELS={
  alternar:{peca:"bracos-demonio",rotulo:"bracinhos"},montagem:{grupos:true,passo:.55,dur:1.1,alcance:.36,altura:.24,incremento:.02,ordem:["pernas","tanga","capa","cinto","peitoral","braco-direito","braco-esquerdo","machados","bracos-demonio","capacete"],
   nomes:{"pernas":"pernas e cascos","tanga":"tanga","capa":"capa e cauda","cinto":"cinto e abdômen","peitoral":"peitoral e ombreiras","braco-direito":"braço direito","braco-esquerdo":"braço esquerdo","machados":"machados","bracos-demonio":"braços demoníacos","capacete":"capacete em chamas"}}},
 // quadro 750.03: a altura (mm) que a câmera da água usava até a versão de 14/12 de manhã (com as mangueiras curtas), para o enquadramento ficar igual ao aprovado
-"coracao":{titulo:"Chuveiro coração",sub:"6 peças de impressão · PETG transparente",zoom:.9,medida:{mm:1,casca:3},chuva:{dados:"modelos/coracao-chuva.json",quadro:750.03,manequim:{glb:"modelos/manequim-preto.glb.wasm",alturaMm:1842}},glb:"modelos/coracao-petg.glb",rt:true,escalaImersa:1.6,
+"coracao":{titulo:"Chuveiro coração",sub:"6 peças de impressão · PETG transparente",zoom:.9,medida:{mm:1,casca:3},chuva:{dados:"modelos/coracao-chuva.json",quadro:750.03,altura:1850,manequim:{glb:"modelos/manequim-gordo.glb.wasm",alturaMm:1730}},glb:"modelos/coracao-petg.glb",rt:true,escalaImersa:1.6,
  tremor:{amp:.35,vel:1},
  dentro:{agua:"modelos/coracao-agua",peca:"peca-3",furos:37,velocidade:1.7},   // velocidade 1.7: a água escoa mais rápido (antes 1.25)
  abertura:true,   // ao abrir: monta, põe as mangueiras, liga a água e mostra por dentro, em sequência; os botões só aparecem no fim
@@ -918,7 +918,7 @@ function medidaTick(){if(medida&&holder&&chuva&&chuva.erguido&&!(dentro&&dentro.
  medT.style.left=x+"px";medT.style.top=m+"px";medL.style.left=lm+"px";medL.style.top=ly+"px";
  if(medD.style.display!=="none"){const dx=Math.max(8,Math.min(lx,w-110)),dy=Math.min(ly+14,h-58);medD.setAttribute("transform",`translate(${dx},${dy})`);medC.style.left=(dx+52)+"px";medC.style.top=(dy+22)+"px"}
  medEl.hidden=false}
-// com a água ligada o coração fica pendurado: uma cota do chão até a base, com a altura real (1,90 m)
+// com a água ligada o coração fica pendurado: uma cota do chão até a base, com a altura real (1,85 m, logo acima da cabeça do manequim de 1,73 m)
 function medidaChao(){const {sz,k,casco}=medida,w=canvas.clientWidth,h=canvas.clientHeight,x1=chuva.subida;
  if(x1<1){if(!medEl.hidden)medEl.hidden=true;return}
  _mr.setFromMatrixColumn(camera.matrixWorld,0);_mr.y=0;if(_mr.lengthSq()<1e-6)_mr.set(1,0,0);_mr.normalize();
