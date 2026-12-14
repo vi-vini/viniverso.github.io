@@ -737,7 +737,7 @@ btnAgua.onclick=async()=>{if(!chuvaCfg||!holder)return;
   btnAgua.disabled=false}
  if(vp)vpSai();if(mont&&mont.ativo)montFim();
  if(rtOn){rtOn=false;btnRT.setAttribute("aria-pressed","false");if(RT)RT.ready=false;rtUI()}
- if(chuva.ligada)chuva.desliga();else chuva.liga();aguaUI();request()};
+ if(chuva.ligada)chuva.desliga();else{if(controls.autoRotate)setRot(false);chuva.liga()}aguaUI();request()};   // o giro automático tiraria a câmera da frente
 function dentroUI(){const on=!!(dentro&&dentro.ativo);btnDentro.textContent=on?"Pular":"Ver por dentro";btnDentro.setAttribute("aria-pressed",String(on))}
 // botão de mostrar/ocultar uma peça opcional do modelo (no Fury, os 18 bracinhos demoníacos)
 let extraObj=null,extraOff=false,extraCfg=null;const btnExtra=$("#vextra");
