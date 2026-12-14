@@ -1,7 +1,8 @@
-// Manequim do banho: um corpo gordo, todo preto, com a silhueta brilhando, que se mexe como quem toma banho debaixo do coração.
-// O corpo é o corpo base do MakeHuman (MPFB2, CC0 1.0) com os alvos de peso no máximo, com o esqueleto "game engine" de 53 ossos.
+// Manequim do banho: um corpo gordo, todo preto, com só a silhueta externa brilhando, parado debaixo do coração.
+// O corpo é o corpo base do MakeHuman (MPFB2, CC0 1.0) com os alvos de peso no máximo e o esqueleto "game engine" de 53 ossos,
+// com os braços abaixados e as mãos sobre as coxas já na malha (ombros corrigidos ao abaixar) e um cabelo curto de malha sólida.
 // A animação é feita aqui, em código: parado debaixo da água, de cabeça baixa, respirando devagar e trocando o peso de perna.
-// Os braços ficam quase no repouso do arquivo, para os ombros não deformarem.
+// Os braços não giram: a pose deles já está no arquivo.
 
 const VERT = `
 #include <common>
@@ -19,30 +20,27 @@ void main() {
   vN = normalize(normalMatrix * objectNormal); vV = normalize(-mv.xyz);
   gl_Position = projectionMatrix * mv;
 }`;
-// corpo: preto, com a borda acesa (quanto mais de lado a superfície está para a câmera, mais brilha)
+// corpo: preto liso, sem brilho na superfície
 const FRAG_CORPO = `
-uniform vec3 cor; uniform float forca, pot, pulso;
-varying vec3 vN; varying vec3 vV;
-void main() {
-  float f = pow(1. - abs(dot(normalize(vN), normalize(vV))), pot);
-  gl_FragColor = vec4(cor * f * forca * pulso, 1.);
-}`;
-// halo: uma casca um pouco maior, só as faces de trás, somada à imagem; forte junto do corpo e sumindo para fora
+void main() { gl_FragColor = vec4(0., 0., 0., 1.); }`;
+// halo: uma casca um pouco maior, só as faces de trás, somada à imagem; forte junto do corpo e sumindo para fora.
+// Ela se desenha no fundo da cena (profundidade quase 1): só aparece onde não há nada na frente, ou seja, fora da silhueta
+// externa do corpo. Braço na frente da barriga ou mão sobre a coxa não acendem linha nenhuma por dentro.
 const FRAG_HALO = `
 uniform vec3 cor; uniform float forca, pulso;
 varying vec3 vN; varying vec3 vV;
 void main() {
-  float f = pow(abs(dot(normalize(vN), normalize(vV))), 1.6);
+  float f = pow(abs(dot(normalize(vN), normalize(vV))), 1.4);
   gl_FragColor = vec4(cor * f * forca * pulso, 1.);
+  gl_FragDepth = .99999;
 }`;
 
 export function banhoPrepara(THREE, o, C = {}) {
   const cor = new THREE.Color(C.cor ?? 0x9fd8ff);
   const U = { cor: { value: cor }, pulso: { value: 1 } };
-  const matCorpo = new THREE.ShaderMaterial({ vertexShader: VERT, fragmentShader: FRAG_CORPO,
-    uniforms: { ...U, esp: { value: 0 }, forca: { value: C.forca ?? 1.6 }, pot: { value: C.pot ?? 2.6 } } });
+  const matCorpo = new THREE.ShaderMaterial({ vertexShader: VERT, fragmentShader: FRAG_CORPO, uniforms: { esp: { value: 0 } } });
   const matHalo = new THREE.ShaderMaterial({ vertexShader: VERT, fragmentShader: FRAG_HALO,
-    uniforms: { ...U, esp: { value: C.halo ?? .022 }, forca: { value: .55 } },
+    uniforms: { ...U, esp: { value: C.halo ?? .03 }, forca: { value: C.forca ?? 1.1 } },
     side: THREE.BackSide, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false });
 
   let corpo = null;
@@ -61,7 +59,7 @@ export function banhoPrepara(THREE, o, C = {}) {
   return {
     corpo, halo,
     tick(t) {
-      U.pulso.value = .88 + .12 * Math.sin(t * 2.1);
+      U.pulso.value = .9 + .1 * Math.sin(t * 2.1);
       for (const b of ossos) b.quaternion.identity();
       const resp = Math.sin(t * 2 * Math.PI / 4.2), peso = Math.sin(t * 2 * Math.PI / 11);   // respiração (4,2 s) e troca do peso entre as pernas (11 s)
       rot("pelvis", 0, peso * .02, peso * .018);
@@ -71,8 +69,7 @@ export function banhoPrepara(THREE, o, C = {}) {
       rot("spine_03", .1 - resp * .018, 0, 0);
       rot("neck_01", .24, Math.sin(t * .37) * .05, 0);
       rot("head", .3 + resp * .02, Math.sin(t * .29) * .06, Math.sin(t * .23) * .03);
-      // braços no repouso do arquivo: o ombro não gira (girar só 0,05 rad já amassa a axila deste corpo); só o cotovelo dobra de leve
-      rot("lowerarm_l", -.18, 0, 0); rot("lowerarm_r", -.18, 0, 0);
+      // os braços já vêm abaixados no arquivo, com as mãos sobre as coxas: os ombros não giram aqui
     },
     dispose() { halo.removeFromParent(); matCorpo.dispose(); matHalo.dispose() },
   };
