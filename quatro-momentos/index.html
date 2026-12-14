@@ -290,10 +290,10 @@ const Y=new THREE.Vector3(0,1,0),zee=new THREE.Vector3(0,0,1);
 const C3=a=>new THREE.Color(a[0],a[1],a[2]);
 // ---------- céu (Stylized/Sky do Unity, com os valores da cena) ----------
 const cloudFallback=new THREE.DataTexture(new Uint8Array([128,128,128,255]),1,1);cloudFallback.needsUpdate=true;
-const skyU={top:{value:new THREE.Vector3(.416,.584,.493)},bot:{value:new THREE.Vector3(.83,.52,.15)},sun:{value:new THREE.Vector3(0,.6,.8)},sunC:{value:new THREE.Vector3(.8,.26,.16)},halo:{value:new THREE.Vector3(.77,.53,.6)},stars:{value:0},photoTex:{value:cloudFallback},photoMix:{value:0},photoOffset:{value:-.08}};
+const skyU={top:{value:new THREE.Vector3(.416,.584,.493)},bot:{value:new THREE.Vector3(.83,.52,.15)},sun:{value:new THREE.Vector3(0,.6,.8)},sunC:{value:new THREE.Vector3(.8,.26,.16)},halo:{value:new THREE.Vector3(.77,.53,.6)},stars:{value:0},photoTex:{value:cloudFallback},photoMix:{value:0},photoOffset:{value:-.08},photoGrade:{value:0}};
 const skyMat=new THREE.ShaderMaterial({side:THREE.BackSide,depthWrite:false,fog:false,uniforms:skyU,
 vertexShader:"varying vec3 vd;varying vec2 skyUv;void main(){vd=normalize(position);skyUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}",
-fragmentShader:`varying vec3 vd;varying vec2 skyUv;uniform vec3 top,bot,sun,sunC,halo;uniform float stars,photoMix,photoOffset;uniform sampler2D photoTex;
+fragmentShader:`varying vec3 vd;varying vec2 skyUv;uniform vec3 top,bot,sun,sunC,halo;uniform float stars,photoMix,photoOffset,photoGrade;uniform sampler2D photoTex;
 void main(){vec3 d=normalize(vd);float h=d.y;
 vec3 low=mix(bot*.55,bot,smoothstep(-.5,0.,h));
 vec3 c=mix(low,top,pow(clamp(h,0.,1.),.62));
@@ -304,6 +304,12 @@ if(photoMix>.5){vec3 p=texture2D(photoTex,vec2(fract(skyUv.x+photoOffset),skyUv.
 // Uma amostra plana do mesmo céu preserva textura sem raios radiais no zênite.
 if(h>.93){vec2 capUv=vec2(fract(.42+photoOffset+d.x*.42),clamp(.72+d.z*.42,0.,1.));
 p=mix(p,texture2D(photoTex,capUv).rgb,smoothstep(.93,.997,h));}
+if(photoGrade>.5){float lum=dot(p,vec3(.2126,.7152,.0722));
+float shade=1.-smoothstep(.30,.85,lum);
+float high=smoothstep(.02,.48,h);
+p=mix(p,vec3(lum*.98,lum*.80,lum*.91),shade*high*.85);
+float under=exp(-pow((h-.22)/.22,2.));
+p+=vec3(.22,.10,.015)*under*shade*.9;}
 c=mix(c,p,smoothstep(-.04,.06,h));}
 else{c+=halo*pow(s,25.)*.28+sunC*1.4*pow(s,60.)*.5;
 c+=vec3(1.,.9,.7)*smoothstep(.9993,.9997,s)*2.*min(1.,length(sunC)*1.2);}
@@ -346,7 +352,7 @@ const OCEAN_RES=new URLSearchParams(location.search).get("fft")==="256"?256:128;
 const MAR_SHOW=new URLSearchParams(location.search).get("mostra")==="mar";
 let marCinema=false,marCinemaStart=0;
 const CLOUD_MODE=new URLSearchParams(location.search).get("nuvens");
-const CLOUD_TRIAL=CLOUD_MODE==="1"||CLOUD_MODE==="2"||CLOUD_MODE==="3"||CLOUD_MODE==="4";
+const CLOUD_TRIAL=CLOUD_MODE==="1"||CLOUD_MODE==="2"||CLOUD_MODE==="3"||CLOUD_MODE==="4"||CLOUD_MODE==="5";
 let oceanKit=null,oceanError="";
 const mode=$("#jmode"),bGy=$("#jgytoggle"),bPlay=$("#jplay"),bar=$("#jbar"),title=$("#jroute"),bSp=$("#jspeed"),fade=$("#jfade"),card=$("#jcard"),bSom=$("#jsom");
 const setMode=t=>{mode.textContent=t};
@@ -1234,13 +1240,14 @@ function mkMatte(){
   if(gen!==mtGen||!matte){at.dispose();sh.dispose();return}
   NUV.uNT.value=sh;NUV.uNP.value.set(d.P,d.o[0],d.o[1],0);const nv=mkNuvens(d,at);nv.name="nuvens";matte.add(nv);matte.userData.tex=[at,sh]}).catch(e=>console.log("nuvens:",e.message));
  return root}
-// A baía compara o atlas e dois panoramas CC0; o modo 4 move o segundo lentamente.
+// A baía compara o atlas e panoramas CC0; o modo 5 grada as cores do modo 4.
 function mkNuvensBaia(){
  const gen=++mtGen,root=new THREE.Group();root.name="matte";root.userData.cloudOnly=true;
- if(CLOUD_MODE==="2"||CLOUD_MODE==="3"||CLOUD_MODE==="4"){
+ if(CLOUD_MODE==="2"||CLOUD_MODE==="3"||CLOUD_MODE==="4"||CLOUD_MODE==="5"){
   root.userData.photo=true;
   skyU.photoOffset.value=CLOUD_MODE==="2"?-.08:0;
-  const photo=CLOUD_MODE==="3"||CLOUD_MODE==="4"?"jogo/ceu/farm-belfast-puresky-2k.webp":"jogo/ceu/belfast-sunset-puresky-2k.webp";
+  skyU.photoGrade.value=CLOUD_MODE==="5"?1:0;
+  const photo=CLOUD_MODE==="3"||CLOUD_MODE==="4"||CLOUD_MODE==="5"?"jogo/ceu/farm-belfast-puresky-2k.webp":"jogo/ceu/belfast-sunset-puresky-2k.webp";
   new THREE.TextureLoader().loadAsync(photo).then(at=>{
    if(gen!==mtGen||matte!==root){at.dispose();return}
    at.colorSpace=THREE.SRGBColorSpace;at.wrapS=THREE.RepeatWrapping;at.needsUpdate=true;
@@ -1256,10 +1263,10 @@ function mkNuvensBaia(){
   NUV.uNP.value.set(d.P,d.o[0],d.o[1],0);at.anisotropy=2;const nv=mkNuvens(d,at);nv.name="nuvens";root.add(nv);root.userData.tex=[at];
  }).catch(e=>console.warn("nuvens da baía:",e));
  return root}
-function freeMatte(){mtGen++;mtCtx=null;NUV.uNK.value=0;skyU.photoOffset.value=-.08;if(!matte)return;skyU.photoMix.value=0;skyU.photoTex.value=cloudFallback;bgScene.remove(matte);matte.traverse(o=>{if(o.isMesh&&o.geometry!==BBG){o.geometry.dispose();if(matte.userData.cloudOnly)o.material.dispose()}});(matte.userData.tex||[]).forEach(t=>t.dispose());if(NUV.uNT.value&&(matte.userData.tex||[]).includes(NUV.uNT.value))NUV.uNT.value=null;matte=null}
+function freeMatte(){mtGen++;mtCtx=null;NUV.uNK.value=0;skyU.photoOffset.value=-.08;skyU.photoGrade.value=0;if(!matte)return;skyU.photoMix.value=0;skyU.photoTex.value=cloudFallback;bgScene.remove(matte);matte.traverse(o=>{if(o.isMesh&&o.geometry!==BBG){o.geometry.dispose();if(matte.userData.cloudOnly)o.material.dispose()}});(matte.userData.tex||[]).forEach(t=>t.dispose());if(NUV.uNT.value&&(matte.userData.tex||[]).includes(NUV.uNT.value))NUV.uNT.value=null;matte=null}
 function tickMatte(dt){
  if(!matte){NUV.uNK.value=0;return}
- if(matte.userData.photo){NUV.uNK.value=0;if(CLOUD_MODE==="4")skyU.photoOffset.value=(skyU.photoOffset.value+dt*.00006)%1;return}
+ if(matte.userData.photo){NUV.uNK.value=0;if(CLOUD_MODE==="4"||CLOUD_MODE==="5")skyU.photoOffset.value=(skyU.photoOffset.value+dt*.00006)%1;return}
  {const W=NUV.uNW.value,P=NUV.uNP.value.x;W.addScaledVector(MT_WIND,dt*(window.__nuvVel||1));W.x%=P;W.y%=P}
  NUV.uNK.value=matte.userData.cloudOnly?0:window.__nuvK!=null?window.__nuvK:NUV.uNT.value?.72*Math.min(1,Math.max(0,(sunDir.y-.07)/.22))*(1-.6*rainAmt):0;
  const nv=matte.getObjectByName("nuvens");if(nv)nv.userData.tick();
