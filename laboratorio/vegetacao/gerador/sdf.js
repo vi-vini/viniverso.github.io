@@ -67,6 +67,9 @@ export function malhaSDF(prims, op) {
   const maxV = op.maxVoxels ?? 2.5e6;
   if ((ext[0] / h + 3) * (ext[1] / h + 3) * (ext[2] / h + 3) > maxV) h = Math.cbrt((ext[0] * ext[1] * ext[2]) / maxV) * 1.05;
   for (let c = 0; c < 3; c++) { mn[c] -= h * 1.5; mx[c] += h * 1.5; }
+  // Um galho mais fino que o voxel pode passar entre as amostras da grade e virar contas soltas. Com
+  // raioMinimoVoxel, nenhum cone fica abaixo dessa fração do voxel (√3/2 ≈ 0,87 garante amostra negativa no eixo).
+  if (op.raioMinimoVoxel) { const rm = h * op.raioMinimoVoxel; for (const p of P) { if (p.v[6] < rm) p.v[6] = rm; if (p.v[7] < rm) p.v[7] = rm; } }
   const nx = Math.ceil((mx[0] - mn[0]) / h) + 1, ny = Math.ceil((mx[1] - mn[1]) / h) + 1, nz = Math.ceil((mx[2] - mn[2]) / h) + 1;
   const N = nx * ny * nz, sy = nx, sz = nx * ny;
   const LONGE = h * 6;

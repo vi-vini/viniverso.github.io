@@ -468,7 +468,9 @@ async function medirRajada(n = 40) {
   return {
     rajadaQuadros: paredes.length, rajadaP50: percentil(paredes, 0.5), rajadaP95: percentil(paredes, 0.95), rajadaFPS: 1000 / percentil(paredes, 0.5),
     rajadaCPU: percentil(cpus, 0.5), rajadaGPU: gpus.length ? percentil(gpus, 0.5) : null, rajadaGPUp95: gpus.length ? percentil(gpus, 0.95) : null,
-    chamadasRajada: (ctx.webgpu ? info.drawCalls : info.calls) ?? null, triangulosRajada: info.triangles ?? null, porNivelRajada: porNivel,
+    // no WebGPU, info.render.triangles acumula entre quadros: não vale como contagem por quadro
+    chamadasRajada: (ctx.webgpu ? info.drawCalls : info.calls) ?? null, triangulosRajada: ctx.webgpu ? null : info.triangles ?? null, porNivelRajada: porNivel,
+    ...(ctx.webgpu && r.drawingPipeline?.info ? { meshletClusters: r.drawingPipeline.info.clusters, meshletTriangulos: r.drawingPipeline.info.triangles } : {}),
   };
 }
 /** Órbita fixa em volta da floresta: aquece, zera o medidor e amostra por `duracao` ms (no máximo `maxQuadros`).

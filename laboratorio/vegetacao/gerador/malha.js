@@ -305,12 +305,12 @@ export function construirMalha(esq, op, seed, cfg) {
   let recorteY = null, sdfInfo = null;
   if (modo === 'hibrido' || modo === 'sdf') {
     const total = modo === 'sdf';
-    const filtro = total ? (no) => no.tipo !== TIPO.CIPO : (no, pa) => no.tipo !== TIPO.CIPO && !no.respiradouro && no.p[1] < alturaRegiao + no.r && pa.p[1] < alturaRegiao + pa.r * 2 && (no.tipo === TIPO.TRONCO || no.r > op.raioTronco * 0.08 || no.aleta);
+    const filtro = total ? (no) => no.tipo !== TIPO.CIPO && (no.tipo === TIPO.TRONCO || !(no.r < tcfg.raioMinimo)) : (no, pa) => no.tipo !== TIPO.CIPO && !no.respiradouro && no.p[1] < alturaRegiao + no.r && pa.p[1] < alturaRegiao + pa.r * 2 && (no.tipo === TIPO.TRONCO || no.r > op.raioTronco * 0.08 || no.aleta);
     const prims = primitivas(esq, filtro);
     const caixa = esq.caixa();
     const regiao = total ? null : { mn: [caixa.mn[0] - 1, -2, caixa.mn[2] - 1], mx: [caixa.mx[0] + 1, alturaRegiao, caixa.mx[2] + 1] };
     const voxel = (M.voxel || (total ? Math.max(op.raioPonta * 0.9, H * 0.004) : op.raioTronco / 5)) / Math.sqrt(res);
-    const m = malhaSDF(prims, { voxel: M.voxel ? M.voxel / Math.sqrt(res) : voxel, maxVoxels: (M.maxVoxels ?? 2.2e6) * Math.min(1, res), suavizacao: M.suavizacaoSDF, suavizacaoMin: total ? op.raioPonta * 0.3 : 0, regiao, topo: total ? null : { y: alturaRegiao, faixa: Math.max(voxel * 3, op.raioTronco * 0.6) }, escalaUV: 1 / (op.casca.escalaTextura ?? 0.6) });
+    const m = malhaSDF(prims, { voxel: M.voxel ? M.voxel / Math.sqrt(res) : voxel, maxVoxels: (M.maxVoxels ?? 2.2e6) * Math.min(1, res), suavizacao: M.suavizacaoSDF, suavizacaoMin: total ? op.raioPonta * 0.3 : 0, raioMinimoVoxel: total ? (M.raioMinimoVoxel ?? 0.9) : 0, regiao, topo: total ? null : { y: alturaRegiao, faixa: Math.max(voxel * 3, op.raioTronco * 0.6) }, escalaUV: 1 / (op.casca.escalaTextura ?? 0.6) });
     if (m) {
       // separa os triângulos fundidos por tipo da primitiva mais próxima
       const porParte = Object.fromEntries(PARTES.map(k => [k, []]));

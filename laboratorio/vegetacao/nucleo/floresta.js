@@ -93,6 +93,39 @@ export function assarImpostor(renderer, cena, grupo, { vistas = 8, lado = 256 } 
   return { material: mat, geometria: geo, alvo, L, H, meiaPrecisao: meia };
 }
 
+// O MeshletDrawingPipeline (three 0.187) só aceita material de um lado, sem cores por vértice, sem alphaToCoverage e
+// sem transparência; o resto ele devolve ao pipeline comum, sem avisar. Para a floresta de meshlets usamos cópias
+// compatíveis: a cor média dos vértices vai para material.color, e as folhas (cartões de dois lados) ganham as faces
+// de trás como triângulos próprios, com a normal invertida.
+const cacheMeshlet = new WeakMap();
+function compativelMeshlet(m) {
+  let c = cacheMeshlet.get(m.geometry);
+  if (c && c.base === m.material) return c;
+  const g0 = m.geometry, mat = m.material.clone();
+  mat.vertexColors = false; mat.alphaToCoverage = false; mat.transparent = false; mat.alphaHash = false;
+  const cor = g0.getAttribute('color');
+  if (cor) {
+    let r = 0, gg = 0, b = 0; const k = cor.itemSize;
+    for (let i = 0; i < cor.count; i++) { r += cor.array[i * k]; gg += cor.array[i * k + 1]; b += cor.array[i * k + 2]; }
+    mat.color.multiply(new THREE.Color(r / cor.count, gg / cor.count, b / cor.count));
+  }
+  let geo = g0;
+  if (m.material.side !== THREE.FrontSide) {
+    mat.side = THREE.FrontSide;
+    geo = new THREE.BufferGeometry(); const nv = g0.getAttribute('position').count;
+    for (const [nome, a] of Object.entries(g0.attributes)) {
+      const arr = new a.array.constructor(a.array.length * 2); arr.set(a.array); arr.set(a.array, a.array.length);
+      if (nome === 'normal') for (let i = a.array.length; i < arr.length; i++) arr[i] = -arr[i];
+      geo.setAttribute(nome, new THREE.BufferAttribute(arr, a.itemSize, a.normalized));
+    }
+    const ix = g0.index.array, nx = new Uint32Array(ix.length * 2); nx.set(ix);
+    for (let t = 0; t < ix.length; t += 3) { nx[ix.length + t] = ix[t] + nv; nx[ix.length + t + 1] = ix[t + 2] + nv; nx[ix.length + t + 2] = ix[t + 1] + nv; }
+    geo.setIndex(new THREE.BufferAttribute(nx, 1)); geo.computeBoundingSphere(); geo.computeBoundingBox();
+  }
+  c = { base: m.material, geo, mat }; cacheMeshlet.set(m.geometry, c);
+  return c;
+}
+
 export class Floresta {
   constructor(ctx) { this.ctx = ctx; this.grupo = new THREE.Group(); this.grupo.name = 'floresta'; ctx.cena.add(this.grupo); this.objs = []; this.stats = {}; }
 
@@ -115,7 +148,8 @@ export class Floresta {
       }
     } else if (modo === 'instancing' || modo === 'meshlets') {
       for (const m of lod0.grupo.children) {
-        const im = new THREE.InstancedMesh(m.geometry, m.material, n);
+        const { geo, mat } = modo === 'meshlets' ? compativelMeshlet(m) : { geo: m.geometry, mat: m.material };
+        const im = new THREE.InstancedMesh(geo, mat, n);
         pos.forEach((p, i) => im.setMatrixAt(i, matriz(p)));
         im.castShadow = true; im.receiveShadow = true; im.name = m.name + '_inst';
         im.computeBoundingSphere(); this.grupo.add(im); this.objs.push(im);
