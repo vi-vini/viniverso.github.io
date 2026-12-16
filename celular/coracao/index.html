@@ -581,12 +581,17 @@ giro.aoMudar = () => { clearTimeout(semGiro); $('#bGiro').hidden = true; avisaUm
 function semResposta() { clearTimeout(semGiro); semGiro = setTimeout(() => { if (!giro.ativo && /Android|iPhone|iPad|Mobile/i.test(navigator.userAgent)) avisaUmTempo(emMoldura ? 'O giroscópio não respondeu dentro da prévia do Claude. Arraste o dedo para olhar em volta, ou abra o link direto da página.' : 'O giroscópio não respondeu. Arraste o dedo para olhar em volta.', 7000) }, 2500) }
 function preparaGiro() {
   if (giro.ativo) return;
-  if (giro.precisaPermissao) { $('#bGiro').hidden = false; return }
+  if (giro.precisaPermissao) { if (!pediu) avisaUmTempo('Toque na tela para ligar o giroscópio e olhar em volta movendo o celular.', 6000); return }
   giro.liga(); semResposta();
 }
-$('#bGiro').onclick = async () => { audio(); const r = await giro.pede();
-  if (r === 'ok') { $('#bGiro').hidden = true; semResposta() }
-  else avisaUmTempo(r === 'negado' ? 'O giroscópio foi recusado. Arraste o dedo para olhar em volta (para liberar, recarregue a página).' : 'Não deu para ligar o giroscópio aqui' + (emMoldura ? ' dentro da prévia do Claude' : '') + '. Arraste o dedo para olhar em volta.', 7000) };
+// No iPhone o primeiro toque em qualquer lugar da tela pede a permissão do giroscópio.
+let pediu = false, avisouErro = false;
+function tiraToque() { removeEventListener('touchend', primeiroToque, true); removeEventListener('click', primeiroToque, true) }
+async function primeiroToque() { if (pediu || giro.ativo) return tiraToque(); pediu = true; const r = await giro.pede();
+  if (r === 'ok') { tiraToque(); semResposta() }
+  else if (r === 'negado') { tiraToque(); avisaUmTempo('O giroscópio foi recusado. Arraste o dedo para olhar em volta (para liberar, recarregue a página).', 7000) }
+  else { pediu = false; if (!avisouErro) { avisouErro = true; avisaUmTempo('Não deu para ligar o giroscópio aqui' + (emMoldura ? ' dentro da prévia do Claude' : '') + '. Arraste o dedo para olhar em volta.', 7000) } } }
+if (giro.precisaPermissao) { addEventListener('touchend', primeiroToque, { capture: true, passive: true }); addEventListener('click', primeiroToque, true) }
 $('#bCentra').onclick = () => centraVista();
 
 // ---------- toque: arrastar peças e mangueiras, tocar no registro, olhar em volta ----------
