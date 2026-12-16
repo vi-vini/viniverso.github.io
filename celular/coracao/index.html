@@ -1,0 +1,753 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Coração no celular</title>
+<meta name="claude:search" content="Versão para celular do protótipo de montar o chuveiro em forma de coração: as seis peças impressas ficam numa mesa e o giroscópio do celular move a vista, como uma janela para a cena. Com o dedo a pessoa arrasta cada peça até o holograma para encaixar, arrasta as três mangueiras vermelhas até os bicos e toca no registro para a água cair pelos furos da bacia. Sem giroscópio, arrastar o dedo gira a vista.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@75..125,400..800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#0c0e13;--ink:#f2f0ee;--dim:#a9aab2;--red:#d8262c;--panel:rgba(18,20,27,.86)}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:16px/1.45 "Archivo",system-ui,sans-serif;overflow:hidden;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+canvas{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}
+header{position:fixed;left:0;right:0;top:0;padding:calc(14px + env(safe-area-inset-top)) 16px 0;display:flex;gap:12px;align-items:flex-start;pointer-events:none}
+header>*{pointer-events:auto}
+h1{margin:0;font-size:22px;line-height:1.05;font-weight:800;font-stretch:112%;flex:1}
+h1 small{display:block;font-size:14px;font-weight:400;font-stretch:100%;color:var(--dim);margin-top:4px}
+button{font:inherit;font-size:15px;color:var(--ink);background:var(--panel);border:1px solid rgba(255,255,255,.16);border-radius:12px;min-height:44px;padding:0 16px;cursor:pointer;backdrop-filter:blur(8px)}
+button:focus-visible{outline:2px solid #fff;outline-offset:2px}
+button:disabled{opacity:.45;cursor:default}
+button[hidden]{display:none}
+button.main{background:var(--red);border-color:var(--red);font-weight:700}
+#mais{width:44px;padding:0;font-size:20px;letter-spacing:1px}
+#menu{position:fixed;right:16px;top:calc(66px + env(safe-area-inset-top));display:flex;flex-direction:column;gap:8px;align-items:stretch}
+#menu[hidden]{display:none}
+footer{position:fixed;left:0;right:0;bottom:0;padding:0 16px calc(16px + env(safe-area-inset-bottom));display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:center;pointer-events:none}
+footer>*{pointer-events:auto}
+#estado{width:100%;text-align:center;font-size:15px;color:var(--ink);text-shadow:0 1px 6px #000}
+#aviso{position:fixed;left:16px;right:16px;bottom:120px;margin:auto;max-width:520px;background:var(--panel);border:1px solid rgba(255,255,255,.16);border-radius:14px;padding:14px 16px;font-size:15px}
+#aviso[hidden]{display:none}
+#carga{position:fixed;inset:0;display:grid;place-items:center;font-size:15px;color:var(--dim);pointer-events:none}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<canvas id="c" aria-label="Cena 3D com as peças do coração numa mesa, uma bacia e um registro de água. Mova o celular para olhar em volta."></canvas>
+<div id="carga">Carregando as peças do coração…</div>
+<header>
+<h1>Coração no celular<small>Chuveiro coração · 6 peças de PETG, 3 mangueiras e a água</small></h1>
+<button id="mais" type="button" aria-expanded="false" aria-controls="menu" title="Mais opções">···</button>
+</header>
+<div id="menu" hidden>
+<button id="bPeca" type="button">Encaixar a próxima peça</button>
+<button id="bMang" type="button">Pôr uma mangueira</button>
+<button id="bAgua" type="button">Ligar a água</button>
+<button id="bReset" type="button">Recomeçar</button>
+</div>
+<div id="aviso" hidden></div>
+<footer>
+<div id="estado"></div>
+<button id="bGiro" class="main" type="button" hidden>Usar o giroscópio</button>
+<button id="bCentra" type="button">Centralizar</button>
+</footer>
+
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
+<script type="module">
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+// ---------- giroscópio: o celular vira uma janela para a cena ----------
+// Uso: const giro = criaGiro(THREE); giro.base(yaw, pitch) define para onde a vista olha ao centralizar;
+// giro.aplica(camera) a cada quadro; giro.arrasta(dx, dy) soma o arrasto do dedo (rad); giro.centra() volta à vista de frente.
+function criaGiro(THREE) {
+  const rad = THREE.MathUtils.degToRad, Y = new THREE.Vector3(0, 1, 0), Z = new THREE.Vector3(0, 0, 1), X = new THREE.Vector3(1, 0, 0);
+  const eul = new THREE.Euler(), q0 = new THREE.Quaternion(), q1 = new THREE.Quaternion(-Math.sqrt(.5), 0, 0, Math.sqrt(.5));
+  const qDev = new THREE.Quaternion(), qAlvo = new THREE.Quaternion(), qa = new THREE.Quaternion(), f = new THREE.Vector3();
+  let dado = null, ativo = false, ouvindo = false, centrar = true, liso = false;
+  let yawBase = 0, pitchBase = 0, yawDev = 0, pitchDev = 0, olharYaw = 0, olharPitch = 0;
+  const precisaPermissao = typeof DeviceOrientationEvent !== 'undefined' && typeof DeviceOrientationEvent.requestPermission === 'function';
+  const temSensor = typeof DeviceOrientationEvent !== 'undefined';
+  function ev(e) {
+    if (e.alpha == null || e.beta == null || e.gamma == null) return;
+    dado = { a: e.alpha, b: e.beta, g: e.gamma };
+    if (!ativo) { ativo = true; centrar = true; G.aoMudar && G.aoMudar() }
+  }
+  function ouve() { if (ouvindo) return; ouvindo = true; addEventListener('deviceorientation', ev, true) }
+  function angTela() { return (screen.orientation && screen.orientation.angle) || +window.orientation || 0 }
+  const G = {
+    aoMudar: null,
+    precisaPermissao, temSensor,
+    get ativo() { return ativo },
+    get ouvindo() { return ouvindo },
+    // iOS: só pode pedir dentro de um toque
+    async pede() {
+      if (!precisaPermissao) { ouve(); return 'ok' }
+      try { const r = await DeviceOrientationEvent.requestPermission(); if (r === 'granted') { ouve(); return 'ok' } return 'negado' }
+      catch (e) { return 'erro:' + (e && e.name || e) }
+    },
+    liga() { if (!precisaPermissao && temSensor) ouve() },
+    base(yaw, pitch) { yawBase = yaw; pitchBase = pitch },
+    centra() { centrar = true; olharYaw = 0; olharPitch = 0; liso = false },
+    arrasta(dx, dy) { olharYaw += dx; olharPitch = THREE.MathUtils.clamp(olharPitch + dy, -1.45, 1.45) },
+    // orientação do aparelho em quatérnio (mesma conta do antigo DeviceOrientationControls do three.js)
+    quatAparelho(out) {
+      if (!dado) return null;
+      eul.set(rad(dado.b), rad(dado.a), -rad(dado.g), 'YXZ');
+      return out.setFromEuler(eul).multiply(q1).multiply(q0.setFromAxisAngle(Z, -rad(angTela())));
+    },
+    aplica(camera) {
+      if (ativo && G.quatAparelho(qDev)) {
+        if (centrar) {   // o rumo e a inclinação de agora passam a ser a vista de frente
+          f.set(0, 0, -1).applyQuaternion(qDev);
+          yawDev = Math.atan2(-f.x, -f.z); pitchDev = Math.asin(THREE.MathUtils.clamp(f.y, -1, 1));
+          centrar = false; liso = false;
+        }
+        qAlvo.setFromAxisAngle(Y, yawBase - yawDev + olharYaw).multiply(qDev)
+          .multiply(qa.setFromAxisAngle(X, pitchBase - pitchDev + olharPitch));
+      } else {
+        centrar = false;
+        eul.set(pitchBase + olharPitch, yawBase + olharYaw, 0, 'YXZ'); qAlvo.setFromEuler(eul);
+      }
+      if (liso) camera.quaternion.slerp(qAlvo, .45); else { camera.quaternion.copy(qAlvo); liso = true }
+    },
+    // para testes: simula o sensor
+    _simula(a, b, g) { ev({ alpha: a, beta: b, gamma: g }) }
+  };
+  return G;
+}
+
+{
+const $ = s => document.querySelector(s);
+const V = () => new THREE.Vector3(), Q = () => new THREE.Quaternion();
+const ease = x => x < 0 ? 0 : x > 1 ? 1 : 1 - Math.pow(1 - x, 3);
+const suave = x => x < 0 ? 0 : x > 1 ? 1 : x * x * (3 - 2 * x);
+const empurra = x => { const e = suave(x); return e + .025 * Math.sin(Math.PI * 2 * 5 * e) };   // um tranco em cada anel do espigão
+
+// ---------- dados do modelo (mesmos do visualizador do coração) ----------
+const BICOS = [{c:[-109.47,170.02,64.54],a:[-.6343,.5221,.5702],peca:2},{c:[68.67,87.42,28.53],a:[.8068,-.3195,-.497],peca:1},{c:[31.41,116.29,-53.53],a:[.5526,-.3764,-.7436],peca:1}];
+const NOMES = {"peca-1":"peça 1 · bico","peca-2":"peça 2 · bico","peca-3":"peça 3","peca-4":"peça 4","peca-5":"peça 5","peca-6":"peça 6 · bacia"};
+const ORDEM = ["peca-4","peca-5","peca-3","peca-1","peca-2","peca-6"];
+const E = { aneis:5, passo:4.6, rAnel:8.25, rRaiz:7.5, rPonta:6.9, rFuro:5, pescoco:3, ponta:1, rosca:{ r:10.9, z:12.8 } };
+const L = E.pescoco + E.aneis * E.passo + E.ponta;   // 27 mm de espigão
+const ZC = E.pescoco + 2.5 * E.passo;                 // abraçadeira entre o 2º e o 4º anel
+const RM = 10;                                        // raio da mangueira esticada (mm)
+
+// ---------- cena ----------
+const canvas = $('#c');
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+const scene = new THREE.Scene();
+const FUNDO = new THREE.Color(0x0c0e13); scene.background = FUNDO;
+const pmrem = new THREE.PMREMGenerator(renderer);
+scene.environment = pmrem.fromScene(new RoomEnvironment(), .04).texture;
+const FOV = 60;   // mais aberto que no computador: o celular é uma janela, e a mesa dos lados precisa caber ao virar
+const camera = new THREE.PerspectiveCamera(FOV, 1, .01, 60); scene.add(camera);
+scene.add(new THREE.HemisphereLight(0xe4ecff, 0x2a1a14, .7));
+const sol = new THREE.DirectionalLight(0xffffff, 1.7); sol.position.set(.7, 2.6, 1.1); scene.add(sol);
+
+// sala (some na realidade mista)
+const sala = new THREE.Group(); scene.add(sala);
+{ const chao = new THREE.Mesh(new THREE.CircleGeometry(5, 64), new THREE.MeshStandardMaterial({ color: 0x15171d, roughness: .9 }));
+  chao.rotation.x = -Math.PI / 2; sala.add(chao);
+  const g = new THREE.GridHelper(10, 40, 0x2b2f3a, 0x1d2028); g.position.y = .001; sala.add(g); }
+
+// mundo: mesa, bacia, coração, peças, mangueiras, registro e painéis (anda junto quando a mesa vem para perto)
+const mundo = new THREE.Group(); scene.add(mundo);
+let TH = .78;                                       // altura do tampo (m)
+const MESA = { w: 1.5, d: .8 };
+const mesa = new THREE.Group(); mundo.add(mesa);
+const matMadeira = new THREE.MeshStandardMaterial({ color: 0x5a3b2a, roughness: .62 });
+const tampo = new THREE.Mesh(new THREE.BoxGeometry(MESA.w, .04, MESA.d), matMadeira); mesa.add(tampo);
+const pes = [];
+for (const [x, z] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) { const p = new THREE.Mesh(new THREE.BoxGeometry(.05, 1, .05), matMadeira); p.position.set(x * (MESA.w / 2 - .06), 0, z * (MESA.d / 2 - .06)); mesa.add(p); pes.push(p) }
+// bacia que recebe a água
+const BACIA = { x: 0, z: -.12, r: .19 };
+const bacia = new THREE.Group(); mundo.add(bacia);
+{ const perfil = [[0, 0], [.17, 0], [.19, .055], [.182, .057], [.164, .006], [0, .006]].map(([r, y]) => new THREE.Vector2(r, y));
+  bacia.add(new THREE.Mesh(new THREE.LatheGeometry(perfil, 64), new THREE.MeshStandardMaterial({ color: 0xd9dde2, roughness: .25, metalness: .6, side: THREE.DoubleSide }))); }
+const aguaBacia = new THREE.Mesh(new THREE.CircleGeometry(.168, 48), new THREE.MeshStandardMaterial({ color: 0x9fd3ff, roughness: .03, transparent: true, opacity: .55, envMapIntensity: 1.8 }));
+aguaBacia.rotation.x = -Math.PI / 2; aguaBacia.visible = false; bacia.add(aguaBacia);
+let nivelBacia = 0;
+
+function poeMesa(h) {
+  TH = h; tampo.position.y = TH - .02;
+  for (const p of pes) { p.scale.y = TH - .04; p.position.y = (TH - .04) / 2 }
+  bacia.position.set(BACIA.x, TH, BACIA.z);
+  registro.position.set(.6, TH, -.3);
+  menuVR.position.set(-.56, TH + .14, .36);
+  painel.position.set(0, TH + .78, -.36);
+}
+
+// ---------- materiais ----------
+function matPetg(base, op) {
+  const m = new THREE.MeshStandardMaterial({ color: base ? base.color.clone() : new THREE.Color(.93, .97, 1), roughness: .12, metalness: 0,
+    transparent: true, opacity: op, envMapIntensity: 1.5, emissive: new THREE.Color(0x40e0ff), emissiveIntensity: 0 });
+  return m;
+}
+const matFantasma = new THREE.MeshBasicMaterial({ color: 0x7fe6ff, transparent: true, opacity: .06, depthWrite: false, blending: THREE.AdditiveBlending });
+
+// ---------- som ----------
+let AC = null, aguaSom = null;
+function audio() {
+  if (!AC) { try { AC = new (window.AudioContext || window.webkitAudioContext)() } catch (e) { return null } }
+  if (AC.state === 'suspended') AC.resume();
+  return AC;
+}
+function clique(forte = 1) {   // ímã encostando: estalo seco + um baque baixo
+  const a = audio(); if (!a) return; const t = a.currentTime;
+  const n = a.createBuffer(1, a.sampleRate * .05, a.sampleRate), d = n.getChannelData(0);
+  for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / d.length, 6);
+  const s = a.createBufferSource(); s.buffer = n; const f = a.createBiquadFilter(); f.type = 'highpass'; f.frequency.value = 1800;
+  const g = a.createGain(); g.gain.value = .5 * forte; s.connect(f).connect(g).connect(a.destination); s.start(t);
+  const o = a.createOscillator(); o.frequency.setValueAtTime(150, t); o.frequency.exponentialRampToValueAtTime(60, t + .12);
+  const g2 = a.createGain(); g2.gain.setValueAtTime(.35 * forte, t); g2.gain.exponentialRampToValueAtTime(.001, t + .15);
+  o.connect(g2).connect(a.destination); o.start(t); o.stop(t + .16);
+}
+function somAgua(liga) {
+  const a = audio(); if (!a) return;
+  if (!aguaSom) {
+    const n = a.createBuffer(1, a.sampleRate * 2, a.sampleRate), d = n.getChannelData(0); let b = 0;
+    for (let i = 0; i < d.length; i++) { b = (b + .02 * (Math.random() * 2 - 1)) / 1.02; d[i] = b * 3 + (Math.random() * 2 - 1) * .35 }
+    const s = a.createBufferSource(); s.buffer = n; s.loop = true;
+    const f = a.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = 900; f.Q.value = .5;
+    const g = a.createGain(); g.gain.value = 0; s.connect(f).connect(g).connect(a.destination); s.start();
+    aguaSom = g;
+  }
+  aguaSom.gain.setTargetAtTime(liga ? .22 : 0, a.currentTime, liga ? .25 : .4);
+}
+
+// ---------- estado ----------
+let pecas = [];          // {nome, o, fantasma, c, box, mat[], spot:{x,z,yaw}, presa}
+let mangs = [];          // {o, tubo, abr, aro, paraf, bico, presa, geoSolta, geoPosta}
+const coracao = new THREE.Group(); coracao.scale.setScalar(.001); mundo.add(coracao);   // o holograma e as peças encaixadas vivem aqui (mm)
+const POS_CORACAO = new THREE.Vector3(0, 0, BACIA.z);   // y = TH + .36
+const anims = [];        // animações de encaixe
+const caindo = new Set();
+let fase = 'pecas';      // pecas → mangueiras → agua
+let aguaLigada = false, alavanca = 0;
+
+// ---------- registro (alavanca vermelha no cano de água) ----------
+const registro = new THREE.Group(); mundo.add(registro);
+const matCano = new THREE.MeshStandardMaterial({ color: 0xcfd3d8, roughness: .3, metalness: .9 });
+const matVermelho = new THREE.MeshStandardMaterial({ color: 0xc21a1f, roughness: .4, emissive: new THREE.Color(0xff3020), emissiveIntensity: 0 });
+const fadeTex = (() => { const c = document.createElement('canvas'); c.width = 256; c.height = 4; const x = c.getContext('2d'), g = x.createLinearGradient(0, 0, 256, 0);
+  g.addColorStop(0, '#fff'); g.addColorStop(.72, '#fff'); g.addColorStop(1, '#000'); x.fillStyle = g; x.fillRect(0, 0, 256, 4); const t = new THREE.CanvasTexture(c); return t })();
+const fadeV = (() => { const c = document.createElement('canvas'); c.width = 4; c.height = 256; const x = c.getContext('2d'), g = x.createLinearGradient(0, 0, 0, 256);
+  g.addColorStop(0, '#000'); g.addColorStop(.35, '#fff'); g.addColorStop(1, '#fff'); x.fillStyle = g; x.fillRect(0, 0, 4, 256); return new THREE.CanvasTexture(c) })();
+{ const cano = new THREE.Mesh(new THREE.CylinderGeometry(.013, .013, 1.4, 20, 1, true), new THREE.MeshStandardMaterial({ color: 0xcfd3d8, roughness: .3, metalness: .9, transparent: true, alphaMap: fadeV }));
+  cano.position.y = .7; registro.add(cano);
+  const flange = new THREE.Mesh(new THREE.CylinderGeometry(.03, .03, .01, 24), matCano); flange.position.y = .005; registro.add(flange);
+  const corpo = new THREE.Mesh(new THREE.SphereGeometry(.026, 24, 16), matCano); corpo.position.y = .2; corpo.scale.set(1, 1.25, 1); registro.add(corpo);
+  const haste = new THREE.Mesh(new THREE.CylinderGeometry(.006, .006, .04, 12), matCano); haste.rotation.x = Math.PI / 2; haste.position.set(0, .2, .035); registro.add(haste); }
+const eixoAlav = new THREE.Group(); eixoAlav.position.set(0, .2, .055); registro.add(eixoAlav);
+const alav = new THREE.Mesh(new THREE.BoxGeometry(.13, .018, .01), matVermelho); alav.position.x = .055; eixoAlav.add(alav);
+const pontaAlav = new THREE.Object3D(); pontaAlav.position.x = .1; eixoAlav.add(pontaAlav);
+
+// ---------- painéis em VR ----------
+function textoCanvas(w, h) { const c = document.createElement('canvas'); c.width = w; c.height = h; const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return { c, x: c.getContext('2d'), t } }
+const P = textoCanvas(1024, 220);
+const painel = new THREE.Mesh(new THREE.PlaneGeometry(.62, .62 * 220 / 1024), new THREE.MeshBasicMaterial({ map: P.t, transparent: true }));
+mundo.add(painel);
+function desenhaPainel(t1, t2) {
+  const { x, c, t } = P; x.clearRect(0, 0, c.width, c.height);
+  x.fillStyle = 'rgba(14,16,22,.82)'; x.beginPath(); x.roundRect(4, 4, c.width - 8, c.height - 8, 34); x.fill();
+  x.fillStyle = '#fff'; x.font = '800 60px Archivo, sans-serif'; x.textAlign = 'center'; x.fillText(t1, c.width / 2, 92);
+  x.fillStyle = '#c7cad3'; x.font = '400 40px Archivo, sans-serif'; x.fillText(t2, c.width / 2, 162); t.needsUpdate = true;
+}
+const menuVR = new THREE.Group(); mundo.add(menuVR); menuVR.rotation.x = -.75;
+const botoes = [];
+function botaoVR(rot, x, y, fn) {
+  const T = textoCanvas(384, 128);
+  const m = new THREE.Mesh(new THREE.BoxGeometry(.135, .045, .012), [0, 0, 0, 0, new THREE.MeshBasicMaterial({ map: T.t }), 0].map(v => v || new THREE.MeshStandardMaterial({ color: 0x23262f })));
+  m.position.set(x, y, 0); menuVR.add(m);
+  const b = { m, T, rot, fn, aceso: 0, ultimo: 0 }; desenhaBotao(b); botoes.push(b); return b;
+}
+function desenhaBotao(b) {
+  const { x, c, t } = b.T; x.fillStyle = b.aceso ? '#d8262c' : '#2a2e39'; x.fillRect(0, 0, c.width, c.height);
+  x.fillStyle = '#fff'; x.font = '700 44px Archivo, sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(b.rot, c.width / 2, c.height / 2 + 2); t.needsUpdate = true;
+}
+const bvRec = botaoVR('Recomeçar', -.075, .03, () => recomeca());
+const bvMesa = botaoVR('Centralizar', .075, .03, () => centraVista());
+const bvPeca = botaoVR('Ajuda: 1 peça', -.075, -.028, () => proxima());
+const bvAgua = botaoVR('Água', .075, -.028, () => alternaAgua());
+
+// ---------- carga do modelo ----------
+const carga = $('#carga');
+async function baixa(url) {
+  const r = await fetch(url); if (!r.ok) throw new Error('HTTP ' + r.status);
+  const total = +r.headers.get('content-length') || 0, rd = r.body.getReader(), partes = []; let n = 0;
+  for (;;) { const { done, value } = await rd.read(); if (done) break; partes.push(value); n += value.length;
+    carga.textContent = `Carregando as peças do coração… ${(n / 1048576).toFixed(1)} MB${total ? ' de ' + (total / 1048576).toFixed(1) + ' MB' : ''}` }
+  const buf = new Uint8Array(n); let o = 0; for (const p of partes) { buf.set(p, o); o += p.length } return buf.buffer;
+}
+
+function apagaRosca(pai, cR, aR) {   // tira a rosca antiga do bico: o espigão de ½″ vai no lugar (igual ao visualizador)
+  const v = V(), m4 = new THREE.Matrix4();
+  pai.traverse(o => {
+    if (!o.isMesh || !o.geometry.index || !/^casca/.test(o.parent.name)) return;
+    const g = o.geometry, p = g.attributes.position, ix = g.index; m4.copy(o.matrixWorld);
+    const dentro = new Uint8Array(p.count);
+    for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i).applyMatrix4(m4).sub(cR); const z = v.dot(aR);
+      dentro[i] = z > .4 && z < E.rosca.z && v.lengthSq() - z * z < E.rosca.r * E.rosca.r ? 1 : 0 }
+    const novo = [];
+    for (let t = 0; t < ix.count; t += 3) { const a = ix.getX(t), b = ix.getX(t + 1), c = ix.getX(t + 2); if (!(dentro[a] && dentro[b] && dentro[c])) novo.push(a, b, c) }
+    if (novo.length !== ix.count) g.setIndex(new THREE.BufferAttribute(p.count > 65535 ? new Uint32Array(novo) : new Uint16Array(novo), 1));
+  });
+}
+
+// espigão (torno), abraçadeira e mangueira
+const geoEsp = (() => {
+  const perfil = [[E.rFuro, 0], [10.7, 0], [10.7, .8], [E.rRaiz, .8], [E.rRaiz, E.pescoco]];
+  for (let k = 0; k < E.aneis; k++) { const z0 = E.pescoco + k * E.passo, d = E.rAnel - E.rRaiz; perfil.push([E.rAnel, z0 + d], [E.rRaiz + .05, z0 + E.passo - .05]) }
+  perfil.push([E.rPonta, L - E.ponta], [E.rPonta, L], [E.rFuro, L], [E.rFuro, 0]);
+  const g = new THREE.LatheGeometry(perfil.map(([r, z]) => new THREE.Vector2(r, z)), 36); g.rotateX(Math.PI / 2); return g;
+})();
+const matMang = new THREE.MeshStandardMaterial({ color: 0xc21a1f, roughness: .35, side: THREE.DoubleSide, emissive: new THREE.Color(0xff5040), emissiveIntensity: 0 });
+const matInox = new THREE.MeshStandardMaterial({ color: 0xc9ccd0, roughness: .3, metalness: 1 });
+const SEG = 90, RAD = 14;
+const curvaSolta = new THREE.CatmullRomCurve3([[0, 0, 0], [0, 0, 40], [0, 0, 80], [35, 0, 160], [130, 0, 230], [250, 0, 255], [370, 0, 225]].map(p => new THREE.Vector3(...p)), false, 'centripetal');
+const amostras = curvaSolta.getSpacedPoints(30);
+
+function criaMangueira(i) {
+  const o = new THREE.Group(); o.scale.setScalar(.001);
+  const geoSolta = new THREE.TubeGeometry(curvaSolta, SEG, RM, RAD, false);
+  const tubo = new THREE.Mesh(geoSolta.clone(), matMang.clone()); o.add(tubo);
+  const RC = RM + .9, HC = 8, abr = new THREE.Group(), aro = new THREE.Group(); abr.add(aro); abr.position.z = 26; aro.scale.set(1.14, 1.14, 1); o.add(abr);
+  const cinta = new THREE.Mesh(new THREE.CylinderGeometry(RC, RC, HC, 40, 1, true), matInox); cinta.rotation.x = Math.PI / 2; aro.add(cinta);
+  const cx = new THREE.Mesh(new THREE.BoxGeometry(11, 5, HC + 1.5), matInox); cx.position.y = RC + 2.2; aro.add(cx);
+  const paraf = new THREE.Group(); paraf.position.y = RC + 4.6; aro.add(paraf);
+  const pa = new THREE.Mesh(new THREE.CylinderGeometry(2.1, 2.1, 15, 10), matInox); pa.rotation.z = Math.PI / 2; paraf.add(pa);
+  const m = { i, o, tubo, abr, aro, paraf, geoSolta, presa: false, bico: null, visivel: false };
+  o.visible = false; mundo.add(o); return m;
+}
+
+let espigoes = [];   // {pecaNome, c, a(asm), q, mesh}
+async function carrega() {
+  let buf;
+  try { buf = await baixa('modelos/coracao-petg.glb.wasm') }
+  catch (e) { carga.textContent = 'Não consegui carregar as peças do coração (' + e.message + ').'; return }
+  const loader = new GLTFLoader(); loader.setMeshoptDecoder(MeshoptDecoder);
+  const gltf = await new Promise((ok, erro) => loader.parse(buf, '', ok, erro));
+  const raiz = gltf.scene; raiz.updateMatrixWorld(true);
+  // espigões no lugar da rosca antiga
+  for (const b of BICOS) {
+    const pai = raiz.getObjectByName('peca-' + b.peca), cR = new THREE.Vector3(...b.c), aR = new THREE.Vector3(...b.a).normalize();
+    apagaRosca(pai, cR, aR);
+    espigoes.push({ peca: 'peca-' + b.peca, c: cR, a: aR, q: Q().setFromUnitVectors(new THREE.Vector3(0, 0, 1), aR) });
+  }
+  for (const nome of ORDEM.slice().sort()) {
+    const g = raiz.getObjectByName(nome);
+    const box = new THREE.Box3().setFromObject(g), c = box.getCenter(V());
+    const o = new THREE.Group(); o.name = nome;
+    const mats = [];
+    // cada peça vira um grupo próprio (mm, no espaço do coração montado), com materiais próprios para o brilho do encaixe
+    const corpo = g.clone(true);
+    corpo.traverse(m => { if (!m.isMesh) return; const n = m.material.name;
+      if (n === 'petg') { m.material = matPetg(m.material, .5) } else if (n === 'fixo-pino-petg') { m.material = matPetg(m.material, .75) } else { m.material = m.material.clone(); m.material.emissive = new THREE.Color(0x40e0ff); m.material.emissiveIntensity = 0 }
+      m.material.side = THREE.FrontSide; mats.push(m.material) });
+    o.add(corpo);
+    for (const e of espigoes.filter(e => e.peca === nome)) { const em = new THREE.Mesh(geoEsp, mats[0]); em.position.copy(e.c); em.quaternion.copy(e.q); o.add(em) }
+    const fantasma = g.clone(true); fantasma.traverse(m => { if (m.isMesh) { m.material = matFantasma.clone(); m.renderOrder = 2 } });
+    coracao.add(fantasma);
+    pecas.push({ nome, o, fantasma, c, box, mats, presa: false });
+  }
+  // lugares na mesa: 3 de cada lado da bacia, cada peça com um giro diferente
+  const lugares = { "peca-4": [-.6, .17, .7], "peca-5": [-.58, -.2, -.5], "peca-3": [-.33, .22, 1.1], "peca-1": [.6, .17, -.8], "peca-2": [.33, .22, .5], "peca-6": [.56, -.13, -1.2] };
+  for (const p of pecas) { const [x, z, yaw] = lugares[p.nome]; p.spot = { x, z, yaw }; mundo.add(p.o) }
+  mangs = [0, 1, 2].map(criaMangueira);
+  carga.remove();
+  recomeca(); molda(); preparaGiro();
+}
+
+// ---------- montagem ----------
+function poeNaMesa(p) {
+  const { x, z, yaw } = p.spot, q = Q().setFromAxisAngle(new THREE.Vector3(0, 1, 0), yaw);
+  const c = p.c.clone().applyQuaternion(q).multiplyScalar(.001);
+  mundo.attach(p.o); p.o.quaternion.copy(q); p.o.scale.setScalar(.001);
+  p.o.position.set(x - c.x, TH - p.box.min.y * .001 + .002, z - c.z);
+}
+function poeMangNaMesa(m) {
+  const lug = [[-.68, .3, Math.PI / 2], [.25, .38, Math.PI], [-.68, -.36, 0]][m.i];
+  if (m.bico) { m.bico = null }
+  mundo.attach(m.o); m.presa = false; m.o.scale.setScalar(.001);
+  m.o.quaternion.setFromAxisAngle(new THREE.Vector3(0, 1, 0), lug[2]);
+  m.o.position.set(lug[0], TH + RM * .001 + .001, lug[1]);
+  m.tubo.geometry.dispose(); m.tubo.geometry = m.geoSolta.clone(); m.tubo.material.alphaMap = null; m.tubo.material.transparent = false; m.tubo.material.needsUpdate = true;
+  m.abr.position.z = 26; m.aro.scale.set(1.14, 1.14, 1); m.paraf.rotation.x = 0;
+}
+function recomeca() {
+  anims.length = 0; caindo.clear(); soltaTudo();
+  if (aguaLigada) alternaAgua(true);
+  gotas.count = 0; for (const j of jatos) for (const g of j.g) g.vivo = false; nivelBacia = 0; aguaBacia.visible = false;
+  coracao.position.set(POS_CORACAO.x, TH + .36, POS_CORACAO.z); coracao.quaternion.identity(); mundo.attach(coracao);
+  for (const p of pecas) { p.presa = false; p.fantasma.visible = true; poeNaMesa(p) }
+  for (const m of mangs) { poeMangNaMesa(m); m.o.visible = false; m.visivel = false }
+  fase = 'pecas'; alavanca = 0; eixoAlav.rotation.z = 0; atualiza();
+}
+const presas = () => pecas.filter(p => p.presa).length;
+const postas = () => mangs.filter(m => m.presa).length;
+
+function atualiza() {
+  const np = presas(), nm = postas();
+  let t1, t2;
+  if (fase === 'pecas') { t1 = `Peças: ${np} de 6`; t2 = np ? 'Arraste outra peça até o holograma: ela encaixa com os ímãs' : 'Arraste uma peça da mesa até o holograma do coração' }
+  else if (fase === 'mangueiras') { t1 = `Coração montado · mangueiras ${nm} de 3`; t2 = 'Arraste a ponta de cada mangueira até um bico do coração' }
+  else { t1 = aguaLigada ? 'Água ligada' : 'Tudo pronto'; t2 = aguaLigada ? 'Toque no registro para fechar' : 'Toque no registro (alavanca vermelha) para ligar a água' }
+  desenhaPainel(t1, t2);
+  $('#estado').textContent = t1 + ' · ' + (fase === 'pecas' ? 'Arraste uma peça da mesa até o holograma' : fase === 'mangueiras' ? 'Arraste a ponta de uma mangueira até um bico' : aguaLigada ? 'Toque na alavanca vermelha para fechar' : 'Toque na alavanca vermelha para ligar a água');
+  $('#bPeca').disabled = fase !== 'pecas'; $('#bMang').disabled = fase !== 'mangueiras'; $('#bAgua').disabled = fase !== 'agua';
+  $('#bAgua').textContent = aguaLigada ? 'Desligar a água' : 'Ligar a água';
+  bvAgua.rot = aguaLigada ? 'Fechar água' : 'Água'; bvAgua.aceso = fase === 'agua' ? 1 : 0; desenhaBotao(bvAgua);
+  bvPeca.rot = fase === 'pecas' ? 'Ajuda: 1 peça' : fase === 'mangueiras' ? 'Ajuda: mangueira' : 'Ajuda'; desenhaBotao(bvPeca);
+  matVermelho.emissiveIntensity = fase === 'agua' && !aguaLigada ? .35 : 0;
+}
+
+// erro entre a pose da peça e o encaixe (mm e graus), no espaço do coração
+const _m = new THREE.Matrix4(), _p = V(), _q = Q(), _s = V();
+function erroEncaixe(p) {
+  coracao.updateMatrixWorld(); p.o.updateMatrixWorld();
+  _m.copy(coracao.matrixWorld).invert().multiply(p.o.matrixWorld); _m.decompose(_p, _q, _s);
+  const cw = p.c.clone().applyMatrix4(_m);
+  return { d: cw.distanceTo(p.c), ang: 2 * Math.acos(Math.min(1, Math.abs(_q.w))) * 180 / Math.PI };
+}
+function encaixa(p, voo = 0) {   // a peça vai para o lugar no coração; voo > 0: vem voando da mesa (ajuda / tela plana)
+  soltaObjeto(p.o);
+  caindo.delete(p.o);
+  coracao.attach(p.o);
+  p.presa = true;
+  const p0 = p.o.position.clone(), q0 = p.o.quaternion.clone(), s0 = p.o.scale.x;
+  const dur = voo ? 1.25 : .32;
+  anims.push({ dono: p.o, t: 0, dur, tick(k) {
+    const e = voo ? suave(k) : ease(k);
+    p.o.position.lerpVectors(p0, new THREE.Vector3(), e);
+    if (voo) p.o.position.y += Math.sin(Math.PI * Math.min(1, k * 1.1)) * 160;
+    p.o.quaternion.slerpQuaternions(q0, new THREE.Quaternion(), e);
+    p.o.scale.setScalar(s0 + (1 - s0) * e);
+  }, fim() { p.o.position.set(0, 0, 0); p.o.quaternion.identity(); p.o.scale.setScalar(1); p.fantasma.visible = false; brilho(p.mats); clique(); vibra(.7, 60);
+    if (pecas.every(x => x.presa) && fase === 'pecas') { fase = 'mangueiras'; mostraMangueiras() } atualiza() } });
+  atualiza();
+}
+const brilhos = [];
+function brilho(mats) { brilhos.push({ mats, t: 0 }) }
+function mostraMangueiras() {
+  mangs.forEach((m, k) => { m.o.visible = true; m.visivel = true; const s = .001; m.o.scale.setScalar(1e-6);
+    anims.push({ t: -k * .15, dur: .5, tick(x) { m.o.scale.setScalar(s * Math.max(1e-3, ease(x))) }, fim() { m.o.scale.setScalar(s) } }) });
+  setTimeout(() => clique(.5), 150);
+}
+
+// mangueira: a boca chega na ponta do espigão, entra empurrada até o vaso, a abraçadeira aperta e o resto sobe
+function bicoLivre() { return espigoes.find(e => !mangs.some(m => m.bico === e)) }
+function erroMang(m, e) {
+  const pai = pecas.find(p => p.nome === e.peca).o; pai.updateMatrixWorld(); m.o.updateMatrixWorld();
+  _m.copy(pai.matrixWorld).invert().multiply(m.o.matrixWorld); _m.decompose(_p, _q, _s);
+  const ponta = e.c.clone().addScaledVector(e.a, L), z = new THREE.Vector3(0, 0, 1).applyQuaternion(_q);
+  return { d: _p.distanceTo(ponta), ang: z.angleTo(e.a) * 180 / Math.PI };
+}
+function curvaPosta(qLocal, e) {
+  const qi = qLocal.clone().invert(), up = new THREE.Vector3(0, 1, 0).applyQuaternion(qi);
+  const h = new THREE.Vector3(e.a.x, 0, e.a.z); if (h.lengthSq() < 1e-4) h.set(1, 0, 0); h.normalize().applyQuaternion(qi);
+  const pts = [V(), new THREE.Vector3(0, 0, 40), new THREE.Vector3(0, 0, 80)];
+  const p2 = pts[2].clone().addScaledVector(h, 30).addScaledVector(up, 40);
+  const p3 = p2.clone().addScaledVector(h, 12).addScaledVector(up, 130);
+  const p4 = p3.clone().addScaledVector(up, 260), p5 = p4.clone().addScaledVector(up, 320);
+  return new THREE.CatmullRomCurve3([...pts, p2, p3, p4, p5], false, 'centripetal');
+}
+function poeMangueira(m, e, voo = 0) {
+  soltaObjeto(m.o); caindo.delete(m.o);
+  const pai = pecas.find(p => p.nome === e.peca).o;
+  pai.attach(m.o); m.bico = e; m.presa = true;
+  const p0 = m.o.position.clone(), q0 = m.o.quaternion.clone(), s0 = m.o.scale.x;
+  const z0 = new THREE.Vector3(0, 0, 1).applyQuaternion(q0);
+  const qAlvo = Q().setFromUnitVectors(z0, e.a).multiply(q0);    // mantém o giro da mangueira em volta do próprio eixo
+  const perto = e.c.clone().addScaledVector(e.a, L + 4);
+  const geoPosta = new THREE.TubeGeometry(curvaPosta(qAlvo, e), SEG, RM, RAD, false);
+  const A = m.tubo.geometry.attributes.position.array.slice(), B = geoPosta.attributes.position.array;
+  const NA = m.tubo.geometry.attributes.normal.array.slice(), NB = geoPosta.attributes.normal.array;
+  const T1 = voo ? 1.1 : .25, T2 = 1.0, T3 = .45, T4 = .9, dur = T1 + T2 + T3 + T4;
+  let tocou = false, morf = false;
+  anims.push({ dono: m.o, t: 0, dur, tick(k) {
+    const t = k * dur;
+    if (t < T1) { const u = suave(t / T1); m.o.position.lerpVectors(p0, perto, u); if (voo) m.o.position.addScaledVector(e.a, Math.sin(Math.PI * u) * 140); m.o.quaternion.slerpQuaternions(q0, qAlvo, u); m.o.scale.setScalar(s0 + (1 - s0) * u) }
+    else if (t < T1 + T2) { m.o.position.copy(e.c).addScaledVector(e.a, L + 4 - (L + 3) * empurra((t - T1) / T2)); m.o.quaternion.copy(qAlvo); m.o.scale.setScalar(1);
+      if (Math.floor((t - T1) / T2 * 5) !== m._anel) { m._anel = Math.floor((t - T1) / T2 * 5); vibra(.25, 20) } }
+    else if (t < T1 + T2 + T3) { if (!tocou) { tocou = true; m.o.position.copy(e.c).addScaledVector(e.a, 1); clique(.8); vibra(.6, 50) }
+      const u = suave((t - T1 - T2) / T3); m.abr.position.z = 26 + (ZC - 1 - 26) * u; const s = 1.14 - .14 * u; m.aro.scale.set(s, s, 1); m.paraf.rotation.x = -u * Math.PI * 12 }
+    else { const u = suave((t - T1 - T2 - T3) / T4);
+      if (!morf) { morf = true; m.tubo.material.alphaMap = fadeTex; m.tubo.material.transparent = true; m.tubo.material.needsUpdate = true }
+      const pa = m.tubo.geometry.attributes.position, na = m.tubo.geometry.attributes.normal;
+      for (let i = 0; i < pa.array.length; i++) { pa.array[i] = A[i] + (B[i] - A[i]) * u; na.array[i] = NA[i] + (NB[i] - NA[i]) * u }
+      pa.needsUpdate = na.needsUpdate = true; m.tubo.geometry.computeBoundingSphere() }
+  }, fim() { m.tubo.geometry.dispose(); m.tubo.geometry = geoPosta; brilho([m.tubo.material]);
+    if (mangs.every(x => x.presa) && fase === 'mangueiras') { fase = 'agua'; clique(.6) } atualiza() } });
+  atualiza();
+}
+
+// ---------- água: 37 jatos saindo dos furos da bacia (dados do visualizador) ----------
+const FUROS = [];
+const jatos = [];
+const NG = 56, PASSO = .012;
+const gotas = new THREE.InstancedMesh(new THREE.SphereGeometry(1, 7, 5),
+  new THREE.MeshStandardMaterial({ color: 0xd6ecff, roughness: .04, transparent: true, opacity: .7, envMapIntensity: 1.8, depthWrite: false }), 37 * NG);
+gotas.frustumCulled = false; gotas.count = 0; mundo.add(gotas);
+async function carregaFuros() {
+  try { const d = await (await fetch('modelos/coracao-chuva.json')).json(); const cd = .8;
+    for (const f of d.furos) { const h = Math.max(4, d.nivel - f.c[1]) / 1000; jatos.push({ c: new THREE.Vector3(...f.c), n: new THREE.Vector3(...f.n).normalize(), v: cd * Math.sqrt(2 * 9.81 * h), r: f.d * .42 * .001 * 1.25, acc: Math.random() * PASSO, g: Array.from({ length: NG }, () => ({ p: V(), v: V(), vivo: false })), k: 0 }) } }
+  catch (e) { console.warn('furos:', e) }
+}
+function alternaAgua(forca) {
+  if (!forca && fase !== 'agua') { avisaVR(fase === 'pecas' ? 'Monte o coração primeiro' : `Faltam ${3 - postas()} mangueiras`); return }
+  aguaLigada = !aguaLigada; somAgua(aguaLigada);
+  const de = alavanca, para = aguaLigada ? 1 : 0;
+  if (!forca) { anims.push({ t: 0, dur: .45, tick(k) { alavanca = de + (para - de) * ease(k); eixoAlav.rotation.z = alavanca * Math.PI / 2 }, fim() {} }); clique(.4); vibra(.5, 40) }
+  else { alavanca = para; eixoAlav.rotation.z = alavanca * Math.PI / 2 }
+  if (aguaLigada) aguaBacia.visible = true;
+  atualiza();
+}
+const _inv = new THREE.Matrix4(), _mw = new THREE.Matrix4(), _o = V(), _d = V(), _dq = Q(), _up = new THREE.Vector3(0, 1, 0), _sc = V(), _mi = new THREE.Matrix4();
+function chao(x, z) {   // superfície onde a gota bate, no espaço do mundo (mesa, água da bacia ou chão)
+  const dx = x - BACIA.x, dz = z - BACIA.z;
+  if (dx * dx + dz * dz < .168 * .168) return TH + .008 + nivelBacia;
+  if (Math.abs(x) < MESA.w / 2 && Math.abs(z) < MESA.d / 2) return TH;
+  return 0;
+}
+function aguaTick(dt) {
+  if (!jatos.length) return;
+  const p6 = pecas.find(p => p.nome === 'peca-6');
+  if (aguaLigada && p6 && p6.presa) {
+    mundo.updateMatrixWorld(); _inv.copy(mundo.matrixWorld).invert(); _mw.multiplyMatrices(_inv, p6.o.matrixWorld);
+    const nm = new THREE.Matrix3().getNormalMatrix(_mw);
+    for (const j of jatos) {
+      j.acc += dt;
+      while (j.acc > PASSO) { j.acc -= PASSO;
+        const g = j.g[j.k]; j.k = (j.k + 1) % NG;
+        g.p.copy(j.c).addScaledVector(j.n, 1.2).applyMatrix4(_mw);
+        g.v.copy(j.n).applyMatrix3(nm).normalize().multiplyScalar(j.v);
+        g.p.addScaledVector(g.v, j.acc); g.vivo = true }
+    }
+    nivelBacia = Math.min(.03, nivelBacia + dt * .0012);
+  }
+  let n = 0, molhou = 0;
+  for (const j of jatos) for (const g of j.g) {
+    if (!g.vivo) continue;
+    g.v.y -= 9.81 * dt; g.p.addScaledVector(g.v, dt);
+    if (g.p.y < chao(g.p.x, g.p.z)) { g.vivo = false; molhou++; continue }
+    const vel = g.v.length(); _dq.setFromUnitVectors(_up, _d.copy(g.v).divideScalar(vel || 1));
+    _sc.set(j.r, Math.max(j.r, vel * PASSO * .55), j.r);
+    _mi.compose(g.p, _dq, _sc); gotas.setMatrixAt(n++, _mi);
+  }
+  gotas.count = n; gotas.instanceMatrix.needsUpdate = true;
+  aguaBacia.position.y = .008 + nivelBacia;
+  if (aguaLigada && molhou && frameN % 3 === 0) vibraPerto();
+}
+
+
+// ---------- vibração do celular (no lugar da vibração do controle) ----------
+function vibra(f, ms) { try { navigator.vibrate && navigator.vibrate(Math.round(ms * (f > .5 ? 1 : .6))) } catch (e) {} }
+function vibraPerto() {}
+
+// ---------- onde fica a câmera: o coração de frente, ocupando ~90% da tela ----------
+const INICIO = V(), ALVO = V();
+function molda(salta = true) {
+  const bb = new THREE.Box3(); for (const p of pecas) bb.union(p.box);
+  if (bb.isEmpty()) bb.set(new THREE.Vector3(-158, -159, -68), new THREE.Vector3(84, 187, 119));
+  const cc = bb.getCenter(V()).multiplyScalar(.001), sz = bb.getSize(V()).multiplyScalar(.001);
+  const alvo = new THREE.Vector3(POS_CORACAO.x + cc.x, TH + .36 + cc.y, POS_CORACAO.z + cc.z);
+  const h = sz.y, w = sz.x, fov = camera.fov * Math.PI / 180, asp = innerWidth / innerHeight;
+  const dH = h / .9 / 2 / Math.tan(fov / 2), dW = w / .9 / 2 / Math.tan(fov / 2) / asp;
+  const d = Math.max(dH, dW) + sz.z / 2;   // da frente do coração até a câmera
+  INICIO.set(alvo.x, alvo.y, alvo.z + d); ALVO.copy(alvo);
+  giro.base(0, 0);
+  if (salta) { camera.position.copy(INICIO); giro.centra() }
+}
+function tamanho() { renderer.setSize(innerWidth, innerHeight, false); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix() }
+addEventListener('resize', () => { tamanho(); molda() });
+addEventListener('orientationchange', () => setTimeout(() => { tamanho(); molda() }, 250));
+tamanho();
+function centraVista() { camera.position.copy(INICIO); giro.centra() }
+
+// ---------- giroscópio ----------
+const giro = criaGiro(THREE);
+const emMoldura = (() => { try { return window.self !== window.top } catch (e) { return true } })();
+const aviso = $('#aviso');
+function avisa(t) { aviso.textContent = t; aviso.hidden = !t }
+let semGiro = null, fechaAviso = null;
+function avisaUmTempo(t, ms = 5000) { avisa(t); clearTimeout(fechaAviso); fechaAviso = setTimeout(() => avisa(''), ms) }
+giro.aoMudar = () => { clearTimeout(semGiro); $('#bGiro').hidden = true; avisaUmTempo('Mova o celular para olhar a mesa e o coração.', 3500) };
+function semResposta() { clearTimeout(semGiro); semGiro = setTimeout(() => { if (!giro.ativo && /Android|iPhone|iPad|Mobile/i.test(navigator.userAgent)) avisaUmTempo(emMoldura ? 'O giroscópio não respondeu dentro da prévia do Claude. Arraste o dedo para olhar em volta, ou abra o link direto da página.' : 'O giroscópio não respondeu. Arraste o dedo para olhar em volta.', 7000) }, 2500) }
+function preparaGiro() {
+  if (giro.ativo) return;
+  if (giro.precisaPermissao) { $('#bGiro').hidden = false; return }
+  giro.liga(); semResposta();
+}
+$('#bGiro').onclick = async () => { audio(); const r = await giro.pede();
+  if (r === 'ok') { $('#bGiro').hidden = true; semResposta() }
+  else avisaUmTempo(r === 'negado' ? 'O giroscópio foi recusado. Arraste o dedo para olhar em volta (para liberar, recarregue a página).' : 'Não deu para ligar o giroscópio aqui' + (emMoldura ? ' dentro da prévia do Claude' : '') + '. Arraste o dedo para olhar em volta.', 7000) };
+$('#bCentra').onclick = () => centraVista();
+
+// ---------- toque: arrastar peças e mangueiras, tocar no registro, olhar em volta ----------
+const ray = new THREE.Raycaster(), ndc = new THREE.Vector2();
+let toque = null;   // {id, x0, y0, x, y, modo: 'olhar' | 'peca' | 'mang', D, off, q0, p, m}
+function raioDe(x, y) { ndc.set(x / innerWidth * 2 - 1, -y / innerHeight * 2 + 1); camera.updateMatrixWorld(); ray.setFromCamera(ndc, camera); return ray }
+const tela = (v, out) => { const p = v.clone().project(camera); return out.set((p.x + 1) / 2 * innerWidth, (1 - p.y) / 2 * innerHeight) };
+const raioIma = () => Math.min(innerWidth, innerHeight) * .12;   // perto assim (em px) os ímãs puxam
+const dono = (obj, raiz) => { for (let o = obj; o; o = o.parent) if (o === raiz) return true; return false };
+function oQueTem(x, y) {
+  raioDe(x, y);
+  const alvos = [];
+  for (const p of pecas) if (!p.presa && !anims.some(a => a.dono === p.o)) alvos.push(p.o);
+  for (const m of mangs) if (m.visivel && !m.presa && !anims.some(a => a.dono === m.o)) alvos.push(m.tubo);
+  alvos.push(registro, ...botoes.map(b => b.m));
+  for (const p of pecas) if (!p.presa) alvos.push(p.fantasma);
+  for (const h of ray.intersectObjects(alvos, true)) {
+    const o = h.object;
+    const b = botoes.find(b => b.m === o); if (b) return { tipo: 'botao', b, h };
+    if (dono(o, registro)) return { tipo: 'registro', h };
+    const m = mangs.find(m => m.tubo === o); if (m) return { tipo: 'mang', m, h };
+    const p = pecas.find(p => dono(o, p.o)); if (p) return { tipo: 'peca', p, h };
+    const g = pecas.find(p => dono(o, p.fantasma)); if (g) return { tipo: 'fantasma', p: g, h };
+  }
+  return null;
+}
+const _t1 = new THREE.Vector2(), _t2 = new THREE.Vector2(), _w = V();
+canvas.addEventListener('pointerdown', e => {
+  if (toque) return; audio(); try { canvas.setPointerCapture(e.pointerId) } catch (_) {}
+  toque = { id: e.pointerId, x0: e.clientX, y0: e.clientY, x: e.clientX, y: e.clientY, modo: 'olhar' };
+  const a = oQueTem(e.clientX, e.clientY); toque.alvo = a; if (!a) return;
+  if (a.tipo === 'peca') {
+    const p = a.p; caindo.delete(p.o); mundo.attach(p.o);
+    p.o.updateMatrixWorld(); const cw = p.c.clone().applyMatrix4(p.o.matrixWorld);
+    toque.modo = 'peca'; toque.p = p; toque.D = a.h.distance; toque.off = cw.sub(a.h.point); toque.q0 = p.o.quaternion.clone();
+    toque.lev = 0; p.hover = 1; vibra(.3, 12);
+  } else if (a.tipo === 'mang') {
+    const m = a.m; caindo.delete(m.o); mundo.attach(m.o);
+    toque.modo = 'mang'; toque.m = m; toque.D = a.h.distance; toque.off = V(); m.hover = 1; vibra(.3, 12);
+  }
+});
+canvas.addEventListener('pointermove', e => {
+  if (!toque || e.pointerId !== toque.id) return;
+  const dx = e.clientX - toque.x, dy = e.clientY - toque.y; toque.x = e.clientX; toque.y = e.clientY;
+  if (toque.modo === 'olhar') { const k = THREE.MathUtils.degToRad(camera.fov) / innerHeight; giro.arrasta(dx * k, dy * k) }
+});
+function soltaToque(e) {
+  if (!toque || e.pointerId !== toque.id) return; const t = toque; toque = null;
+  const parado = Math.hypot(t.x - t.x0, t.y - t.y0) < 8;
+  if (t.modo === 'peca') { t.p.hover = 0; fantasmaOp(t.p, .06); if (!t.p.presa) largaNaMesa(t.p.o); return }
+  if (t.modo === 'mang') { t.m.hover = 0; if (!t.m.presa) largaNaMesa(t.m.o); return }
+  if (!parado || !t.alvo) return;
+  const a = t.alvo;   // toques rápidos
+  if (a.tipo === 'botao') { a.b.fn(); clique(.3); a.b.flash = 1 }
+  else if (a.tipo === 'registro') alternaAgua();
+  else if (a.tipo === 'fantasma' && !a.p.presa) encaixa(a.p, 1);
+}
+canvas.addEventListener('pointerup', soltaToque); canvas.addEventListener('pointercancel', soltaToque);
+function fantasmaOp(p, v) { p.fantasma.traverse(m => { if (m.isMesh) m.material.opacity = v }) }
+// solto em cima da mesa: cai no tampo; fora dela: volta voando para o lugar
+function largaNaMesa(o) {
+  const c = V().setFromMatrixPosition(o.matrixWorld); mundo.worldToLocal(c);
+  if (Math.abs(c.x) < MESA.w / 2 - .03 && Math.abs(c.z) < MESA.d / 2 - .03) { caindo.add(o); o.userData.vy = 0; return }
+  const p = pecas.find(x => x.o === o), m = mangs.find(x => x.o === o);
+  const p0 = o.position.clone(), q0 = o.quaternion.clone();
+  if (p) poeNaMesa(p); else poeMangNaMesa(m);
+  const p1 = o.position.clone(), q1 = o.quaternion.clone(); o.position.copy(p0); o.quaternion.copy(q0);
+  anims.push({ dono: o, t: 0, dur: .6, tick(k) { const u = suave(k); o.position.lerpVectors(p0, p1, u); o.position.y += Math.sin(Math.PI * u) * .12; o.quaternion.slerpQuaternions(q0, q1, u) }, fim() { o.position.copy(p1); o.quaternion.copy(q1) } });
+}
+function soltaObjeto(o) { if (toque && (toque.p && toque.p.o === o || toque.m && toque.m.o === o)) toque = null; if (o.parent !== mundo && o.parent && !(o.parent === coracao)) mundo.attach(o) }
+function soltaTudo() { toque = null }
+// a cada quadro: o que está no dedo segue o dedo; perto do lugar certo, os ímãs puxam
+const _rot = Q();
+function seguraTick() {
+  if (!toque || (toque.modo !== 'peca' && toque.modo !== 'mang')) return;
+  // dedo na beira da tela: a vista anda para aquele lado (para levar a peça longe sem mexer o celular)
+  const bx = Math.min(innerWidth, innerHeight) * .14, vel = .9 / 60;
+  const ex = toque.x < bx ? 1 - toque.x / bx : toque.x > innerWidth - bx ? -(1 - (innerWidth - toque.x) / bx) : 0;
+  const ey = toque.y < bx * 1.6 ? 1 - toque.y / (bx * 1.6) : toque.y > innerHeight - bx * 1.6 ? -(1 - (innerHeight - toque.y) / (bx * 1.6)) : 0;
+  if (ex || ey) giro.arrasta(ex * vel, ey * vel);
+  raioDe(toque.x, toque.y); const alvo = V().copy(ray.ray.direction).multiplyScalar(toque.D).add(ray.ray.origin);
+  const R = raioIma();
+  if (toque.modo === 'peca') {
+    const p = toque.p;
+    toque.off.multiplyScalar(.9);   // o centro da peça escorrega para baixo do dedo
+    coracao.updateMatrixWorld(); tela(_w.copy(p.c).applyMatrix4(coracao.matrixWorld), _t1); _t2.set(toque.x, toque.y);
+    const dpx = _t1.distanceTo(_t2), k = THREE.MathUtils.clamp(1 - dpx / (R * 4), 0, 1);
+    p.o.quaternion.slerpQuaternions(toque.q0, _rot.copy(coracao.quaternion), suave(k));   // vira para a posição do encaixe ao chegar perto
+    // gira em volta do próprio centro: o centro segue o dedo
+    p.o.updateMatrixWorld(); const cAgora = p.c.clone().applyMatrix4(p.o.matrixWorld), cNovo = cAgora.lerp(alvo.add(toque.off), .45);
+    p.o.position.copy(cNovo).sub(p.c.clone().multiplyScalar(p.o.scale.x).applyQuaternion(p.o.quaternion));
+    fantasmaOp(p, .12 + .3 * k + .06 * Math.sin(performance.now() / 160));
+    // o dedo levou o centro da peça para perto do lugar dela no holograma
+    tela(cNovo, _t2);
+    if (_t1.distanceTo(_t2) < R) { toque = null; p.hover = 0; fantasmaOp(p, .06); encaixa(p) }
+  } else {
+    const m = toque.m;
+    m.o.position.lerp(alvo, .45);
+    m.o.updateMatrixWorld(); tela(_w.setFromMatrixPosition(m.o.matrixWorld), _t2);
+    let melhor = null, md = R;
+    for (const e of espigoes) { if (mangs.some(x => x.bico === e)) continue; const pai = pecas.find(p => p.nome === e.peca); if (!pai.presa) continue;
+      pai.o.updateMatrixWorld(); const d = tela(_w.copy(e.c).addScaledVector(e.a, L).applyMatrix4(pai.o.matrixWorld), _t1).distanceTo(_t2); if (d < md) { md = d; melhor = e } }
+    if (melhor) { toque = null; m.hover = 0; poeMangueira(m, melhor) }
+  }
+}
+
+// cair na mesa (ou no chão) ao soltar
+const _bx = V();
+function quedaTick(dt) {
+  for (const o of caindo) {
+    o.updateMatrixWorld();
+    const p = pecas.find(x => x.o === o), m = mangs.find(x => x.o === o);
+    let minY = 1e9;
+    if (p) { const b = p.box; for (let k = 0; k < 8; k++) { _bx.set(k & 1 ? b.max.x : b.min.x, k & 2 ? b.max.y : b.min.y, k & 4 ? b.max.z : b.min.z).applyMatrix4(o.matrixWorld); minY = Math.min(minY, _bx.y) } }
+    else if (m) { for (const s of amostras) { _bx.copy(s).applyMatrix4(o.matrixWorld); minY = Math.min(minY, _bx.y - RM * .001) } }
+    const c = V().setFromMatrixPosition(o.matrixWorld); mundo.worldToLocal(c);
+    const piso = Math.abs(c.x) < MESA.w / 2 && Math.abs(c.z) < MESA.d / 2 && minY > TH - .05 ? TH : 0;
+    o.userData.vy = (o.userData.vy || 0) - 9.81 * dt;
+    let dy = o.userData.vy * dt;
+    if (minY + dy <= piso + .001) { dy = piso + .001 - minY; caindo.delete(o); if (o.userData.vy < -.6) clique(.25) }
+    o.position.y += dy;
+  }
+}
+
+let avisoAte = 0;
+function avisaVR(txt) { desenhaPainel(txt, 'Termine o passo anterior primeiro'); avisoAte = performance.now() + 2500; $('#estado').textContent = txt }
+// ---------- ajuda: encaixa a próxima peça ou mangueira sozinha ----------
+function proxima() {
+  if (fase === 'pecas') { const p = ORDEM.map(n => pecas.find(x => x.nome === n)).find(x => !x.presa && !anims.some(a => a.dono === x.o)); if (p) encaixa(p, 1) }
+  else if (fase === 'mangueiras') { const m = mangs.find(x => !x.presa), e = bicoLivre(); if (m && e) poeMangueira(m, e, 1) }
+}
+
+// ---------- botões da página ----------
+$('#mais').onclick = () => { const m = $('#menu'); m.hidden = !m.hidden; $('#mais').setAttribute('aria-expanded', String(!m.hidden)) };
+$('#bPeca').onclick = () => { audio(); proxima() };
+$('#bMang').onclick = () => { audio(); proxima() };
+$('#bAgua').onclick = () => { audio(); alternaAgua() };
+$('#bReset').onclick = () => { recomeca() };
+
+
+// ---------- laço ----------
+const relogio = new THREE.Clock(); let frameN = 0;
+renderer.setAnimationLoop(() => {
+  const dt = Math.min(relogio.getDelta(), .05), t = performance.now() / 1000; frameN++;
+  giro.aplica(camera); camera.updateMatrixWorld();
+  seguraTick();
+  for (const b of botoes) { if (b.flash > 0) { b.flash -= .05; b.m.position.z = -.006 * b.flash } else b.m.position.z = 0 }
+  for (let i = anims.length - 1; i >= 0; i--) { const a = anims[i]; a.t += dt; if (a.t < 0) continue; const k = Math.min(1, a.t / a.dur); a.tick(k); if (k >= 1) { anims.splice(i, 1); a.fim() } }
+  quedaTick(dt); aguaTick(dt);
+  for (let i = brilhos.length - 1; i >= 0; i--) { const b = brilhos[i]; b.t += dt; const v = Math.max(0, 1 - b.t / .7); for (const m of b.mats) m.emissiveIntensity = .9 * v * v; if (v <= 0) brilhos.splice(i, 1) }
+  if (!brilhos.length) { for (const p of pecas) for (const m of p.mats) m.emissiveIntensity = p.hover ? .12 * p.hover : 0; for (const m of mangs) m.tubo.material.emissiveIntensity = m.hover ? .25 : 0 }
+  if (avisoAte && performance.now() > avisoAte) { avisoAte = 0; atualiza() }
+  renderer.render(scene, camera);
+});
+
+poeMesa(.78);
+document.fonts.ready.then(() => { atualiza(); botoes.forEach(desenhaBotao) });
+carregaFuros();
+carrega().catch(e => { carga.textContent = 'Erro ao montar a cena: ' + e.message; console.error(e) });
+if (globalThis.__TESTE__) globalThis.T = { get pecas() { return pecas }, get mangs() { return mangs }, get fase() { return fase }, get agua() { return aguaLigada }, get toque() { return toque }, espigoes, coracao, camera, giro, INICIO, registro, botoes, gotas, pontaAlav, alav, L, oQueTem };
+}
+</script>
+</body>
+</html>
