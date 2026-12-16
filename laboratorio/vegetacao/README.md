@@ -85,5 +85,7 @@ node laboratorio/vegetacao/ferramentas/empacotar.mjs /tmp/up /tmp/nm/node_module
 ## Medir
 
 - Geração (CPU, fora do navegador): `node laboratorio/vegetacao/ferramentas/medir-geracao.mjs 5` → `resultados/geracao.json`.
+- Junções (peças, bordas, não-variedade da madeira): `node laboratorio/vegetacao/ferramentas/medir-juncoes.mjs` → `resultados/juncoes.json`.
+- Matriz de pontuação a partir dos resultados: `python3 laboratorio/vegetacao/ferramentas/pontuar.py` → `resultados/pontuacao.json`.
 - Render: no laboratório, *Floresta e instancing → Rodar benchmark* (1 a 10.000 exemplares em cada modo) e *Comparar geradores*; *Visualização → Avaliar LODs*. Os resultados podem ser copiados ou baixados em JSON.
 - Teste de fumaça sem GPU: `python3 laboratorio/vegetacao/ferramentas/teste-navegador.py capturas basico` (Chrome headless com SwiftShader; serve para erros, capturas e contagens, não para tempo).

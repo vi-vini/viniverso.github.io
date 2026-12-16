@@ -1,0 +1,149 @@
+{
+ "o_que": "Floresta no WebGPU (three 0.187, WebGPURenderer), segunda rodada, com o MeshletDrawingPipeline aceitando os materiais",
+ "quando": "2026-12-16T11:52-03:00",
+ "commit": "c55eabc (raw.githack.com, #webgpu)",
+ "dispositivo": {
+  "gpu": "NVIDIA GeForce RTX 4060 Ti (Chrome 159, WebGPU)",
+  "dpr": 1
+ },
+ "resolucao": "1920×889",
+ "especie": "mangue-vermelho",
+ "triangulosPorLOD": [
+  46125,
+  7363,
+  3005
+ ],
+ "metodo": "Rajada de 40 quadros, cada um esperando queue.onSubmittedWorkDone(); rajadaP50/P95 = tempo de parede por quadro (ms); sem tempo de GPU separado (sem timestamp-query). chamadasRajada = info.render.drawCalls do último quadro. meshletClusters/meshletTriangulos = MeshletDrawingPipeline.info, lido da GPU a cada ~30 projeções (aproximado). Com n = 1 o modo meshlets usa o pipeline comum. Com 10.000 árvores a câmera da rajada fica dentro da borda da floresta (R = 0,95 × raio), olhando para o centro: muitas árvores ficam escondidas atrás das próximas, o que favorece o recorte por oclusão do pipeline de meshlets. No modo meshlets as folhas têm o dobro de triângulos (face de trás própria) e a casca usa cor média em vez da cor por vértice. No modo lod do WebGPU não há impostores.",
+ "linhas": [
+  {
+   "modo": "instancing",
+   "n": 1,
+   "rajadaP50": 3.9,
+   "rajadaP95": 7.5,
+   "rajadaCPU": 0.2,
+   "chamadasRajada": 18,
+   "tMontagem": 3,
+   "memGeoMB": 2.4
+  },
+  {
+   "modo": "instancing",
+   "n": 100,
+   "rajadaP50": 3.5,
+   "rajadaP95": 22.5,
+   "rajadaCPU": 0.2,
+   "chamadasRajada": 312,
+   "tMontagem": 0,
+   "memGeoMB": 2.4
+  },
+  {
+   "modo": "instancing",
+   "n": 1000,
+   "rajadaP50": 9.1,
+   "rajadaP95": 42.2,
+   "rajadaCPU": 0.2,
+   "chamadasRajada": 312,
+   "tMontagem": 1,
+   "memGeoMB": 2.6
+  },
+  {
+   "modo": "instancing",
+   "n": 10000,
+   "rajadaP50": 58.3,
+   "rajadaP95": 65.4,
+   "rajadaCPU": 0.5,
+   "chamadasRajada": 88,
+   "tMontagem": 11,
+   "memGeoMB": 4.8
+  },
+  {
+   "modo": "meshlets",
+   "n": 1,
+   "rajadaP50": 3.1,
+   "rajadaP95": 4.2,
+   "rajadaCPU": 0.1,
+   "chamadasRajada": 140,
+   "tMontagem": 0,
+   "memGeoMB": 2.4
+  },
+  {
+   "modo": "meshlets",
+   "n": 100,
+   "rajadaP50": 9.5,
+   "rajadaP95": 10.7,
+   "rajadaCPU": 0.3,
+   "chamadasRajada": 93,
+   "meshletClusters": 20750,
+   "meshletTriangulos": 1328000,
+   "tMontagem": 0,
+   "memGeoMB": 2.4
+  },
+  {
+   "modo": "meshlets",
+   "n": 1000,
+   "rajadaP50": 9.6,
+   "rajadaP95": 14.3,
+   "rajadaCPU": 0.2,
+   "chamadasRajada": 88,
+   "meshletClusters": 52601,
+   "meshletTriangulos": 3366464,
+   "tMontagem": 1,
+   "memGeoMB": 2.6
+  },
+  {
+   "modo": "meshlets",
+   "n": 10000,
+   "rajadaP50": 5.8,
+   "rajadaP95": 7.7,
+   "rajadaCPU": 0.2,
+   "chamadasRajada": 44,
+   "meshletClusters": 132233,
+   "meshletTriangulos": 8462912,
+   "tMontagem": 6,
+   "memGeoMB": 4.8
+  },
+  {
+   "modo": "lod",
+   "n": 1,
+   "rajadaP50": 3,
+   "rajadaP95": 4.2,
+   "rajadaCPU": 0.2,
+   "chamadasRajada": 131,
+   "tMontagem": 0,
+   "memGeoMB": 2.4
+  },
+  {
+   "modo": "lod",
+   "n": 100,
+   "rajadaP50": 8.6,
+   "rajadaP95": 10.9,
+   "rajadaCPU": 0.3,
+   "chamadasRajada": 652,
+   "porNivelRajada": "8/27/40/0",
+   "tMontagem": 0,
+   "memGeoMB": 2.5
+  },
+  {
+   "modo": "lod",
+   "n": 1000,
+   "rajadaP50": 8.6,
+   "rajadaP95": 11.7,
+   "rajadaCPU": 0.5,
+   "chamadasRajada": 656,
+   "porNivelRajada": "6/27/630/0",
+   "tMontagem": 1,
+   "memGeoMB": 3.1
+  },
+  {
+   "modo": "lod",
+   "n": 10000,
+   "nota": "rAF limitado pelo navegador",
+   "rajadaP50": 10.1,
+   "rajadaP95": 39.5,
+   "rajadaCPU": 2.7,
+   "chamadasRajada": 664,
+   "porNivelRajada": "8/25/6469/0",
+   "tMontagem": 5,
+   "memGeoMB": 9.7
+  }
+ ]
+}

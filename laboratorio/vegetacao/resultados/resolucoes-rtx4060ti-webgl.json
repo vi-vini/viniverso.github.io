@@ -1,0 +1,102 @@
+{
+ "o_que": "Mesma cena em quatro resoluções de render (pixel ratio 0,5 a 2 sobre o canvas de 1920×889)",
+ "quando": "2026-12-16T11:55-03:00",
+ "commit": "c55eabc (raw.githack.com)",
+ "dispositivo": {
+  "gpu": "ANGLE (NVIDIA GeForce RTX 4060 Ti, Direct3D11)",
+  "navegador": "Chrome 159"
+ },
+ "motor": "WebGL2 (three 0.170)",
+ "especie": "mangue-vermelho",
+ "metodo": "Rajada de 40 quadros com readPixels; GPU por EXT_disjoint_timer_query_webgl2. Triângulos por quadro iguais em todas as resoluções (instancing 1.000: 92,25 mi; lod 10.000: 1,46 mi, 8/25/130/6.339 por nível).",
+ "linhas": [
+  {
+   "modo": "instancing",
+   "n": 1000,
+   "escala": 0.5,
+   "pixels": "960×444",
+   "rajadaP50": 13.1,
+   "rajadaP95": 13.8,
+   "rajadaGPU": 12.47,
+   "rajadaGPUp95": 12.58,
+   "rajadaCPU": 0.2
+  },
+  {
+   "modo": "instancing",
+   "n": 1000,
+   "escala": 1,
+   "pixels": "1920×889",
+   "rajadaP50": 15.1,
+   "rajadaP95": 15.7,
+   "rajadaGPU": 14.4,
+   "rajadaGPUp95": 14.69,
+   "rajadaCPU": 0.2
+  },
+  {
+   "modo": "instancing",
+   "n": 1000,
+   "escala": 1.5,
+   "pixels": "2880×1333",
+   "rajadaP50": 17.3,
+   "rajadaP95": 18.7,
+   "rajadaGPU": 16.46,
+   "rajadaGPUp95": 17.22,
+   "rajadaCPU": 0.2
+  },
+  {
+   "modo": "instancing",
+   "n": 1000,
+   "escala": 2,
+   "pixels": "3840×1778",
+   "rajadaP50": 20.3,
+   "rajadaP95": 21.7,
+   "rajadaGPU": 19.23,
+   "rajadaGPUp95": 20.38,
+   "rajadaCPU": 0.1
+  },
+  {
+   "modo": "lod",
+   "n": 10000,
+   "escala": 0.5,
+   "pixels": "960×444",
+   "rajadaP50": 3.5,
+   "rajadaP95": 4.5,
+   "rajadaGPU": 1.42,
+   "rajadaGPUp95": 1.45,
+   "rajadaCPU": 1.1
+  },
+  {
+   "modo": "lod",
+   "n": 10000,
+   "escala": 1,
+   "pixels": "1920×889",
+   "rajadaP50": 4.3,
+   "rajadaP95": 5.2,
+   "rajadaGPU": 2.22,
+   "rajadaGPUp95": 2.34,
+   "rajadaCPU": 1.1
+  },
+  {
+   "modo": "lod",
+   "n": 10000,
+   "escala": 1.5,
+   "pixels": "2880×1333",
+   "rajadaP50": 5.5,
+   "rajadaP95": 6.1,
+   "rajadaGPU": 3.33,
+   "rajadaGPUp95": 3.57,
+   "rajadaCPU": 1.2
+  },
+  {
+   "modo": "lod",
+   "n": 10000,
+   "escala": 2,
+   "pixels": "3840×1778",
+   "rajadaP50": 7.4,
+   "rajadaP95": 9.1,
+   "rajadaGPU": 4.88,
+   "rajadaGPUp95": 5.21,
+   "rajadaCPU": 1.2
+  }
+ ]
+}
