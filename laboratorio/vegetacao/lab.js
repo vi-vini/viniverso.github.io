@@ -208,10 +208,11 @@ function aplicarVisibilidade() {
 }
 
 let materialNormais;
+const matOriginal = new WeakMap(); // fora do userData: clone() copia o userData por JSON e serializaria o material inteiro
 async function aplicarVista() {
   definirWireframe(mats, S.vista === 'wire');
   materialNormais ||= new THREE.MeshNormalMaterial({ side: THREE.DoubleSide });
-  for (const n of S.niveis || []) for (const m of n.grupo.children) if (m.userData.parte) { m.userData.matOriginal ||= m.material; m.material = S.vista === 'normais' ? materialNormais : m.userData.matOriginal; }
+  for (const n of S.niveis || []) for (const m of n.grupo.children) if (m.userData.parte) { if (!matOriginal.has(m)) matOriginal.set(m, m.material); m.material = S.vista === 'normais' ? materialNormais : matOriginal.get(m); }
   if (S.vista === 'meshlets' && S.asset && !extrasCena.meshlets) {
     const g = new THREE.Group(); g.name = 'meshlets'; let total = 0, tri = 0;
     for (const k in S.asset.lods[0].partes) {
@@ -353,6 +354,16 @@ function atualizarHUD(forcar) {
   $('fonte').textContent = `${dispositivo.gpu} · ${ctx.motor}${dispositivo.movel ? ' · móvel' : ''}`;
 }
 function ultimoRelatorio() { return { quando: new Date().toString(), dispositivo, gerador: S.gerador, especie: S.especie, ajustes: S.ajustes, medidas: med.resumo(), asset: S.asset && { tempos: S.asset.tempos, medidas: S.asset.medidas, tris: S.asset.lods.map(l => l.triangulos) }, bench: window.__bench || null }; }
+/** Baixa um arquivo: dentro do Claude, pela capacidade "downloads"; fora dele (GitHub Pages, servidor local), por <a download>. */
+async function salvar(nome, blob) {
+  try {
+    const d = window.claude?.use ? await Promise.race([window.claude.use('downloads'), new Promise(r => setTimeout(() => r(null), 3000))]) : null;
+    if (d) { await d.save({ filename: nome, data: blob }); return true; }
+  } catch (e) { console.warn('downloads', e); return false; }
+  const url = URL.createObjectURL(blob), a = document.createElement('a'); a.href = url; a.download = nome;
+  document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 4000);
+  return true;
+}
 async function copiar(txt) { try { await navigator.clipboard.writeText(txt); aviso('Copiado.'); } catch { aviso('O navegador recusou a cópia.'); } }
 
 // ------------------------------------------------------------------------------------------------------------
@@ -365,10 +376,9 @@ async function exportarGLB(comLods) {
   for (const n of niveis) { const g = n.grupo.clone(); g.visible = true; g.children.forEach(m => (m.visible = true)); raiz.add(g); }
   const exp = new GLTFExporter();
   const buf = await exp.parseAsync(raiz, { binary: true });
-  const blob = new Blob([buf], { type: 'model/gltf-binary' }), url = URL.createObjectURL(blob);
-  const a = document.createElement('a'); a.href = url; a.download = `${S.gerador}-${S.especie}-seed${S.ajustes.seed}.glb`.replace(/[^\w.-]+/g, '_');
-  document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 4000);
-  UI.exportNota.textContent = `GLB de ${fmt(buf.byteLength / 1048576, 2)} MB (${niveis.length} nível(is), partes como malhas nomeadas). Se o download não começar, este visualizador bloqueia downloads: abra a página pelo GitHub Pages.`;
+  const nome = `${S.gerador}-${S.especie}-seed${S.ajustes.seed}.glb`.replace(/[^\w.-]+/g, '_');
+  const ok = await salvar(nome, new Blob([buf], { type: 'model/gltf-binary' }));
+  UI.exportNota.textContent = `GLB de ${fmt(buf.byteLength / 1048576, 2)} MB (${niveis.length} nível(is), partes como malhas nomeadas)${ok ? '.' : ': o navegador recusou o download.'}`;
 }
 
 // ------------------------------------------------------------------------------------------------------------
@@ -419,6 +429,44 @@ async function avaliarLODs({ lado = 720 } = {}) {
 const esperar = ms => new Promise(r => setTimeout(r, ms));
 let orbita = null;
 const proximoQuadro = () => new Promise(r => requestAnimationFrame(() => r(performance.now())));
+
+/** Rajada: N quadros seguidos fora do requestAnimationFrame, cada um esperando a GPU terminar (leitura de 1 pixel no WebGL2,
+ *  onSubmittedWorkDone no WebGPU). Não depende do vsync nem do navegador limitar o rAF quando a janela fica oculta:
+ *  mede o custo real de CPU + GPU de cada quadro nesta máquina. */
+async function medirRajada(n = 40) {
+  const R = Math.max(S.H * 2.6, (floresta.raio || 0) * 0.95), alt = S.H * 1.15, r = ctx.renderer;
+  const gl = !ctx.webgpu ? r.getContext() : null, ext = gl ? gl.getExtension('EXT_disjoint_timer_query_webgl2') : null;
+  const paredes = [], cpus = [], consultas = [], px = new Uint8Array(4);
+  pausado = true;
+  try {
+    for (let i = -3; i < n; i++) {
+      const k = (i / n) * Math.PI * 2;
+      ctx.camera.position.set(Math.sin(k) * R, alt, Math.cos(k) * R); ctx.camera.lookAt(0, S.H * 0.35, 0); ctx.camera.updateMatrixWorld();
+      const t0 = performance.now();
+      floresta.atualizar(ctx.camera);
+      if (!ctx.webgpu) r.info.reset();
+      let q = null; if (ext && i >= 0) { q = gl.createQuery(); gl.beginQuery(ext.TIME_ELAPSED_EXT, q); }
+      r.render(ctx.cena, ctx.camera);
+      if (q) { gl.endQuery(ext.TIME_ELAPSED_EXT); consultas.push(q); }
+      const t1 = performance.now();
+      // ler 1 pixel obriga a esperar a GPU terminar o quadro (gl.finish não bloqueia no Chrome)
+      if (gl) gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); else await r.backend.device.queue.onSubmittedWorkDone();
+      const t2 = performance.now();
+      if (i >= 0) { paredes.push(t2 - t0); cpus.push(t1 - t0); }
+    }
+  } finally { pausado = false; }
+  const gpus = [];
+  for (let tent = 0; tent < 40 && consultas.length; tent++) {
+    while (consultas.length && gl.getQueryParameter(consultas[0], gl.QUERY_RESULT_AVAILABLE)) { const q = consultas.shift(); if (!gl.getParameter(ext.GPU_DISJOINT_EXT)) gpus.push(gl.getQueryParameter(q, gl.QUERY_RESULT) / 1e6); gl.deleteQuery(q); }
+    if (consultas.length) await esperar(25);
+  }
+  const info = r.info.render || {};
+  return {
+    rajadaQuadros: paredes.length, rajadaP50: percentil(paredes, 0.5), rajadaP95: percentil(paredes, 0.95), rajadaFPS: 1000 / percentil(paredes, 0.5),
+    rajadaCPU: percentil(cpus, 0.5), rajadaGPU: gpus.length ? percentil(gpus, 0.5) : null, rajadaGPUp95: gpus.length ? percentil(gpus, 0.95) : null,
+    chamadasRajada: (ctx.webgpu ? info.drawCalls : info.calls) ?? null, triangulosRajada: info.triangles ?? null,
+  };
+}
 /** Órbita fixa em volta da floresta: aquece, zera o medidor e amostra por `duracao` ms (no máximo `maxQuadros`).
  *  Se um quadro do aquecimento passar de 2 s, a medição para e a linha fica marcada como inviável neste aparelho. */
 async function medirCena(duracao = 3000, aquecimento = 800, maxQuadros = 600) {
@@ -446,9 +494,11 @@ async function benchmark({ contagens = [1, 10, 100, 1000, 10000], modos = null, 
       aviso(`Benchmark: ${modo}, ${n.toLocaleString('pt-BR')} exemplares…`, 0);
       S.n = n; S.modo = modo;
       const tm = performance.now(); await montarFloresta(); const tMontagem = performance.now() - tm;
-      const r = await medirCena(duracao);
-      linhas.push({ modo, n, tMontagem, ...r, nota: r.inviavel ? 'inviável: quadro de aquecimento > 2 s' : '', triEsperados: floresta.triangulosEsperados(S.niveis), memGeoMB: memoriaGeometrias() / 1048576, porNivel: floresta.stats.porNivel ? floresta.stats.porNivel.join('/') : '' });
-      if (r.inviavel || r.p50 > 1000) parou = true;
+      const rj = await medirRajada(40);
+      const r = rj.rajadaP50 > 2000 ? { inviavel: true } : await medirCena(duracao);
+      const limitado = r.p50 > 500 && rj.rajadaP50 < 200; // o navegador segurou o rAF (janela oculta ou coberta)
+      linhas.push({ modo, n, tMontagem, ...rj, ...r, nota: rj.rajadaP50 > 2000 ? 'inviável: quadro > 2 s' : limitado ? 'rAF limitado pelo navegador: use os valores de rajada' : '', triEsperados: floresta.triangulosEsperados(S.niveis), memGeoMB: memoriaGeometrias() / 1048576, porNivel: floresta.stats.porNivel ? floresta.stats.porNivel.join('/') : '' });
+      if (rj.rajadaP50 > 1000) parou = true;
     }
   }
   S.n = n0; S.modo = m0; await montarFloresta();
@@ -467,8 +517,9 @@ async function benchmarkGeradores(cenario = S.cenario || 'controle', n = 1000) {
     const base = { gerador: g.nome, especie: esp, tris0: S.asset.lods[0].triangulos, tris1: S.asset.lods[1]?.triangulos, tris2: S.asset.lods[2]?.triangulos, origemLOD: S.asset.lods[1]?.origem, geracaoMs: S.asset.tempos.total, idaVoltaMs: S.asset.medidas.idaVolta, cargaWorkerMs: S.asset.medidas.tCargaWorker, MB: S.asset.medidas.bytes / 1048576 };
     for (const modo of ['instancing', ctx.webgpu ? 'meshlets' : 'lod']) {
       S.n = n; S.modo = modo; await montarFloresta();
-      const r = await medirCena(2500);
-      linhas.push({ ...base, modo, n, ...r, triEsperados: floresta.triangulosEsperados(S.niveis) });
+      const rj = await medirRajada(40);
+      const r = await medirCena(2000);
+      linhas.push({ ...base, modo, n, ...rj, ...r, triEsperados: floresta.triangulosEsperados(S.niveis), porNivel: floresta.stats.porNivel ? floresta.stats.porNivel.join('/') : '' });
     }
   }
   S.gerador = g0; S.especie = e0; S.ajustes.altura = a0; S.n = 1; info = await catalogo(g0); await regenerar({ reenquadrar: true });
@@ -478,11 +529,12 @@ async function benchmarkGeradores(cenario = S.cenario || 'controle', n = 1000) {
 function mostrarTabela(res) {
   const t = $('tabela'), cols = Object.keys(res.linhas.reduce((o, l) => Object.assign(o, l), {})).filter(k => !['amostras', 'geometrias', 'texturas'].includes(k));
   const cel = v => (typeof v === 'number' ? fmt(v, Math.abs(v) < 10 ? 2 : 1) : esc(v ?? ''));
-  t.innerHTML = `<div class="grade2" style="margin-bottom:10px"><button class="botao forte" id="copiarBench">Copiar JSON</button><button class="botao" id="fecharBench">Fechar</button></div>
+  t.innerHTML = `<div class="grade2" style="margin-bottom:10px;grid-template-columns:1fr 1fr 1fr"><button class="botao forte" id="copiarBench">Copiar JSON</button><button class="botao" id="baixarBench">Baixar JSON</button><button class="botao" id="fecharBench">Fechar</button></div>
     <p class="nota">${esc(res.dispositivo.gpu)} · ${esc(res.motor)} · ${res.softwareGPU ? '<b>GPU emulada: tempos não valem como desempenho</b>' : 'medido neste dispositivo'}</p>
     <div class="scroll"><table><thead><tr>${cols.map(c => `<th>${esc(c)}</th>`).join('')}</tr></thead><tbody>${res.linhas.map(l => `<tr>${cols.map(c => `<td>${cel(l[c])}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
   t.style.display = 'block';
   $('copiarBench').onclick = () => copiar(JSON.stringify(res, null, 2));
+  $('baixarBench').onclick = () => salvar(`medicoes-${res.gerador || res.cenario || 'lab'}-${Date.now()}.json`, new Blob([JSON.stringify(res, null, 2)], { type: 'application/json' }));
   $('fecharBench').onclick = () => (t.style.display = 'none');
 }
 
@@ -518,7 +570,9 @@ function construirBarra() {
 // Laço de render
 // ------------------------------------------------------------------------------------------------------------
 const _p = new THREE.Vector3();
+let pausado = false;
 function quadro(t) {
+  if (pausado) return;
   med.inicioQuadro(t);
   if (orbita) {
     const k = ((performance.now() - orbita.t0) / orbita.dur) * Math.PI * 2;
@@ -575,6 +629,6 @@ async function iniciar() {
     const r = med.resumo();
     if (dispositivo.movel && r.p50 > 40) { S.escalaRender = '0.5'; UI.res.value = '0.5'; aplicarResolucao(); aviso(`Quadro em ${fmt(r.p50, 0)} ms: resolução reduzida a 50% neste aparelho.`, 6000); }
   }, 4000);
-  window.__lab = { S, ctx, med, floresta, montarFloresta, benchmark, benchmarkGeradores, avaliarLODs, mostrarTabela, escolherGerador, compararLadoALado, regenerar, gerar, aplicarVista };
+  window.__lab = { S, ctx, med, floresta, montarFloresta, medirRajada, benchmark, benchmarkGeradores, avaliarLODs, mostrarTabela, escolherGerador, compararLadoALado, regenerar, gerar, aplicarVista };
 }
 iniciar().catch(e => { console.error(e); aviso('Falha ao iniciar: ' + e.message, 0); });
