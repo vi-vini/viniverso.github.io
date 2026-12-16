@@ -1,0 +1,230 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0e0202">
+<meta name="modelos" content="../../modelos/">
+<title>Felipe Camarão no celular</title>
+<meta name="claude:search" content="Versão para celular da escultura de Felipe Camarão em tamanho real, com 1,60 m de altura, vista na altura dos olhos de uma pessoa de 1,70 m. O giroscópio do celular move a vista, como uma janela para a cena. Tocar nas peças abre a escultura: a de cima desliza para a esquerda, a de baixo para a direita, mostrando a frase em tupi Kó oré retama pintada nos cortes e, por baixo, a tradução esta é a nossa terra. Tremor PS1 contínuo, sem tocar no rosto.">
+<link href="https://fonts.googleapis.com/css2?family=Permanent+Marker&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#0e0202;--ink:#f2e6d6;--mut:#c9b59d;--bege:#c89770}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif;overflow:hidden;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+canvas{display:block;position:fixed;inset:0;width:100%;height:100%;touch-action:none}
+#dica{position:fixed;left:16px;right:16px;bottom:calc(18px + env(safe-area-inset-bottom));margin:0;text-align:center;font-size:14px;color:var(--mut);text-shadow:0 1px 8px #000;pointer-events:none;transition:opacity .8s}
+#dica.some{opacity:0}
+#dica.alerta{color:#ffd27a}
+#inicio{position:fixed;inset:0;display:grid;place-items:center;background:rgba(14,2,2,.55);border:0;color:var(--ink);font:inherit;cursor:pointer;padding:24px}
+#inicio[hidden]{display:none}
+#inicio span{display:block;max-width:22ch;text-align:center}
+#inicio b{display:block;font-size:22px;margin-bottom:6px}
+#inicio small{display:block;font-size:14px;color:var(--mut)}
+#inicio:focus-visible{outline:3px solid var(--bege);outline-offset:-6px}
+#arbtn,#arsai{font:600 14px/1 system-ui,sans-serif;color:#1a0805;background:var(--bege);border:0;border-radius:10px;min-height:44px;padding:0 14px;cursor:pointer}
+#arbtn{position:fixed;right:16px;top:calc(14px + env(safe-area-inset-top))}
+#arbtn[hidden]{display:none}
+#arbtn:focus-visible,#arsai:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
+#arui{position:fixed;inset:0;pointer-events:none;display:none}
+#arui.on{display:block}
+#artxt{position:absolute;left:16px;right:16px;top:calc(16px + env(safe-area-inset-top));margin:0;text-align:center;font-size:15px;color:#fff;text-shadow:0 1px 6px #000,0 0 2px #000}
+#arsai{position:absolute;right:16px;bottom:calc(20px + env(safe-area-inset-bottom));pointer-events:auto}
+</style>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
+</head>
+<body>
+<p id="dica" role="status">Carregando a escultura…</p>
+<button id="arbtn" type="button" hidden>Ver no chão de verdade</button>
+<div id="arui"><p id="artxt" role="status"></p><button id="arsai" type="button">Sair</button></div>
+<button id="inicio" type="button" hidden><span><b>Toque para começar</b><small>O celular vira uma janela: mova o aparelho para olhar em volta.</small></span></button>
+<script type="module">
+import * as THREE from 'three';
+import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
+import {MeshoptDecoder} from 'three/addons/libs/meshopt_decoder.module.js';
+import {felipe} from '../../modelos/felipe-tamanho-real.js';
+
+// ---------- giroscópio: o celular vira uma janela para a cena (o mesmo do Lich no celular) ----------
+function criaGiro(THREE) {
+  const rad = THREE.MathUtils.degToRad, Y = new THREE.Vector3(0, 1, 0), Z = new THREE.Vector3(0, 0, 1), X = new THREE.Vector3(1, 0, 0);
+  const eul = new THREE.Euler(), q0 = new THREE.Quaternion(), q1 = new THREE.Quaternion(-Math.sqrt(.5), 0, 0, Math.sqrt(.5));
+  const qDev = new THREE.Quaternion(), qAlvo = new THREE.Quaternion(), qa = new THREE.Quaternion(), f = new THREE.Vector3();
+  let dado = null, ativo = false, ouvindo = false, centrar = true, liso = false;
+  let yawBase = 0, pitchBase = 0, yawDev = 0, pitchDev = 0, olharYaw = 0, olharPitch = 0;
+  const precisaPermissao = typeof DeviceOrientationEvent !== 'undefined' && typeof DeviceOrientationEvent.requestPermission === 'function';
+  const temSensor = typeof DeviceOrientationEvent !== 'undefined';
+  function ev(e) {
+    if (e.alpha == null || e.beta == null || e.gamma == null) return;
+    dado = { a: e.alpha, b: e.beta, g: e.gamma };
+    if (!ativo) { ativo = true; centrar = true; G.aoMudar && G.aoMudar() }
+  }
+  function ouve() { if (ouvindo) return; ouvindo = true; addEventListener('deviceorientation', ev, true) }
+  function angTela() { return (screen.orientation && screen.orientation.angle) || +window.orientation || 0 }
+  const G = {
+    aoMudar: null, precisaPermissao, temSensor,
+    get ativo() { return ativo },
+    async pede() {   // iOS: só pode pedir dentro de um toque
+      if (!precisaPermissao) { ouve(); return 'ok' }
+      try { const r = await DeviceOrientationEvent.requestPermission(); if (r === 'granted') { ouve(); return 'ok' } return 'negado' }
+      catch (e) { return 'erro:' + (e && e.name || e) }
+    },
+    liga() { if (!precisaPermissao && temSensor) ouve() },
+    base(yaw, pitch) { yawBase = yaw; pitchBase = pitch },
+    centra() { centrar = true; olharYaw = 0; olharPitch = 0; liso = false },
+    arrasta(dx, dy) { olharYaw += dx; olharPitch = THREE.MathUtils.clamp(olharPitch + dy, -1.45, 1.45) },
+    quatAparelho(out) {
+      if (!dado) return null;
+      eul.set(rad(dado.b), rad(dado.a), -rad(dado.g), 'YXZ');
+      return out.setFromEuler(eul).multiply(q1).multiply(q0.setFromAxisAngle(Z, -rad(angTela())));
+    },
+    aplica(camera) {
+      if (ativo && G.quatAparelho(qDev)) {
+        if (centrar) {   // o rumo e a inclinação de agora passam a ser a vista de frente
+          f.set(0, 0, -1).applyQuaternion(qDev);
+          yawDev = Math.atan2(-f.x, -f.z); pitchDev = Math.asin(THREE.MathUtils.clamp(f.y, -1, 1));
+          centrar = false; liso = false;
+        }
+        qAlvo.setFromAxisAngle(Y, yawBase - yawDev + olharYaw).multiply(qDev)
+          .multiply(qa.setFromAxisAngle(X, pitchBase - pitchDev + olharPitch));
+      } else {
+        centrar = false;
+        eul.set(pitchBase + olharPitch, yawBase + olharYaw, 0, 'YXZ'); qAlvo.setFromEuler(eul);
+      }
+      if (liso) camera.quaternion.slerp(qAlvo, .45); else { camera.quaternion.copy(qAlvo); liso = true }
+    },
+    _simula(a, b, g) { ev({ alpha: a, beta: b, gamma: g }) }   // para testes
+  };
+  return G;
+}
+
+{
+const $=s=>document.querySelector(s);
+let dicaT=0;
+const dica=(t,alerta,seg=7)=>{const p=$('#dica');p.textContent=t;p.classList.toggle('alerta',!!alerta);p.classList.remove('some');clearTimeout(dicaT);if(seg)dicaT=setTimeout(()=>p.classList.add('some'),seg*1000)};
+
+// escala real: a escultura com 1,60 m; quem olha é uma pessoa de 1,70 m, com os olhos a 1,58 m do chão
+const ALTURA=1.6,OLHO=1.58;
+const MODELOS=document.querySelector('meta[name="modelos"]')?.content||'modelos/';   // no site os modelos ficam na pasta modelos/ da raiz
+
+const renderer=new THREE.WebGLRenderer({antialias:true,alpha:true});
+renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+renderer.setSize(innerWidth,innerHeight);
+renderer.toneMapping=THREE.NeutralToneMapping;renderer.toneMappingExposure=1.2;   // como o visualizador do site
+renderer.xr.enabled=true;   // só entra em ação na realidade aumentada
+document.body.prepend(renderer.domElement);
+const FUNDO=new THREE.Color(0x0e0202);
+const scene=new THREE.Scene();scene.background=FUNDO;   // fundo liso, sem chão nem horizonte
+const camera=new THREE.PerspectiveCamera(60,innerWidth/innerHeight,.02,60);   // aberto: o celular é uma janela
+scene.add(camera);
+
+const giro=criaGiro(THREE);
+let F=null,D=1.5,olhoAlvo=OLHO,mexeu=false;
+camera.position.set(0,OLHO,D);
+
+// de frente, na altura dos olhos: distância e inclinação para a escultura inteira ocupar ~90% da altura da tela
+function enquadra(){if(!F)return;const pts=F.pontos(true),cam=camera.clone(),q=new THREE.Vector3(),th=Math.tan(THREE.MathUtils.degToRad(cam.fov/2));let p=-.35;D=1.5;
+ for(let i=0;i<40;i++){cam.position.set(0,OLHO,D);cam.rotation.set(p,0,0,'YXZ');cam.updateMatrixWorld(true);
+  let y0=1e9,y1=-1e9;for(const v of pts){q.copy(v).project(cam);if(q.y<y0)y0=q.y;if(q.y>y1)y1=q.y}
+  p+=Math.atan((y1+y0)/2*th)*.8;D=Math.max(.35,D*Math.pow((y1-y0)/1.8,.8))}
+ giro.base(0,p);camera.position.z=D}
+
+const cv=renderer.domElement,ray=new THREE.Raycaster(),ndc=new THREE.Vector2();
+function tamanho(){camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);if(F){F.ajustaTela(innerWidth,innerHeight);enquadra()}}
+addEventListener('resize',tamanho);addEventListener('orientationchange',()=>setTimeout(tamanho,250));
+
+// ---------- toque: um dedo olha em volta (com o giroscópio, arrastar para cima e para baixo agacha);
+// dois dedos sobem e descem a vista; toque curto numa peça abre ou fecha; dois toques fora dela voltam ao começo ----------
+const dedos=new Map();let t0=0,x0=0,y0=0,arrasto=false,ultimo=0;
+const vibra=ms=>{try{navigator.vibrate&&navigator.vibrate(ms)}catch(e){}};
+const metros=v=>v.toFixed(2).replace('.',',')+' m';
+let alturaT=0;const mostraAltura=()=>{const ag=performance.now();if(ag-alturaT<120)return;alturaT=ag;dica('Olhos a '+metros(olhoAlvo)+' do chão · o Felipe tem 1,60 m',false,3)};
+function centraliza(){giro.centra();olhoAlvo=OLHO;mexeu=false;vibra(10)}
+cv.addEventListener('pointerdown',e=>{try{cv.setPointerCapture(e.pointerId)}catch(_){}dedos.set(e.pointerId,{x:e.clientX,y:e.clientY});
+ if(dedos.size===1){t0=performance.now();x0=e.clientX;y0=e.clientY;arrasto=false}else arrasto=true});
+cv.addEventListener('pointermove',e=>{const d=dedos.get(e.pointerId);if(!d)return;const dx=e.clientX-d.x,dy=e.clientY-d.y;d.x=e.clientX;d.y=e.clientY;
+ if(!arrasto&&Math.hypot(e.clientX-x0,e.clientY-y0)>9)arrasto=true;if(!arrasto)return;mexeu=true;
+ const k=THREE.MathUtils.degToRad(camera.fov)/innerHeight;
+ if(dedos.size>=2){olhoAlvo=THREE.MathUtils.clamp(olhoAlvo-dy*.004/dedos.size,.3,1.9);mostraAltura()}
+ else if(giro.ativo){giro.arrasta(dx*k,0);olhoAlvo=THREE.MathUtils.clamp(olhoAlvo-dy*.004,.3,1.9);if(Math.abs(dy)>0)mostraAltura()}
+ else giro.arrasta(dx*k,dy*k)});
+function solta(e){if(!dedos.delete(e.pointerId))return;if(dedos.size||arrasto||!F||performance.now()-t0>450)return;
+ ndc.set(e.clientX/innerWidth*2-1,-e.clientY/innerHeight*2+1);camera.updateMatrixWorld();ray.setFromCamera(ndc,camera);
+ const h=ray.intersectObjects(F.alvos,true)[0];
+ if(h){const p=F.toca(h.object);if(p)vibra(p.dir?20:8);ultimo=0}
+ else{const ag=performance.now();if(ag-ultimo<400){centraliza();ultimo=0}else ultimo=ag}}
+cv.addEventListener('pointerup',solta);cv.addEventListener('pointercancel',e=>dedos.delete(e.pointerId));
+cv.addEventListener('wheel',e=>{e.preventDefault();olhoAlvo=THREE.MathUtils.clamp(olhoAlvo+e.deltaY*-.0015,.3,1.9);mexeu=true;mostraAltura()},{passive:false});   // no computador: a roda sobe e desce a vista
+
+// ---------- realidade aumentada (Chrome no Android): o giroscópio só dá a direção, não a altura. Aqui a câmera acha
+// o chão, o Felipe fica de pé nele com 1,60 m, e a altura real do celular sai da distância até o chão. No iPhone o
+// Safari não tem isso: vale a altura suposta (1,58 m), que a pessoa ajusta arrastando. ----------
+let arSessao=null,hitSrc=null,posto=false,chaoY=0,arT=0;
+const _o=new THREE.Vector3(),_d=new THREE.Vector3(),_c=new THREE.Vector3(),_p=new THREE.Vector3();
+const reticulo=new THREE.Mesh(new THREE.RingGeometry(.16,.2,40).rotateX(-Math.PI/2),new THREE.MeshBasicMaterial({color:0xf2d3b0,toneMapped:false}));
+reticulo.matrixAutoUpdate=false;reticulo.visible=false;scene.add(reticulo);
+const artxt=t=>{$('#artxt').textContent=t};
+async function checaAR(){try{if(navigator.xr&&await navigator.xr.isSessionSupported('immersive-ar'))$('#arbtn').hidden=false}catch(e){}}
+$('#arbtn').onclick=async()=>{if(!F)return;try{
+  renderer.xr.setReferenceSpaceType('local');
+  const s=await navigator.xr.requestSession('immersive-ar',{requiredFeatures:['hit-test'],optionalFeatures:['dom-overlay'],domOverlay:{root:$('#arui')}});
+  arSessao=s;posto=false;scene.background=null;F.grupo.visible=false;$('#arui').classList.add('on');artxt('Aponte o celular para o chão e toque onde o Felipe vai ficar.');
+  s.addEventListener('end',arSai);await renderer.xr.setSession(s);
+  const vs=await s.requestReferenceSpace('viewer');hitSrc=await s.requestHitTestSource({space:vs})}
+ catch(e){console.error(e);if(arSessao)try{arSessao.end()}catch(_){}
+  dica(emMoldura?'A realidade aumentada fica bloqueada dentro da prévia do Claude. Abra o link direto da página no Chrome do Android.':'Não deu para abrir a realidade aumentada: '+(e&&e.message||e),true,12)}};
+function arSai(){arSessao=null;hitSrc=null;posto=false;reticulo.visible=false;$('#arui').classList.remove('on');scene.background=FUNDO;
+ if(F){F.grupo.position.set(0,0,0);F.grupo.rotation.set(0,0,0);F.grupo.visible=true}renderer.xr.setReferenceSpaceType('local-floor');tamanho();camera.position.set(0,olhoAlvo,D);giro.centra()}
+$('#arsai').onclick=()=>{if(arSessao)arSessao.end()};
+// toque na tela durante a RA: na primeira vez (ou fora da escultura) põe o Felipe no chão de frente para você; numa peça, abre ou fecha
+const ctl=renderer.xr.getController(0);scene.add(ctl);
+ctl.addEventListener('select',()=>{if(!arSessao||!F)return;ctl.updateMatrixWorld();_o.setFromMatrixPosition(ctl.matrixWorld);_d.set(0,0,-1).transformDirection(ctl.matrixWorld);ray.set(_o,_d);ray.far=20;
+ if(posto){const h=ray.intersectObjects(F.alvos,true)[0];if(h){F.toca(h.object);vibra(20);return}}
+ if(reticulo.visible){_p.setFromMatrixPosition(reticulo.matrix);_c.setFromMatrixPosition(renderer.xr.getCamera().matrixWorld);
+  F.grupo.position.copy(_p);F.grupo.rotation.set(0,Math.atan2(_c.x-_p.x,_c.z-_p.z),0);F.grupo.visible=true;posto=true;chaoY=_p.y;vibra(30)}});
+function arTick(frame){if(frame&&hitSrc){const r=frame.getHitTestResults(hitSrc);
+  if(r.length){const pose=r[0].getPose(renderer.xr.getReferenceSpace());if(pose){reticulo.visible=true;reticulo.matrix.fromArray(pose.transform.matrix);if(!posto)chaoY=pose.transform.position.y}}
+  else reticulo.visible=false}
+ const ag=performance.now();if(ag-arT<400)return;arT=ag;
+ const cy=_c.setFromMatrixPosition(renderer.xr.getCamera().matrixWorld).y,alt=cy-chaoY;
+ if(!posto)artxt(reticulo.visible?'Celular a '+metros(alt)+' do chão. Toque para pôr o Felipe aqui.':'Aponte o celular para o chão e mova devagar até aparecer o anel.');
+ else artxt('Celular a '+metros(alt)+' do chão · o Felipe tem 1,60 m. Toque numa peça para abrir; toque no chão para mudar de lugar.')}
+
+// ---------- giroscópio: no iPhone a permissão só sai de um toque ----------
+const emMoldura=(()=>{try{return window.self!==window.top}catch(e){return true}})();
+const INSTR='Mova o celular para olhar. Toque numa peça para abrir. Arraste para baixo para agachar e ler por baixo.';
+let semGiro=0;
+giro.aoMudar=()=>{clearTimeout(semGiro);dica(INSTR)};
+function vigiaGiro(){clearTimeout(semGiro);semGiro=setTimeout(()=>{if(!giro.ativo)dica(emMoldura?'O giroscópio não respondeu dentro da prévia do Claude. Arraste o dedo para olhar (dois dedos sobem e descem), ou abra o link direto da página.':'Arraste o dedo para olhar em volta; dois dedos sobem e descem a vista. Toque numa peça para abrir.',true,12)},2500)}
+function comeca(){if(giro.ativo)return giro.aoMudar();
+ if(giro.precisaPermissao){$('#inicio').hidden=false;$('#inicio').focus();if(noApp)dica(ABRA,true,12);return}
+ giro.liga();dica(INSTR);if(/Android|iPhone|iPad|Mobile/i.test(navigator.userAgent))vigiaGiro();else dica('Arraste para olhar em volta; a roda do mouse sobe e desce a vista. Clique numa peça para abrir.')}
+// o mesmo cuidado do Lich e do coração no celular (PR #28): o pedido sai direto do toque, um segundo evento enquanto
+// ele espera não faz nada, um erro deixa tentar de novo, e a recusa diz o que fazer (navegador de app, prévia do Claude)
+const noApp=/Instagram|FBAN|FBAV|FB_IAB|FBIOS|Line\/|Twitter|TikTok|musical_ly|Bytedance|Snapchat|LinkedInApp|Pinterest|GSA\//i.test(navigator.userAgent);
+const ABRA='Abra esta página no Safari (no menu do app, toque em Abrir no navegador) para o giroscópio funcionar. Enquanto isso, arraste o dedo para olhar.';
+const PREVIA='A prévia do Claude não deixa usar o giroscópio. Abra o link direto da página no Safari. Enquanto isso, arraste o dedo para olhar.';
+let esperando=false;
+$('#inicio').onclick=async()=>{if(esperando)return;esperando=true;const r=await giro.pede();esperando=false;
+ if(r==='ok'){$('#inicio').hidden=true;dica(INSTR);vigiaGiro();return}
+ if(r==='negado'){$('#inicio').hidden=true;dica(noApp?'O app não deixou usar o giroscópio. '+ABRA:emMoldura?PREVIA:'O iPhone recusou o giroscópio sem perguntar. Para liberar, feche o Safari por completo, abra o link de novo e toque em Permitir. Enquanto isso, arraste o dedo para olhar.',true,14);return}
+ if(noApp||emMoldura){$('#inicio').hidden=true;dica(noApp?ABRA:PREVIA,true,14);return}
+ dica('Toque de novo, sem arrastar, para ligar o giroscópio.',true,8)};   // erro comum: o botão fica para tentar de novo
+
+// ---------- carregar ----------
+try{
+ F=await felipe(THREE,{GLTFLoader,MeshoptDecoder},{altura:ALTURA,tremor:'tela',url:MODELOS+'felipe-camarao-pbr.glb.wasm',luz:MODELOS+'felipe-camarao-pbr-luz.jpg',progresso:e=>{if(e.loaded)dica(`Carregando a escultura… ${(e.loaded/1048576).toFixed(1)} MB`,false,0)}});
+ scene.add(F.grupo);F.ajustaTela(innerWidth,innerHeight);enquadra();camera.position.set(0,OLHO,D);giro.centra();comeca();checaAR()}
+catch(e){console.error(e);dica('Não consegui carregar a escultura ('+(e&&e.message||'erro')+'). Recarregue a página.',true,0)}
+
+let antes=performance.now();
+renderer.setAnimationLoop((t,frame)=>{const agora=performance.now(),dt=Math.min(.05,(agora-antes)/1000);antes=agora;
+ if(arSessao)arTick(frame);
+ else{camera.position.y+=(olhoAlvo-camera.position.y)*Math.min(1,dt*4);giro.aplica(camera)}
+ if(F)F.tick(dt,agora/1000);
+ renderer.render(scene,camera)});
+
+if(/[?&]teste/.test(location.search))window.__T={camera,giro,get F(){return F},enquadra,get D(){return D},set olho(v){olhoAlvo=v}};
+}
+</script>
+</body>
+</html>
