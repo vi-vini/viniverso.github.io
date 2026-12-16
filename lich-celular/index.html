@@ -1,0 +1,378 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Lich no celular</title>
+<meta name="claude:search" content="Versão para celular do protótipo do Lich: a máscara de caveira com chifres e LEDs verdes fica num pedestal diante de um espelho. O giroscópio do celular move a vista, como uma janela para a cena; com o dedo a pessoa arrasta a máscara até o rosto para vestir, se vê no espelho e puxa a máscara para tirar. Sem giroscópio, arrastar o dedo gira a vista.">
+<style>
+:root{color-scheme:dark;--bg:#07100b;--ink:#efe6cf;--mut:#a9a38f;--led:#3dff6a;--panel:rgba(7,16,11,.82)}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif;overflow:hidden;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+canvas{display:block;position:fixed;inset:0;width:100%;height:100%;touch-action:none}
+header{position:fixed;left:16px;top:calc(14px + env(safe-area-inset-top));right:16px;pointer-events:none}
+h1{margin:0;font-size:22px;line-height:1.1;font-weight:700;letter-spacing:.01em;text-shadow:0 1px 8px #000}
+#st{margin:4px 0 0;font-size:14px;color:var(--mut);max-width:60ch;text-shadow:0 1px 6px #000}
+#st.alerta{color:#ffd27a}
+nav{position:fixed;left:50%;bottom:calc(16px + env(safe-area-inset-bottom));transform:translateX(-50%);display:flex;flex-wrap:wrap;gap:8px;justify-content:center;width:min(520px,calc(100% - 24px));padding:8px;background:var(--panel);border:1px solid rgba(239,230,207,.14);border-radius:14px}
+button{font:600 15px/1 system-ui,sans-serif;color:var(--ink);background:#16241c;border:1px solid rgba(239,230,207,.22);border-radius:10px;min-height:44px;padding:0 16px;cursor:pointer;flex:1 1 0}
+button.pri{background:var(--led);color:#04140a;border-color:var(--led)}
+button:disabled{opacity:.4;cursor:default}
+button[hidden]{display:none}
+button:focus-visible{outline:3px solid var(--led);outline-offset:2px}
+#rosto{position:fixed;left:50%;top:50%;width:32vmin;height:32vmin;transform:translate(-50%,-50%);border:2px dashed rgba(61,255,106,.55);border-radius:50%;display:grid;place-items:center;text-align:center;font-size:13px;color:#c9ffd6;pointer-events:none;opacity:0;transition:opacity .2s,background .2s,border-color .2s;text-shadow:0 1px 6px #000;padding:12px}
+#rosto.on{opacity:1}
+#rosto.dentro{background:rgba(61,255,106,.14);border-color:var(--led);border-style:solid}
+@media(max-width:480px){h1{font-size:19px}#st{font-size:13px}}
+</style>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
+</head>
+<body>
+<header><h1>Lich no celular</h1><p id="st">Carregando a máscara…</p></header>
+<div id="rosto">Solte aqui para vestir</div>
+<nav>
+ <button id="giro" class="pri" hidden>Usar o giroscópio</button>
+ <button id="veste" disabled>Vestir</button>
+ <button id="centra">Centralizar</button>
+</nav>
+<script type="module">
+import * as THREE from 'three';
+import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
+import {MeshoptDecoder} from 'three/addons/libs/meshopt_decoder.module.js';
+// ---------- giroscópio: o celular vira uma janela para a cena ----------
+// Uso: const giro = criaGiro(THREE); giro.base(yaw, pitch) define para onde a vista olha ao centralizar;
+// giro.aplica(camera) a cada quadro; giro.arrasta(dx, dy) soma o arrasto do dedo (rad); giro.centra() volta à vista de frente.
+function criaGiro(THREE) {
+  const rad = THREE.MathUtils.degToRad, Y = new THREE.Vector3(0, 1, 0), Z = new THREE.Vector3(0, 0, 1), X = new THREE.Vector3(1, 0, 0);
+  const eul = new THREE.Euler(), q0 = new THREE.Quaternion(), q1 = new THREE.Quaternion(-Math.sqrt(.5), 0, 0, Math.sqrt(.5));
+  const qDev = new THREE.Quaternion(), qAlvo = new THREE.Quaternion(), qa = new THREE.Quaternion(), f = new THREE.Vector3();
+  let dado = null, ativo = false, ouvindo = false, centrar = true, liso = false;
+  let yawBase = 0, pitchBase = 0, yawDev = 0, pitchDev = 0, olharYaw = 0, olharPitch = 0;
+  const precisaPermissao = typeof DeviceOrientationEvent !== 'undefined' && typeof DeviceOrientationEvent.requestPermission === 'function';
+  const temSensor = typeof DeviceOrientationEvent !== 'undefined';
+  function ev(e) {
+    if (e.alpha == null || e.beta == null || e.gamma == null) return;
+    dado = { a: e.alpha, b: e.beta, g: e.gamma };
+    if (!ativo) { ativo = true; centrar = true; G.aoMudar && G.aoMudar() }
+  }
+  function ouve() { if (ouvindo) return; ouvindo = true; addEventListener('deviceorientation', ev, true) }
+  function angTela() { return (screen.orientation && screen.orientation.angle) || +window.orientation || 0 }
+  const G = {
+    aoMudar: null,
+    precisaPermissao, temSensor,
+    get ativo() { return ativo },
+    get ouvindo() { return ouvindo },
+    // iOS: só pode pedir dentro de um toque
+    async pede() {
+      if (!precisaPermissao) { ouve(); return 'ok' }
+      try { const r = await DeviceOrientationEvent.requestPermission(); if (r === 'granted') { ouve(); return 'ok' } return 'negado' }
+      catch (e) { return 'erro:' + (e && e.name || e) }
+    },
+    liga() { if (!precisaPermissao && temSensor) ouve() },
+    base(yaw, pitch) { yawBase = yaw; pitchBase = pitch },
+    centra() { centrar = true; olharYaw = 0; olharPitch = 0; liso = false },
+    arrasta(dx, dy) { olharYaw += dx; olharPitch = THREE.MathUtils.clamp(olharPitch + dy, -1.45, 1.45) },
+    // orientação do aparelho em quatérnio (mesma conta do antigo DeviceOrientationControls do three.js)
+    quatAparelho(out) {
+      if (!dado) return null;
+      eul.set(rad(dado.b), rad(dado.a), -rad(dado.g), 'YXZ');
+      return out.setFromEuler(eul).multiply(q1).multiply(q0.setFromAxisAngle(Z, -rad(angTela())));
+    },
+    aplica(camera) {
+      if (ativo && G.quatAparelho(qDev)) {
+        if (centrar) {   // o rumo e a inclinação de agora passam a ser a vista de frente
+          f.set(0, 0, -1).applyQuaternion(qDev);
+          yawDev = Math.atan2(-f.x, -f.z); pitchDev = Math.asin(THREE.MathUtils.clamp(f.y, -1, 1));
+          centrar = false; liso = false;
+        }
+        qAlvo.setFromAxisAngle(Y, yawBase - yawDev + olharYaw).multiply(qDev)
+          .multiply(qa.setFromAxisAngle(X, pitchBase - pitchDev + olharPitch));
+      } else {
+        centrar = false;
+        eul.set(pitchBase + olharPitch, yawBase + olharYaw, 0, 'YXZ'); qAlvo.setFromEuler(eul);
+      }
+      if (liso) camera.quaternion.slerp(qAlvo, .45); else { camera.quaternion.copy(qAlvo); liso = true }
+    },
+    // para testes: simula o sensor
+    _simula(a, b, g) { ev({ alpha: a, beta: b, gamma: g }) }
+  };
+  return G;
+}
+
+{
+const $=s=>document.querySelector(s);
+const msg=(t,alerta)=>{const p=$('#st');p.textContent=t;p.classList.toggle('alerta',!!alerta)};
+
+
+// medidas em metros, no espaço do GLB (Y para cima, frente para +Z)
+const OLHO=new THREE.Vector3(0.008,0.162,0.02);   // ponto entre os olhos de quem veste (tirado do scan provisório)
+const LEDS=[[-0.0263,0.1610,0.0405],[0.0383,0.1648,0.0415]];
+const VERDE=new THREE.Color(0x3dff6a);
+const RAIO_PEGA=0.2, DIST_ENCAIXE=0.17, DIST_TIRA=0.32;
+const MODELOS=['lich.glb.wasm','lich.glb'];
+
+// ---------- renderização ----------
+const renderer=new THREE.WebGLRenderer({antialias:true,stencil:true,alpha:true});
+renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+renderer.setSize(innerWidth,innerHeight);
+renderer.toneMapping=THREE.ACESFilmicToneMapping;
+document.body.prepend(renderer.domElement);
+
+const scene=new THREE.Scene();
+const FUNDO=new THREE.Color(0x07100b);
+scene.background=FUNDO;
+const nevoa=new THREE.Fog(0x07100b,3.5,10);scene.fog=nevoa;
+const FOV=60;   // mais aberto que no computador: o celular é uma janela, e a cena dos lados precisa caber ao virar
+const camera=new THREE.PerspectiveCamera(FOV,innerWidth/innerHeight,0.02,60);
+scene.add(camera);
+
+scene.add(new THREE.HemisphereLight(0xd8eee0,0x20180c,1.15));
+const sol=new THREE.DirectionalLight(0xfff0dc,2.1);sol.position.set(-1.2,3,2);scene.add(sol);
+const contra=new THREE.DirectionalLight(0x6dffa0,.6);contra.position.set(1,1.5,-2.5);scene.add(contra);
+
+// ---------- palco: pedestal, espelho e sala (a sala só aparece em VR) ----------
+const palco=new THREE.Group();scene.add(palco);
+const pedra=new THREE.MeshStandardMaterial({color:0x2b2823,roughness:.95});
+const ped=new THREE.Mesh(new THREE.CylinderGeometry(.15,.2,.95,28),pedra);ped.position.set(0,.475,-.55);palco.add(ped);
+const runa=new THREE.Mesh(new THREE.TorusGeometry(.13,.006,8,48),new THREE.MeshBasicMaterial({color:VERDE,toneMapped:false}));
+runa.rotation.x=-Math.PI/2;runa.position.set(0,.952,-.55);palco.add(runa);
+const apoio=new THREE.Object3D();apoio.position.set(0,.955,-.55);palco.add(apoio);
+
+const sala=new THREE.Group();palco.add(sala);
+{const c=document.createElement('canvas');c.width=c.height=256;const g=c.getContext('2d');
+ const r=g.createRadialGradient(128,128,0,128,128,128);r.addColorStop(0,'#1d2a22');r.addColorStop(.6,'#0e1612');r.addColorStop(1,'#07100b');g.fillStyle=r;g.fillRect(0,0,256,256);
+ const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;
+ const chao=new THREE.Mesh(new THREE.CircleGeometry(6,48),new THREE.MeshBasicMaterial({map:t}));chao.rotation.x=-Math.PI/2;sala.add(chao);
+ for(let i=0;i<9;i++){const a=i/9*Math.PI*2+.35,h=1.4+((i*37)%7)/6;
+  const m=new THREE.Mesh(new THREE.BoxGeometry(.45,h,.3),pedra);m.position.set(Math.sin(a)*3.6,h/2,Math.cos(a)*3.6-.4);m.rotation.y=a+.3*Math.sin(i);sala.add(m)}
+ const n=260,pos=new Float32Array(n*3);for(let i=0;i<n;i++){pos[i*3]=(Math.random()-.5)*7;pos[i*3+1]=Math.random()*2.8;pos[i*3+2]=(Math.random()-.5)*7-.5}
+ const pg=new THREE.BufferGeometry();pg.setAttribute('position',new THREE.BufferAttribute(pos,3));
+ const pt=new THREE.Points(pg,new THREE.PointsMaterial({color:0x4dff7a,size:.012,transparent:true,opacity:.55,depthWrite:false}));pt.name='poeira';sala.add(pt);
+}
+
+// espelho: o vidro marca o stencil; o reflexo só aparece dentro dele
+const ESP_Z=-1.75,ESP_Y=1.45,ESP_W=.9,ESP_H=1.3;
+const vidro=new THREE.Mesh(new THREE.PlaneGeometry(ESP_W,ESP_H),new THREE.MeshBasicMaterial({color:0x0b1611,depthWrite:false,stencilWrite:true,stencilRef:1,stencilFunc:THREE.AlwaysStencilFunc,stencilZPass:THREE.ReplaceStencilOp,fog:false}));
+vidro.position.set(0,ESP_Y,ESP_Z);vidro.renderOrder=-10;palco.add(vidro);
+const vidroProf=new THREE.Mesh(vidro.geometry,new THREE.MeshBasicMaterial({colorWrite:false,depthFunc:THREE.AlwaysDepth}));
+vidroProf.position.copy(vidro.position);vidroProf.renderOrder=-4;palco.add(vidroProf);
+{const mm=new THREE.MeshStandardMaterial({color:0x1c1914,roughness:.7,emissive:0x0d3a1a,emissiveIntensity:.6}),e=.05;
+ for(const [w,h,x,y] of [[ESP_W+2*e,e,0,ESP_H/2+e/2],[ESP_W+2*e,e,0,-ESP_H/2-e/2],[e,ESP_H,-ESP_W/2-e/2,0],[e,ESP_H,ESP_W/2+e/2,0]]){
+  const b=new THREE.Mesh(new THREE.BoxGeometry(w,h,.04),mm);b.position.set(x,ESP_Y+y,ESP_Z);palco.add(b)}}
+const R=new THREE.Matrix4();   // reflexão no plano do vidro
+const DIAG=new THREE.Matrix4().makeScale(1,1,-1);
+function reflexao(){vidro.updateWorldMatrix(true,false);R.copy(vidro.matrixWorld).multiply(DIAG).multiply(new THREE.Matrix4().copy(vidro.matrixWorld).invert())}
+function matEspelho(m){const c=m.clone();if(c.transparent){c.transparent=false;if(c.blending===THREE.NormalBlending)c.blending=THREE.CustomBlending}   // fica na fila opaca, antes da profundidade do vidro
+ Object.assign(c,{stencilWrite:true,stencilRef:1,stencilFunc:THREE.EqualStencilFunc,stencilFail:THREE.KeepStencilOp,stencilZFail:THREE.KeepStencilOp,stencilZPass:THREE.KeepStencilOp});return c}
+
+// placa com a instrução, acima do pedestal
+const placa=(()=>{const c=document.createElement('canvas');c.width=1024;c.height=200;const g=c.getContext('2d');
+ const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;
+ const m=new THREE.Mesh(new THREE.PlaneGeometry(.62,.121),new THREE.MeshBasicMaterial({map:t,transparent:true,depthWrite:false,toneMapped:false,fog:false}));
+ m.position.set(0,1.5,-.6);palco.add(m);let ult='';
+ m.userData.texto=(a,b)=>{const k=a+'|'+b;if(k===ult)return;ult=k;g.clearRect(0,0,1024,200);g.fillStyle='rgba(7,16,11,.72)';g.beginPath();g.roundRect(0,0,1024,200,28);g.fill();
+  g.fillStyle='#efe6cf';g.font='600 54px system-ui,sans-serif';g.textAlign='center';g.fillText(a,512,86);g.fillStyle='#8cffaa';g.font='400 40px system-ui,sans-serif';g.fillText(b,512,152);t.needsUpdate=true};
+ return m})();
+placa.userData.texto('Arraste a máscara','até o meio da tela para vestir');
+
+// ---------- visor: a borda do crânio em volta da vista, presa à cabeça ----------
+const visor=new THREE.Mesh(new THREE.SphereGeometry(.5,48,32),new THREE.ShaderMaterial({
+ uniforms:{a:{value:0},t:{value:0},k:{value:1},verde:{value:new THREE.Vector3(.24,1,.42)}},
+ vertexShader:`varying vec3 vP;void main(){vP=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
+ fragmentShader:`uniform float a,t,k;uniform vec3 verde;varying vec3 vP;
+ float h(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
+ float n(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y);}
+ void main(){vec3 d=normalize(vP);float ax=atan(d.x,-d.z)*k,ay=atan(d.y,length(d.xz))*k;
+  float e=pow(abs(ax)/.8,2.2)+pow(abs(ay+.04)/.55,2.2);
+  float r=n(vec2(ax,ay)*7.)*.22;
+  float borda=smoothstep(.8,1.1,e+r*.5);
+  float w=.035+max(0.,-ay-.22)*.5;
+  float nariz=smoothstep(w+.03,w,abs(ax))*smoothstep(-.14,-.26,ay)*.55;
+  float glow=exp(-pow((e+r*.4-.92)*4.5,2.))*(.6+.22*sin(t*2.3));
+  vec3 osso=vec3(.075,.066,.052)*(.55+n(vec2(ax,ay)*28.)*.9);
+  vec3 col=mix(verde*glow,osso,borda*.88)+verde*glow*.25;
+  float alpha=clamp(max(max(borda,nariz)*.97,.14)+glow*.3,0.,1.)*a;
+  gl_FragColor=vec4(col,alpha);}`,
+ side:THREE.BackSide,transparent:true,depthTest:false,depthWrite:false}));
+visor.renderOrder=999;visor.frustumCulled=false;visor.visible=false;camera.add(visor);
+
+// ---------- estado ----------
+let mask=null,mEsp=null,cabEsp=null,manto=null,C=new THREE.Vector3(),OFF_APOIO=new THREE.Matrix4();
+const OFF_VESTE=new THREE.Matrix4().makeRotationY(Math.PI).multiply(new THREE.Matrix4().makeTranslation(-OLHO.x,-OLHO.y,-OLHO.z));
+let estado='repouso',dono=null,anim=null,lugar='inicio',ledNivel=.2,leds=[],ledsEsp=[];
+const _m=new THREE.Matrix4(),_a=new THREE.Vector3(),_b=new THREE.Vector3(),_c=new THREE.Vector3(),_h=new THREE.Vector3(),_p=new THREE.Vector3(),_q=new THREE.Quaternion(),_s=new THREE.Vector3(),_p2=new THREE.Vector3(),_q2=new THREE.Quaternion();
+const poe=(o,M)=>M.decompose(o.position,o.quaternion,o.scale);
+const vesteM=out=>{camera.updateMatrixWorld();return out.multiplyMatrices(camera.matrixWorld,OFF_VESTE)};
+const restM=out=>{apoio.updateWorldMatrix(true,false);return out.multiplyMatrices(apoio.matrixWorld,OFF_APOIO)};
+const cabeca=()=>_h.setFromMatrixPosition(camera.matrixWorld);
+const centroMask=out=>{mask.updateMatrixWorld();return out.copy(C).applyMatrix4(mask.matrixWorld)};
+
+function anima(dur,alvo,fim){mask.updateMatrix();anim={t0:performance.now(),dur:dur*1000,de:mask.matrix.clone(),alvo,fim}}
+function passoAnim(){if(!anim)return;const k=Math.min(1,(performance.now()-anim.t0)/anim.dur),e=1-(1-k)**3;
+ anim.de.decompose(_p,_q,_s);anim.alvo(_m).decompose(_p2,_q2,_s);
+ mask.position.lerpVectors(_p,_p2,e);mask.quaternion.slerpQuaternions(_q,_q2,e);mask.scale.set(1,1,1);
+ if(k>=1){const f=anim.fim;anim=null;f&&f()}}
+
+// ---------- som do encaixe ----------
+let ac=null;
+function audio(){try{ac=ac||new (window.AudioContext||window.webkitAudioContext)();ac.resume()}catch(e){}}
+function somEncaixe(){if(!ac)return;const t=ac.currentTime,o=ac.createGain();o.gain.setValueAtTime(0,t);o.gain.linearRampToValueAtTime(.32,t+.03);o.gain.exponentialRampToValueAtTime(.001,t+1.6);o.connect(ac.destination);
+ for(const [f,tp] of [[55,'sawtooth'],[82.4,'sine'],[440,'sine'],[659,'sine']]){const v=ac.createOscillator();v.type=tp;v.frequency.setValueAtTime(f*(tp==='sawtooth'?.7:1),t);v.frequency.exponentialRampToValueAtTime(f,t+.25);
+  const g=ac.createGain();g.gain.value=f>300?.08:.5;const fl=ac.createBiquadFilter();fl.frequency.value=900;v.connect(fl).connect(g).connect(o);v.start(t);v.stop(t+1.7)}}
+
+// ---------- vestir e tirar ----------
+function vestido(sim){estado=sim?'vestida':estado;mask.visible=!sim;
+ placa.userData.texto(sim?'Para tirar: arraste':'Arraste a máscara',sim?'do meio da tela para baixo':'até o meio da tela para vestir');
+ $('#veste').textContent=sim?'Tirar':'Vestir';lugar=sim?'espelho':'inicio'}
+function encaixa(dur){estado='encaixando';anima(dur,vesteM,()=>{vestido(true);somEncaixe();vibra(60)})}
+
+// ---------- reflexo ----------
+const ossoEsp=new THREE.MeshStandardMaterial({color:0xe8dfc6,roughness:.6});
+const ossoEspM=matEspelho(ossoEsp);
+function espelhoAtualiza(){
+ if(!mask)return;reflexao();
+ mask.updateMatrixWorld();mEsp.matrix.multiplyMatrices(R,mask.matrixWorld);mEsp.matrixWorldNeedsUpdate=true;
+ cabEsp.visible=manto.visible=true;
+ {camera.updateMatrixWorld();cabEsp.matrix.multiplyMatrices(R,vesteM(_m));cabEsp.matrixWorldNeedsUpdate=true;
+  cabeca();_a.set(0,0,-1).transformDirection(camera.matrixWorld);manto.position.set(_h.x-_a.x*.06,_h.y-.62,_h.z-_a.z*.06).applyMatrix4(R)}
+}
+
+// ---------- carregar o Lich ----------
+function ledsEm(raiz,mat){const halo=ledsEm.halo||(ledsEm.halo=(()=>{const c=document.createElement('canvas');c.width=c.height=128;const g=c.getContext('2d');
+  const r=g.createRadialGradient(64,64,0,64,64,64);r.addColorStop(0,'rgba(255,255,255,1)');r.addColorStop(.12,'rgba(170,255,190,.85)');r.addColorStop(.35,'rgba(60,255,110,.28)');r.addColorStop(1,'rgba(0,255,80,0)');
+  g.fillStyle=r;g.fillRect(0,0,128,128);const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;return t})());
+ const geo=new THREE.SphereGeometry(.0034,12,8);
+ return LEDS.map(([x,y,z])=>{const nm=mat(new THREE.MeshBasicMaterial({color:VERDE.clone(),toneMapped:false,fog:false}));const nuc=new THREE.Mesh(geo,nm);nuc.position.set(x,y,z);
+  const sm=mat(new THREE.SpriteMaterial({map:halo,color:VERDE,blending:THREE.AdditiveBlending,transparent:true,depthWrite:false,toneMapped:false,fog:false}));
+  const spr=new THREE.Sprite(sm);spr.position.set(x,y,z+.004);spr.scale.setScalar(.03);raiz.add(nuc,spr);return {nm,sm,spr}})}
+
+async function carrega(){
+ const loader=new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);let gltf=null,erro=null;
+ for(const url of MODELOS){try{gltf=await loader.loadAsync(url,e=>{if(e.loaded)msg(`Carregando a máscara… ${(e.loaded/1048576).toFixed(1)} MB`)});break}catch(e){erro=e}}
+ if(!gltf){msg('Não consegui carregar o modelo do Lich ('+(erro&&erro.message||'erro')+').',true);return}
+ const raiz=gltf.scene;const cab=raiz.getObjectByName('cabeca'),maosGLB=raiz.getObjectByName('maos');
+ cab&&cab.removeFromParent();maosGLB&&maosGLB.removeFromParent();
+ raiz.traverse(o=>{if(o.isMesh){o.castShadow=o.receiveShadow=false}});
+ const box=new THREE.Box3().setFromObject(raiz);box.getCenter(C);
+ OFF_APOIO.makeTranslation(-C.x,-box.min.y,-C.z);
+ mask=raiz;scene.add(mask);leds=ledsEm(mask,m=>m);
+ // cópia para o espelho, com materiais que só desenham dentro do vidro
+ mEsp=mask.clone(true);const cache=new Map();
+ mEsp.traverse(o=>{if(o.material){const ms=Array.isArray(o.material)?o.material:[o.material];const nv=ms.map(x=>{if(!cache.has(x))cache.set(x,matEspelho(x));return cache.get(x)});o.material=Array.isArray(o.material)?nv:nv[0];o.renderOrder=-5}});
+ ledsEsp=leds.map(l=>{const sp=mEsp.children.find(c=>c.isSprite&&c.position.equals(l.spr.position));const nuc=mEsp.children.find(c=>c.isMesh&&c.material.color&&c.position.distanceTo(l.spr.position)<.005);return {sm:sp&&sp.material,nm:nuc&&nuc.material,spr:sp}});
+ mEsp.matrixAutoUpdate=false;scene.add(mEsp);
+ cabEsp=new THREE.Group();cabEsp.matrixAutoUpdate=false;scene.add(cabEsp);
+ if(cab){const cc=cab.clone(true);cc.traverse(o=>{if(o.material){o.material=matEspelho(o.material);o.renderOrder=-5}});cabEsp.add(cc)}
+ manto=new THREE.Mesh(new THREE.CylinderGeometry(.11,.34,1.05,20,1,true),matEspelho(new THREE.MeshStandardMaterial({color:0x1d1426,roughness:1,side:THREE.DoubleSide})));manto.renderOrder=-5;scene.add(manto);
+ poe(mask,restM(_m));
+ enquadra(true);
+ $('#veste').disabled=false;
+ avisoGiro()}
+
+
+// ---------- onde fica a cabeça (a câmera) ----------
+// início: de frente para a máscara no pedestal, ocupando ~90% da tela; espelho: em pé diante do espelho, com a máscara vestida
+const INICIO=new THREE.Vector3(),ALVO=new THREE.Vector3(),ESPELHO=new THREE.Vector3(0,1.42,-.95);
+function enquadra(salta){
+ if(!mask)return;
+ const guarda=[mask.position.clone(),mask.quaternion.clone()];
+ poe(mask,restM(_m));mask.updateMatrixWorld();
+ const b=new THREE.Box3();mask.traverse(o=>{if(o.isMesh&&!o.isSprite&&o.geometry.attributes.position.count>100)b.expandByObject(o)});
+ mask.position.copy(guarda[0]);mask.quaternion.copy(guarda[1]);
+ const c=b.getCenter(new THREE.Vector3()),s=b.getSize(new THREE.Vector3());
+ const t=Math.tan(THREE.MathUtils.degToRad(camera.fov/2));
+ const d=Math.max(s.y/2/t,s.x/2/(t*camera.aspect))/.9+s.z/2;
+ const el=THREE.MathUtils.degToRad(3);
+ INICIO.set(c.x,c.y+Math.sin(el)*d,c.z+Math.cos(el)*d);ALVO.copy(c);
+ const dir=_a.copy(ALVO).sub(INICIO);giro.base(Math.atan2(-dir.x,-dir.z),Math.atan2(dir.y,Math.hypot(dir.x,dir.z)));
+ if(salta){camera.position.copy(INICIO);giro.centra()}}
+function tamanho(){camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);enquadra(lugar==='inicio')}
+addEventListener('resize',tamanho);
+addEventListener('orientationchange',()=>setTimeout(tamanho,250));
+
+// ---------- giroscópio ----------
+const giro=criaGiro(THREE);
+const emMoldura=(()=>{try{return window.self!==window.top}catch(e){return true}})();
+let semGiro=null;
+giro.aoMudar=()=>{clearTimeout(semGiro);$('#giro').hidden=true;msg('Mova o celular para olhar em volta. Arraste a máscara até o meio da tela para vestir.')};
+function avisoGiro(){
+ if(giro.ativo)return giro.aoMudar();
+ if(giro.precisaPermissao){$('#giro').hidden=false;msg('Toque em Usar o giroscópio para olhar em volta movendo o celular. Ou arraste o dedo.');return}
+ giro.liga();
+ msg('Arraste o dedo para olhar em volta. Arraste a máscara até o meio da tela para vestir.');
+ clearTimeout(semGiro);semGiro=setTimeout(()=>{if(!giro.ativo&&emMoldura&&/Android|iPhone|iPad|Mobile/i.test(navigator.userAgent))msg('O giroscópio não respondeu dentro da prévia do Claude. Arraste o dedo para olhar, ou abra o link direto da página.',true)},2500)}
+$('#giro').onclick=async()=>{audio();const r=await giro.pede();
+ if(r==='ok'){$('#giro').hidden=true;msg('Giroscópio ligado. Segure o celular de pé e mova para olhar em volta.');clearTimeout(semGiro);semGiro=setTimeout(()=>{if(!giro.ativo)msg(emMoldura?'O giroscópio não respondeu dentro da prévia do Claude. Arraste o dedo, ou abra o link direto da página.':'O giroscópio não respondeu. Arraste o dedo para olhar em volta.',true)},2500)}
+ else msg(r==='negado'?'O giroscópio foi recusado. Arraste o dedo para olhar em volta (para liberar, recarregue a página).':'Não deu para ligar o giroscópio aqui'+(emMoldura?' dentro da prévia do Claude':'')+'. Arraste o dedo para olhar em volta.',true)};
+$('#centra').onclick=()=>{giro.centra();if(lugar==='inicio')camera.position.copy(INICIO)};
+const vibra=ms=>{try{navigator.vibrate&&navigator.vibrate(ms)}catch(e){}};
+
+// ---------- toque: arrastar a máscara ou olhar em volta ----------
+const cv=renderer.domElement,ray=new THREE.Raycaster(),ndc=new THREE.Vector2(),rosto=$('#rosto');
+let toque=null;   // {id,x0,y0,x,y,modo:'olhar'|'mask',D}
+const segAlvo=new THREE.Vector3();
+function raioDe(x,y){ndc.set(x/innerWidth*2-1,-y/innerHeight*2+1);camera.updateMatrixWorld();ray.setFromCamera(ndc,camera);return ray}
+const noCentro=(x,y)=>Math.hypot(x-innerWidth/2,y-innerHeight/2)<Math.min(innerWidth,innerHeight)*.16;
+function acertaMask(x,y){if(!mask||!mask.visible)return null;raioDe(x,y);
+ const h=ray.intersectObject(mask,true).find(i=>!i.object.isSprite);if(h)return h;
+ centroMask(_e.center);_e.radius=.09;const p=ray.ray.intersectSphere(_e,_a);return p?{distance:p.distanceTo(ray.ray.origin)}:null}
+const _e=new THREE.Sphere();
+function pegaMask(D){anim=null;toque.modo='mask';toque.D=THREE.MathUtils.clamp(D,.32,1.1);estado='mao';vibra(15);rosto.classList.add('on')}
+cv.addEventListener('pointerdown',e=>{
+ if(toque)return;audio();try{cv.setPointerCapture(e.pointerId)}catch(_){}
+ toque={id:e.pointerId,x0:e.clientX,y0:e.clientY,x:e.clientX,y:e.clientY,modo:'olhar'};
+ if(!mask)return;
+ if(estado==='vestida'||estado==='encaixando'){   // puxar do rosto: a máscara sai na mão
+  if(noCentro(e.clientX,e.clientY)){anim=null;poe(mask,vesteM(_m));mask.visible=true;vestido(false);estado='livre';pegaMask(.34);toque.tirou=true}
+  return}
+ const h=acertaMask(e.clientX,e.clientY);if(h)pegaMask(Math.min(h.distance,.62))});
+cv.addEventListener('pointermove',e=>{
+ if(!toque||e.pointerId!==toque.id)return;
+ const dx=e.clientX-toque.x,dy=e.clientY-toque.y;toque.x=e.clientX;toque.y=e.clientY;
+ if(toque.modo==='olhar'){const k=THREE.MathUtils.degToRad(camera.fov)/innerHeight;giro.arrasta(dx*k,dy*k)}
+ else rosto.classList.toggle('dentro',!toque.tirou&&noCentro(e.clientX,e.clientY))});
+function fimToque(e){
+ if(!toque||e.pointerId!==toque.id)return;const t=toque;toque=null;rosto.classList.remove('on','dentro');
+ if(t.modo!=='mask'||!mask)return;
+ if(!t.tirou&&noCentro(t.x,t.y)){encaixa(.35);return}
+ const c=centroMask(_c);restM(_m);_b.copy(C).applyMatrix4(_m);
+ if(c.y<.45||c.distanceTo(_b)<.25||c.distanceTo(cabeca())>4){estado='voltando';anima(.6,restM,()=>{estado='repouso'})}
+ else estado='livre'}
+cv.addEventListener('pointerup',fimToque);cv.addEventListener('pointercancel',fimToque);
+function seguraTick(){
+ if(!toque||toque.modo!=='mask'||estado!=='mao')return;
+ raioDe(toque.x,toque.y);segAlvo.copy(ray.ray.direction).multiplyScalar(toque.D).add(ray.ray.origin);
+ // o centro da máscara vai para o dedo e ela se vira de frente para quem segura
+ centroMask(_c);_b.copy(segAlvo).sub(_c);mask.position.addScaledVector(_b,.4);
+ mask.quaternion.slerp(camera.quaternion,.18)}
+
+$('#veste').onclick=()=>{if(!mask)return;audio();
+ if(estado==='vestida'||estado==='encaixando'){anim=null;poe(mask,vesteM(_m));mask.visible=true;vestido(false);estado='voltando';anima(.8,restM,()=>{estado='repouso'})}
+ else{toque=null;rosto.classList.remove('on','dentro');encaixa(.9)}};
+
+// ---------- laço ----------
+let ultimo=performance.now();
+renderer.setAnimationLoop(()=>{
+ const now=performance.now(),dt=Math.min(.05,(now-ultimo)/1000);ultimo=now;
+ // a cabeça anda até o espelho quando a máscara está no rosto, e volta quando sai
+ const destino=lugar==='espelho'?ESPELHO:INICIO;if(mask)camera.position.lerp(destino,Math.min(1,dt*2.2));
+ giro.aplica(camera);camera.updateMatrixWorld();
+ if(mask){
+  passoAnim();seguraTick();
+  if(estado==='repouso'&&!anim)poe(mask,restM(_m));
+  if(estado==='vestida')poe(mask,vesteM(_m));
+  const alvo=estado==='vestida'||estado==='encaixando'?1:estado==='mao'?.75:.2;
+  ledNivel+=(alvo-ledNivel)*Math.min(1,dt*6);const fl=ledNivel*(.92+.08*Math.sin(now*.013));
+  for(const L of [...leds,...ledsEsp]){if(L.sm)L.sm.opacity=fl;if(L.spr)L.spr.scale.setScalar(.018+.022*fl);if(L.nm)L.nm.color.copy(VERDE).multiplyScalar(.4+5*fl)}
+  const va=visor.material.uniforms.a;va.value+=((estado==='vestida'?1:0)-va.value)*Math.min(1,dt*8);visor.visible=va.value>.01;visor.material.uniforms.t.value=now/1000;visor.material.uniforms.k.value=.55/(THREE.MathUtils.degToRad(camera.fov/2)*.8);
+  runa.material.color.copy(VERDE).multiplyScalar(.5+.5*ledNivel);
+  espelhoAtualiza()}
+ const p=sala.getObjectByName('poeira');if(p)p.rotation.y+=dt*.02;
+ renderer.render(scene,camera)});
+
+if(globalThis.__TESTE__)globalThis.T={get mask(){return mask},get estado(){return estado},get lugar(){return lugar},camera,giro,INICIO,ESPELHO,cv,restM,vesteM,centroMask,get toque(){return toque}};
+carrega();
+}
+</script>
+</body>
+</html>
