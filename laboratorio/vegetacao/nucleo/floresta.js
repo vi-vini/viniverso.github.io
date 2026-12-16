@@ -108,7 +108,7 @@ export class Floresta {
     const lod0 = niveis[0];
     if (modo === 'individual') {
       for (const p of pos) {
-        const g = lod0.grupo.clone(); matriz(p).decompose(g.position, g.quaternion, g.scale);
+        const g = lod0.grupo.clone(); g.visible = true; matriz(p).decompose(g.position, g.quaternion, g.scale);
         g.matrixAutoUpdate = false; g.updateMatrix(); this.grupo.add(g); this.objs.push(g);
       }
     } else if (modo === 'instancing' || modo === 'meshlets') {

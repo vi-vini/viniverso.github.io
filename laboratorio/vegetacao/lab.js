@@ -437,6 +437,7 @@ async function medirRajada(n = 40) {
   const R = Math.max(S.H * 2.6, (floresta.raio || 0) * 0.95), alt = S.H * 1.15, r = ctx.renderer;
   const gl = !ctx.webgpu ? r.getContext() : null, ext = gl ? gl.getExtension('EXT_disjoint_timer_query_webgl2') : null;
   const paredes = [], cpus = [], consultas = [], px = new Uint8Array(4);
+  let porNivel = '';
   pausado = true;
   try {
     for (let i = -3; i < n; i++) {
@@ -453,6 +454,7 @@ async function medirRajada(n = 40) {
       if (gl) gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); else await r.backend.device.queue.onSubmittedWorkDone();
       const t2 = performance.now();
       if (i >= 0) { paredes.push(t2 - t0); cpus.push(t1 - t0); }
+      if (i === n >> 1 && floresta.stats.porNivel) porNivel = floresta.stats.porNivel.join('/');
     }
   } finally { pausado = false; }
   const gpus = [];
@@ -464,7 +466,7 @@ async function medirRajada(n = 40) {
   return {
     rajadaQuadros: paredes.length, rajadaP50: percentil(paredes, 0.5), rajadaP95: percentil(paredes, 0.95), rajadaFPS: 1000 / percentil(paredes, 0.5),
     rajadaCPU: percentil(cpus, 0.5), rajadaGPU: gpus.length ? percentil(gpus, 0.5) : null, rajadaGPUp95: gpus.length ? percentil(gpus, 0.95) : null,
-    chamadasRajada: (ctx.webgpu ? info.drawCalls : info.calls) ?? null, triangulosRajada: info.triangles ?? null,
+    chamadasRajada: (ctx.webgpu ? info.drawCalls : info.calls) ?? null, triangulosRajada: info.triangles ?? null, porNivelRajada: porNivel,
   };
 }
 /** Órbita fixa em volta da floresta: aquece, zera o medidor e amostra por `duracao` ms (no máximo `maxQuadros`).
