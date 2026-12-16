@@ -297,17 +297,19 @@ let semGiro=null;
 giro.aoMudar=()=>{clearTimeout(semGiro);$('#giro').hidden=true;msg('Mova o celular para olhar em volta. Arraste a máscara até o meio da tela para vestir.')};
 function avisoGiro(){
  if(giro.ativo)return giro.aoMudar();
- if(giro.precisaPermissao){if(!pediu)msg('Toque na tela para ligar o giroscópio e olhar em volta movendo o celular. Ou arraste o dedo.');return}
+ if(giro.precisaPermissao){if(!pediu)msg(noApp?'Abra esta página no Safari (no menu do app, toque em Abrir no navegador) para o giroscópio funcionar. Enquanto isso, arraste o dedo para olhar.':'Toque na tela para ligar o giroscópio e olhar em volta movendo o celular. Ou arraste o dedo.');return}
  giro.liga();
  msg('Arraste o dedo para olhar em volta. Arraste a máscara até o meio da tela para vestir.');
  clearTimeout(semGiro);semGiro=setTimeout(()=>{if(!giro.ativo&&emMoldura&&/Android|iPhone|iPad|Mobile/i.test(navigator.userAgent))msg('O giroscópio não respondeu dentro da prévia do Claude. Arraste o dedo para olhar, ou abra o link direto da página.',true)},2500)}
 // No iPhone o primeiro toque em qualquer lugar da tela pede a permissão do giroscópio.
-let pediu=false,avisouErro=false;
+// O pedido sai direto do toque; um segundo evento enquanto ele espera não desliga nada.
+let pediu=false,esperando=false,avisouErro=false;
+const noApp=/Instagram|FBAN|FBAV|FB_IAB|FBIOS|Line\/|Twitter|TikTok|musical_ly|Bytedance|Snapchat|LinkedInApp|Pinterest|GSA\//i.test(navigator.userAgent);
 function tiraToque(){removeEventListener('touchend',primeiroToque,true);removeEventListener('click',primeiroToque,true)}
-async function primeiroToque(){if(pediu||giro.ativo)return tiraToque();pediu=true;const r=await giro.pede();
- if(r==='ok'){tiraToque();msg('Giroscópio ligado. Segure o celular de pé e mova para olhar em volta.');clearTimeout(semGiro);semGiro=setTimeout(()=>{if(!giro.ativo)msg(emMoldura?'O giroscópio não respondeu dentro da prévia do Claude. Arraste o dedo, ou abra o link direto da página.':'O giroscópio não respondeu. Arraste o dedo para olhar em volta.',true)},2500)}
- else if(r==='negado'){tiraToque();msg('O giroscópio foi recusado. Arraste o dedo para olhar em volta (para liberar, recarregue a página).',true)}
- else{pediu=false;if(!avisouErro){avisouErro=true;msg('Não deu para ligar o giroscópio aqui'+(emMoldura?' dentro da prévia do Claude':'')+'. Arraste o dedo para olhar em volta.',true)}}}
+async function primeiroToque(){if(giro.ativo||pediu)return tiraToque();if(esperando)return;esperando=true;const r=await giro.pede();esperando=false;
+ if(r==='ok'){pediu=true;tiraToque();msg('Giroscópio ligado. Segure o celular de pé e mova para olhar em volta.');clearTimeout(semGiro);semGiro=setTimeout(()=>{if(!giro.ativo)msg(emMoldura?'O giroscópio não respondeu dentro da prévia do Claude. Arraste o dedo, ou abra o link direto da página.':'O giroscópio não respondeu. Arraste o dedo para olhar em volta.',true)},2500)}
+ else if(r==='negado'){pediu=true;tiraToque();msg(noApp?'O app não deixou usar o giroscópio. '+'Abra esta página no Safari (no menu do app, toque em Abrir no navegador) para o giroscópio funcionar. Enquanto isso, arraste o dedo para olhar.':emMoldura?'A prévia do Claude não deixa usar o giroscópio. Abra o link direto da página no Safari. Enquanto isso, arraste o dedo para olhar.':'O iPhone recusou o giroscópio sem perguntar. Para liberar, feche o Safari por completo, abra o link de novo e toque em Permitir. Enquanto isso, arraste o dedo para olhar.',true);}
+ else if(!avisouErro){avisouErro=true;msg(noApp?'Abra esta página no Safari (no menu do app, toque em Abrir no navegador) para o giroscópio funcionar. Enquanto isso, arraste o dedo para olhar.':emMoldura?'A prévia do Claude não deixa usar o giroscópio. Abra o link direto da página no Safari. Enquanto isso, arraste o dedo para olhar.':'Toque rápido na tela, sem arrastar, para ligar o giroscópio.',true);}}
 if(giro.precisaPermissao){addEventListener('touchend',primeiroToque,{capture:true,passive:true});addEventListener('click',primeiroToque,true)}
 $('#centra').onclick=()=>{giro.centra();if(lugar==='inicio')camera.position.copy(INICIO)};
 const vibra=ms=>{try{navigator.vibrate&&navigator.vibrate(ms)}catch(e){}};
