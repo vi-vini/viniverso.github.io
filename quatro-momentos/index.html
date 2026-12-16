@@ -232,6 +232,13 @@ body{margin:0;overflow:hidden}
 .ji .btnrow .add{padding:12px 20px;font-size:15px;cursor:pointer}
 .ji .btnrow .add.view{color:#fff;border-color:#fff}
 #jogo.inicio .hud,#jogo.inicio #jhint,#jogo.inicio #jmode{opacity:0!important;pointer-events:none}
+#jtr{position:absolute;right:max(6px,env(safe-area-inset-right,0px));bottom:calc(6px + env(safe-area-inset-bottom,0px));z-index:7;display:flex;flex-direction:column-reverse;align-items:flex-end;gap:6px}
+#jtrbtn{width:28px;height:28px;padding:0;border:0;border-radius:50%;background:transparent;color:#fff;font:700 15px/1 var(--wide);opacity:.22;cursor:pointer}
+#jtrbtn:hover,#jtrbtn:focus-visible,#jtrbtn[aria-expanded=true]{opacity:.8}
+#jtrmenu{display:flex;flex-direction:column;gap:4px;padding:6px;background:rgba(26,10,5,.86);border:1px solid rgba(255,255,255,.25)}
+#jtrmenu[hidden]{display:none}
+#jtrmenu button{padding:8px 12px;border:0;background:transparent;color:#fff;font:600 13px var(--wide);text-align:left;cursor:pointer;opacity:.75}
+#jtrmenu button[aria-pressed=true]{opacity:1;color:var(--sun)}
 .ji .cr{margin:24px 0 0;font:500 12px/1.5 var(--wide);opacity:.68;max-width:60ch}
 </style>
 <main id="jogo" class="inicio" aria-label="Quatro momentos da vida de Felipe Camarão">
@@ -250,7 +257,7 @@ body{margin:0;overflow:hidden}
 <ol id="jicenas"></ol>
 <div class="ld" id="jild"><i><u id="jilb"></u></i><span id="jilp">Carregando a primeira cena…</span></div>
 <div class="btnrow" id="jibtn" hidden><button class="add" type="button" id="jgyro">Começar com giroscópio</button><button class="add view" type="button" id="jtouch">Começar com o dedo</button></div>
-<p class="cr" id="jicr">Um jogo de Vinícius Fernandes. Música: <i>Uirapuru</i>, de Heitor Villa-Lobos. <span id="jicomo">Olhe ao redor movendo o celular ou arrastando o dedo.</span></p>
+<p class="cr" id="jicr">Um jogo de Vinícius Fernandes. Música: <span id="jimus">trilha original de Vinícius Fernandes</span>. <span id="jicomo">Olhe ao redor movendo o celular ou arrastando o dedo.</span></p>
 </div></section>
 <p class="vinfo hud" id="jmode"></p>
 <div id="jhint" role="status" aria-live="polite"></div>
@@ -258,6 +265,7 @@ body{margin:0;overflow:hidden}
 <p class="jtitle hud" id="jroute"></p>
 <div class="jprog hud" aria-hidden="true"><i id="jbar"></i></div>
 <div class="vtools hud"><button id="jprev" type="button" aria-label="Trecho anterior">◀</button><button id="jplay" type="button" aria-pressed="true">Pausar</button><button id="jnext" type="button" aria-label="Próximo trecho">▶</button><button id="jspeed" type="button">Velocidade 1×</button><button id="jsom" type="button" aria-pressed="true">Som</button><button id="jgytoggle" type="button" aria-pressed="false">Giroscópio</button><button id="jrecenter" type="button">Recentralizar</button><button id="jqual" type="button" hidden>Qualidade: alta</button></div>
+<div id="jtr"><button id="jtrbtn" type="button" aria-label="Trocar a música" aria-expanded="false" aria-controls="jtrmenu">…</button><div id="jtrmenu" role="group" aria-label="Música" hidden></div></div>
 <div id="jload" hidden><small id="jls"></small><b id="jlt"></b><i><u id="jlb"></u></i><p id="jlp">Carregando a cena…</p></div>
 </main>
 <script>const $=s=>document.querySelector(s);</script>
@@ -361,10 +369,18 @@ async function gyroOn(){jstatus("");
  gyro=true;bGy.setAttribute("aria-pressed","true");setMode("Giroscópio ativo. Mova o celular para olhar ao redor.");request();return true}
 function wakeOn(){try{if(navigator.wakeLock)navigator.wakeLock.request("screen").then(w=>{wake=w}).catch(()=>{})}catch(e){}}
 // ---------- som ----------
-const mus=new Audio("audio/uirapuru.mp3");mus.loop=true;mus.volume=.85;mus.preload="none";
+const TRILHAS={original:{src:"audio/trilha-original.mp3",nome:"trilha original de Vinícius Fernandes",rot:"Trilha original"},uirapuru:{src:"audio/uirapuru.mp3",nome:"Uirapuru, de Heitor Villa-Lobos",rot:"Uirapuru (Villa-Lobos)"},nenhuma:{src:"",nome:"sem música",rot:"Sem música"}};
+let trilhaId="original";try{const t=localStorage.getItem("qm.trilha");if(TRILHAS[t])trilhaId=t}catch(_){}
+let mus=new Audio(TRILHAS[trilhaId].src||undefined);mus.loop=true;mus.volume=.85;mus.preload="none";
 const amb=new Audio("audio/ambiente.mp3");amb.loop=true;amb.volume=.1;amb.preload="none";
 let somOn=true;
 function syncSom(){const on=somOn&&started&&!document.hidden;[mus,amb].forEach(a=>{if(on&&(a!==amb||DATA&&ci===0)){a.play().catch(()=>{})}else a.pause()})}
+function setTrilha(id){if(!TRILHAS[id])return;trilhaId=id;try{localStorage.setItem("qm.trilha",id)}catch(_){}mus.pause();mus=new Audio(TRILHAS[id].src||undefined);mus.loop=true;mus.volume=.85;mus.preload="none";if(!TRILHAS[id].src)mus.play=()=>Promise.resolve();const n=$("#jimus");if(n)n.textContent=TRILHAS[id].nome;document.querySelectorAll("#jtrmenu button").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.t===id)));syncSom()}
+{const bt=$("#jtrbtn"),mn=$("#jtrmenu");mn.innerHTML=Object.keys(TRILHAS).map(k=>'<button type="button" data-t="'+k+'" aria-pressed="'+(k===trilhaId)+'">'+TRILHAS[k].rot+'</button>').join("");
+bt.onclick=e=>{e.stopPropagation();const o=mn.hidden;mn.hidden=!o;bt.setAttribute("aria-expanded",String(o))};
+mn.onclick=e=>{e.stopPropagation();const b=e.target.closest("button");if(b){setTrilha(b.dataset.t);mn.hidden=true;bt.setAttribute("aria-expanded","false")}};
+document.addEventListener("pointerdown",e=>{if(!mn.hidden&&!e.target.closest("#jtr")){mn.hidden=true;bt.setAttribute("aria-expanded","false")}});
+if(!TRILHAS[trilhaId].src)mus.play=()=>Promise.resolve();const n0=$("#jimus");if(n0)n0.textContent=TRILHAS[trilhaId].nome}
 bSom.onclick=()=>{somOn=!somOn;bSom.setAttribute("aria-pressed",String(somOn));bSom.textContent=somOn?"Som":"Mudo";syncSom()};
 // ---------- entrada ----------
 let pid=null,px=0,py=0;
