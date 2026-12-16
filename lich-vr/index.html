@@ -1,0 +1,352 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Lich em VR</title>
+<meta name="claude:search" content="Protótipo de realidade virtual para o Meta Quest 3: a máscara de caveira do Lich, com chifres e LEDs verdes nas órbitas, fica sobre um pedestal; a pessoa pega a máscara com a mão ou com o controle, leva ao rosto e ela encaixa como um capacete, com a borda do crânio em volta da vista e um espelho para se ver. Funciona também na tela comum, com botões para entrar em VR ou em realidade mista.">
+<style>
+:root{color-scheme:dark;--bg:#07100b;--ink:#efe6cf;--mut:#a9a38f;--led:#3dff6a;--panel:rgba(7,16,11,.82)}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif;overflow:hidden}
+canvas{display:block;position:fixed;inset:0;width:100%;height:100%;touch-action:none}
+header{position:fixed;left:16px;top:14px;right:16px;pointer-events:none}
+h1{margin:0;font-size:22px;line-height:1.1;font-weight:700;letter-spacing:.01em}
+#st{margin:4px 0 0;font-size:14px;color:var(--mut);max-width:60ch}
+#st.alerta{color:#ffd27a}
+nav{position:fixed;left:50%;bottom:16px;transform:translateX(-50%);display:flex;flex-wrap:wrap;gap:8px;justify-content:center;width:min(640px,calc(100% - 24px));padding:8px;background:var(--panel);border:1px solid rgba(239,230,207,.14);border-radius:14px}
+button{font:600 15px/1 system-ui,sans-serif;color:var(--ink);background:#16241c;border:1px solid rgba(239,230,207,.22);border-radius:10px;min-height:44px;padding:0 16px;cursor:pointer}
+button.pri{background:var(--led);color:#04140a;border-color:var(--led)}
+button:disabled{opacity:.4;cursor:default}
+button:focus-visible{outline:3px solid var(--led);outline-offset:2px}
+@media(max-width:480px){h1{font-size:19px}#st{font-size:13px}button{flex:1 1 40%}}
+</style>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
+</head>
+<body>
+<header><h1>Lich em VR</h1><p id="st">Carregando a máscara…</p></header>
+<nav>
+ <button id="vr" class="pri" disabled>Entrar em VR</button>
+ <button id="ar" disabled>Realidade mista</button>
+ <button id="veste" disabled>Vestir na tela</button>
+</nav>
+<script type="module">
+import * as THREE from 'three';
+import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
+import {MeshoptDecoder} from 'three/addons/libs/meshopt_decoder.module.js';
+import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
+import {XRControllerModelFactory} from 'three/addons/webxr/XRControllerModelFactory.js';
+import {XRHandModelFactory} from 'three/addons/webxr/XRHandModelFactory.js';
+{
+const $=s=>document.querySelector(s);
+const msg=(t,alerta)=>{const p=$('#st');p.textContent=t;p.classList.toggle('alerta',!!alerta)};
+
+// medidas em metros, no espaço do GLB (Y para cima, frente para +Z)
+const OLHO=new THREE.Vector3(0.008,0.162,0.02);   // ponto entre os olhos de quem veste (tirado do scan provisório)
+const LEDS=[[-0.0263,0.1610,0.0405],[0.0383,0.1648,0.0415]];
+const VERDE=new THREE.Color(0x3dff6a);
+const RAIO_PEGA=0.2, DIST_ENCAIXE=0.17, DIST_TIRA=0.32;
+const MODELOS=['lich.glb.wasm','lich.glb'];
+
+// ---------- renderização ----------
+const renderer=new THREE.WebGLRenderer({antialias:true,stencil:true,alpha:true});
+renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+renderer.setSize(innerWidth,innerHeight);
+renderer.toneMapping=THREE.ACESFilmicToneMapping;
+renderer.xr.enabled=true;
+renderer.xr.setReferenceSpaceType('local-floor');
+renderer.xr.setFoveation(1);
+document.body.prepend(renderer.domElement);
+
+const scene=new THREE.Scene();
+const FUNDO=new THREE.Color(0x07100b);
+scene.background=FUNDO;
+const nevoa=new THREE.Fog(0x07100b,3.5,10);scene.fog=nevoa;
+const camera=new THREE.PerspectiveCamera(40,innerWidth/innerHeight,0.02,60);
+scene.add(camera);
+const controls=new OrbitControls(camera,renderer.domElement);
+controls.enableDamping=true;
+
+scene.add(new THREE.HemisphereLight(0xd8eee0,0x20180c,1.15));
+const sol=new THREE.DirectionalLight(0xfff0dc,2.1);sol.position.set(-1.2,3,2);scene.add(sol);
+const contra=new THREE.DirectionalLight(0x6dffa0,.6);contra.position.set(1,1.5,-2.5);scene.add(contra);
+
+// ---------- palco: pedestal, espelho e sala (a sala só aparece em VR) ----------
+const palco=new THREE.Group();scene.add(palco);
+const pedra=new THREE.MeshStandardMaterial({color:0x2b2823,roughness:.95});
+const ped=new THREE.Mesh(new THREE.CylinderGeometry(.15,.2,.95,28),pedra);ped.position.set(0,.475,-.55);palco.add(ped);
+const runa=new THREE.Mesh(new THREE.TorusGeometry(.13,.006,8,48),new THREE.MeshBasicMaterial({color:VERDE,toneMapped:false}));
+runa.rotation.x=-Math.PI/2;runa.position.set(0,.952,-.55);palco.add(runa);
+const apoio=new THREE.Object3D();apoio.position.set(0,.955,-.55);palco.add(apoio);
+
+const sala=new THREE.Group();palco.add(sala);
+{const c=document.createElement('canvas');c.width=c.height=256;const g=c.getContext('2d');
+ const r=g.createRadialGradient(128,128,0,128,128,128);r.addColorStop(0,'#1d2a22');r.addColorStop(.6,'#0e1612');r.addColorStop(1,'#07100b');g.fillStyle=r;g.fillRect(0,0,256,256);
+ const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;
+ const chao=new THREE.Mesh(new THREE.CircleGeometry(6,48),new THREE.MeshBasicMaterial({map:t}));chao.rotation.x=-Math.PI/2;sala.add(chao);
+ for(let i=0;i<9;i++){const a=i/9*Math.PI*2+.35,h=1.4+((i*37)%7)/6;
+  const m=new THREE.Mesh(new THREE.BoxGeometry(.45,h,.3),pedra);m.position.set(Math.sin(a)*3.6,h/2,Math.cos(a)*3.6-.4);m.rotation.y=a+.3*Math.sin(i);sala.add(m)}
+ const n=260,pos=new Float32Array(n*3);for(let i=0;i<n;i++){pos[i*3]=(Math.random()-.5)*7;pos[i*3+1]=Math.random()*2.8;pos[i*3+2]=(Math.random()-.5)*7-.5}
+ const pg=new THREE.BufferGeometry();pg.setAttribute('position',new THREE.BufferAttribute(pos,3));
+ const pt=new THREE.Points(pg,new THREE.PointsMaterial({color:0x4dff7a,size:.012,transparent:true,opacity:.55,depthWrite:false}));pt.name='poeira';sala.add(pt);
+}
+
+// espelho: o vidro marca o stencil; o reflexo só aparece dentro dele
+const ESP_Z=-1.75,ESP_Y=1.45,ESP_W=.9,ESP_H=1.3;
+const vidro=new THREE.Mesh(new THREE.PlaneGeometry(ESP_W,ESP_H),new THREE.MeshBasicMaterial({color:0x0b1611,depthWrite:false,stencilWrite:true,stencilRef:1,stencilFunc:THREE.AlwaysStencilFunc,stencilZPass:THREE.ReplaceStencilOp,fog:false}));
+vidro.position.set(0,ESP_Y,ESP_Z);vidro.renderOrder=-10;palco.add(vidro);
+const vidroProf=new THREE.Mesh(vidro.geometry,new THREE.MeshBasicMaterial({colorWrite:false,depthFunc:THREE.AlwaysDepth}));
+vidroProf.position.copy(vidro.position);vidroProf.renderOrder=-4;palco.add(vidroProf);
+{const mm=new THREE.MeshStandardMaterial({color:0x1c1914,roughness:.7,emissive:0x0d3a1a,emissiveIntensity:.6}),e=.05;
+ for(const [w,h,x,y] of [[ESP_W+2*e,e,0,ESP_H/2+e/2],[ESP_W+2*e,e,0,-ESP_H/2-e/2],[e,ESP_H,-ESP_W/2-e/2,0],[e,ESP_H,ESP_W/2+e/2,0]]){
+  const b=new THREE.Mesh(new THREE.BoxGeometry(w,h,.04),mm);b.position.set(x,ESP_Y+y,ESP_Z);palco.add(b)}}
+const R=new THREE.Matrix4();   // reflexão no plano do vidro
+const DIAG=new THREE.Matrix4().makeScale(1,1,-1);
+function reflexao(){vidro.updateWorldMatrix(true,false);R.copy(vidro.matrixWorld).multiply(DIAG).multiply(new THREE.Matrix4().copy(vidro.matrixWorld).invert())}
+function matEspelho(m){const c=m.clone();if(c.transparent){c.transparent=false;if(c.blending===THREE.NormalBlending)c.blending=THREE.CustomBlending}   // fica na fila opaca, antes da profundidade do vidro
+ Object.assign(c,{stencilWrite:true,stencilRef:1,stencilFunc:THREE.EqualStencilFunc,stencilFail:THREE.KeepStencilOp,stencilZFail:THREE.KeepStencilOp,stencilZPass:THREE.KeepStencilOp});return c}
+
+// placa com a instrução, acima do pedestal
+const placa=(()=>{const c=document.createElement('canvas');c.width=1024;c.height=200;const g=c.getContext('2d');
+ const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;
+ const m=new THREE.Mesh(new THREE.PlaneGeometry(.62,.121),new THREE.MeshBasicMaterial({map:t,transparent:true,depthWrite:false,toneMapped:false,fog:false}));
+ m.position.set(0,1.5,-.6);palco.add(m);let ult='';
+ m.userData.texto=(a,b)=>{const k=a+'|'+b;if(k===ult)return;ult=k;g.clearRect(0,0,1024,200);g.fillStyle='rgba(7,16,11,.72)';g.beginPath();g.roundRect(0,0,1024,200,28);g.fill();
+  g.fillStyle='#efe6cf';g.font='600 54px system-ui,sans-serif';g.textAlign='center';g.fillText(a,512,86);g.fillStyle='#8cffaa';g.font='400 40px system-ui,sans-serif';g.fillText(b,512,152);t.needsUpdate=true};
+ return m})();
+placa.userData.texto('Feche a mão na máscara','e leve ao rosto');
+
+// ---------- visor: a borda do crânio em volta da vista, presa à cabeça ----------
+const visor=new THREE.Mesh(new THREE.SphereGeometry(.5,48,32),new THREE.ShaderMaterial({
+ uniforms:{a:{value:0},t:{value:0},k:{value:1},verde:{value:new THREE.Vector3(.24,1,.42)}},
+ vertexShader:`varying vec3 vP;void main(){vP=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
+ fragmentShader:`uniform float a,t,k;uniform vec3 verde;varying vec3 vP;
+ float h(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
+ float n(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y);}
+ void main(){vec3 d=normalize(vP);float ax=atan(d.x,-d.z)*k,ay=atan(d.y,length(d.xz))*k;
+  float e=pow(abs(ax)/.8,2.2)+pow(abs(ay+.04)/.55,2.2);
+  float r=n(vec2(ax,ay)*7.)*.22;
+  float borda=smoothstep(.8,1.1,e+r*.5);
+  float w=.035+max(0.,-ay-.22)*.5;
+  float nariz=smoothstep(w+.03,w,abs(ax))*smoothstep(-.14,-.26,ay)*.55;
+  float glow=exp(-pow((e+r*.4-.92)*4.5,2.))*(.6+.22*sin(t*2.3));
+  vec3 osso=vec3(.075,.066,.052)*(.55+n(vec2(ax,ay)*28.)*.9);
+  vec3 col=mix(verde*glow,osso,borda*.88)+verde*glow*.25;
+  float alpha=clamp(max(max(borda,nariz)*.97,.14)+glow*.3,0.,1.)*a;
+  gl_FragColor=vec4(col,alpha);}`,
+ side:THREE.BackSide,transparent:true,depthTest:false,depthWrite:false}));
+visor.renderOrder=999;visor.frustumCulled=false;visor.visible=false;camera.add(visor);
+
+// ---------- estado ----------
+let mask=null,mEsp=null,cabEsp=null,manto=null,C=new THREE.Vector3(),OFF_APOIO=new THREE.Matrix4();
+const OFF_VESTE=new THREE.Matrix4().makeRotationY(Math.PI).multiply(new THREE.Matrix4().makeTranslation(-OLHO.x,-OLHO.y,-OLHO.z));
+let estado='repouso',dono=null,anim=null,armado=true,centrado=false,modoAR=false,ledNivel=.2,leds=[],ledsEsp=[];
+const _m=new THREE.Matrix4(),_a=new THREE.Vector3(),_b=new THREE.Vector3(),_c=new THREE.Vector3(),_h=new THREE.Vector3(),_p=new THREE.Vector3(),_q=new THREE.Quaternion(),_s=new THREE.Vector3(),_p2=new THREE.Vector3(),_q2=new THREE.Quaternion();
+const poe=(o,M)=>M.decompose(o.position,o.quaternion,o.scale);
+const vesteM=out=>{camera.updateMatrixWorld();return out.multiplyMatrices(camera.matrixWorld,OFF_VESTE)};
+const restM=out=>{apoio.updateWorldMatrix(true,false);return out.multiplyMatrices(apoio.matrixWorld,OFF_APOIO)};
+const cabeca=()=>_h.setFromMatrixPosition(camera.matrixWorld);
+const centroMask=out=>{mask.updateMatrixWorld();return out.copy(C).applyMatrix4(mask.matrixWorld)};
+
+function anima(dur,alvo,fim){mask.updateMatrix();anim={t0:performance.now(),dur:dur*1000,de:mask.matrix.clone(),alvo,fim}}
+function passoAnim(){if(!anim)return;const k=Math.min(1,(performance.now()-anim.t0)/anim.dur),e=1-(1-k)**3;
+ anim.de.decompose(_p,_q,_s);anim.alvo(_m).decompose(_p2,_q2,_s);
+ mask.position.lerpVectors(_p,_p2,e);mask.quaternion.slerpQuaternions(_q,_q2,e);mask.scale.set(1,1,1);
+ if(k>=1){const f=anim.fim;anim=null;f&&f()}}
+
+// ---------- som do encaixe ----------
+let ac=null;
+function audio(){try{ac=ac||new (window.AudioContext||window.webkitAudioContext)();ac.resume()}catch(e){}}
+function somEncaixe(){if(!ac)return;const t=ac.currentTime,o=ac.createGain();o.gain.setValueAtTime(0,t);o.gain.linearRampToValueAtTime(.32,t+.03);o.gain.exponentialRampToValueAtTime(.001,t+1.6);o.connect(ac.destination);
+ for(const [f,tp] of [[55,'sawtooth'],[82.4,'sine'],[440,'sine'],[659,'sine']]){const v=ac.createOscillator();v.type=tp;v.frequency.setValueAtTime(f*(tp==='sawtooth'?.7:1),t);v.frequency.exponentialRampToValueAtTime(f,t+.25);
+  const g=ac.createGain();g.gain.value=f>300?.08:.5;const fl=ac.createBiquadFilter();fl.frequency.value=900;v.connect(fl).connect(g).connect(o);v.start(t);v.stop(t+1.7)}}
+
+// ---------- vestir e tirar ----------
+function vestido(sim){estado=sim?'vestida':estado;mask.visible=!sim;
+ placa.userData.texto(sim?'Para tirar: feche a mão':'Feche a mão na máscara',sim?'perto do rosto e puxe':'e leve ao rosto');
+ $('#veste').textContent=sim?'Tirar a máscara':'Vestir na tela'}
+function encaixa(dur){estado='encaixando';anima(dur,vesteM,()=>{vestido(true);somEncaixe();if(dono)buzz(dono,.8,120)})}
+
+// ---------- mãos e controles ----------
+const cmf=new XRControllerModelFactory(),hmf=new XRHandModelFactory();
+const raioGeo=new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(),new THREE.Vector3(0,0,-1)]);
+const maos=[0,1].map(i=>{
+ const ctrl=renderer.xr.getController(i),grip=renderer.xr.getControllerGrip(i),hand=renderer.xr.getHand(i);
+ grip.add(cmf.createControllerModel(grip));hand.add(hmf.createHandModel(hand,'mesh'));
+ const raio=new THREE.Line(raioGeo,new THREE.LineBasicMaterial({color:0x8cffaa,transparent:true,opacity:.35}));raio.scale.z=2;ctrl.add(raio);
+ scene.add(ctrl,grip,hand);
+ const m={i,ctrl,grip,hand,raio,src:null,ehMao:false,fechada:false,off:new THREE.Matrix4(),pontos:[]};
+ ctrl.addEventListener('connected',e=>{m.src=e.data;m.ehMao=!!e.data.hand;raio.visible=!m.ehMao});
+ ctrl.addEventListener('disconnected',()=>{solta(m);m.src=null});
+ for(const [a,b] of [['squeezestart','squeezeend'],['selectstart','selectend']]){
+  ctrl.addEventListener(a,()=>{if(!m.ehMao)pega(m)});ctrl.addEventListener(b,()=>{if(!m.ehMao)solta(m)})}
+ return m});
+const J=(m,n)=>{const j=m.hand.joints&&m.hand.joints[n];return j&&j.visible?j:null};
+function quadro(m){return m.ehMao?J(m,'wrist'):m.grip}
+function pontoPega(m,out){
+ if(!m.src)return null;
+ if(m.ehMao){const a=J(m,'thumb-tip'),b=J(m,'index-finger-tip'),c=J(m,'middle-finger-metacarpal');if(!a||!b||!c)return null;
+  return out.setFromMatrixPosition(a.matrixWorld).add(_b.setFromMatrixPosition(b.matrixWorld)).add(_b.setFromMatrixPosition(c.matrixWorld)).multiplyScalar(1/3)}
+ return out.setFromMatrixPosition(m.grip.matrixWorld)}
+const _r=new THREE.Ray(),_e=new THREE.Sphere(new THREE.Vector3(),.16);
+function raioAcerta(m){if(m.ehMao||!m.src)return false;m.ctrl.updateWorldMatrix(true,false);
+ _r.origin.setFromMatrixPosition(m.ctrl.matrixWorld);_r.direction.set(0,0,-1).transformDirection(m.ctrl.matrixWorld);
+ centroMask(_e.center);return _r.intersectsSphere(_e)}
+function buzz(m,f=.5,ms=50){try{m.src?.gamepad?.hapticActuators?.[0]?.pulse(f,ms)}catch(e){}}
+
+function pega(m){
+ if(!mask)return;const g=pontoPega(m,_a);if(!g)return;
+ if(estado==='vestida'||estado==='encaixando'){
+  if(g.distanceTo(cabeca())<DIST_TIRA){anim=null;poe(mask,vesteM(_m));mask.visible=true;estado='livre';vestido(false);armado=false;segura(m,false);buzz(m,.7,80)}
+  return}
+ if(g.distanceTo(centroMask(_c))<RAIO_PEGA){segura(m,false);buzz(m);return}
+ if(raioAcerta(m)){segura(m,true);buzz(m)}}
+function segura(m,voa){
+ const f=quadro(m);if(!f)return;f.updateWorldMatrix(true,false);mask.updateMatrixWorld();dono=m;
+ if(voa){m.off.makeTranslation(0,0,-.14).multiply(_m.makeTranslation(-C.x,-C.y,-C.z));estado='voando';
+  anima(.28,out=>{const q=quadro(m);return q?out.multiplyMatrices(q.matrixWorld,m.off):out.copy(mask.matrix)},()=>{if(estado==='voando')estado='mao'})}
+ else{m.off.copy(f.matrixWorld).invert().multiply(mask.matrixWorld);anim=null;estado='mao'}}
+function solta(m){
+ if(!mask||dono!==m)return;dono=null;
+ if(estado==='voando'){anim=null}
+ if(estado==='mao'||estado==='voando'){
+  const c=centroMask(_c);restM(_m);_b.copy(C).applyMatrix4(_m);
+  if(c.y<.45||c.distanceTo(_b)<.25||c.distanceTo(cabeca())>4){estado='voltando';anima(.6,restM,()=>{estado='repouso'})}
+  else estado='livre'}}
+
+function maosAtualiza(){
+ for(const m of maos){
+  m.hand.updateMatrixWorld(true);m.grip.updateWorldMatrix(true,true);
+  if(!m.src||!m.ehMao)continue;
+  const a=J(m,'thumb-tip'),b=J(m,'index-finger-tip'),w=J(m,'wrist'),mt=J(m,'middle-finger-tip'),rt=J(m,'ring-finger-tip');
+  if(!a||!b||!w||!mt||!rt){if(m.fechada){m.fechada=false;solta(m)}continue}
+  const P=o=>_p.setFromMatrixPosition(o.matrixWorld).clone();
+  const pinca=P(a).distanceTo(P(b)),pw=P(w),curva=(P(b).distanceTo(pw)+P(mt).distanceTo(pw)+P(rt).distanceTo(pw))/3;
+  if(!m.fechada&&(pinca<.025||curva<.085)){m.fechada=true;pega(m)}
+  else if(m.fechada&&pinca>.045&&curva>.105){m.fechada=false;solta(m)}}}
+
+// ---------- reflexo ----------
+const ossoEsp=new THREE.MeshStandardMaterial({color:0xe8dfc6,roughness:.6});
+const ossoEspM=matEspelho(ossoEsp);
+const pontosEsp=[];for(let i=0;i<14;i++){const s=new THREE.Mesh(new THREE.SphereGeometry(i%7===0?.022:.011,10,8),ossoEspM);s.renderOrder=-5;s.visible=false;scene.add(s);pontosEsp.push(s)}
+const PONTAS=['wrist','thumb-tip','index-finger-tip','middle-finger-tip','ring-finger-tip','pinky-finger-tip','middle-finger-metacarpal'];
+function espelhoAtualiza(){
+ if(!mask)return;reflexao();
+ mask.updateMatrixWorld();mEsp.matrix.multiplyMatrices(R,mask.matrixWorld);mEsp.matrixWorldNeedsUpdate=true;
+ const xr=renderer.xr.isPresenting;
+ cabEsp.visible=manto.visible=xr;
+ if(xr){camera.updateMatrixWorld();cabEsp.matrix.multiplyMatrices(R,vesteM(_m));cabEsp.matrixWorldNeedsUpdate=true;
+  cabeca();_a.set(0,0,-1).transformDirection(camera.matrixWorld);manto.position.set(_h.x-_a.x*.06,_h.y-.62,_h.z-_a.z*.06).applyMatrix4(R)}
+ let k=0;
+ for(const m of maos){const lista=!xr||!m.src?[]:m.ehMao?PONTAS.map(n=>J(m,n)).filter(Boolean):[m.grip];
+  for(let i=0;i<7;i++){const s=pontosEsp[m.i*7+i],o=lista[i];s.visible=!!o;if(o)s.position.setFromMatrixPosition(o.matrixWorld).applyMatrix4(R)}}}
+
+// ---------- carregar o Lich ----------
+function ledsEm(raiz,mat){const halo=ledsEm.halo||(ledsEm.halo=(()=>{const c=document.createElement('canvas');c.width=c.height=128;const g=c.getContext('2d');
+  const r=g.createRadialGradient(64,64,0,64,64,64);r.addColorStop(0,'rgba(255,255,255,1)');r.addColorStop(.12,'rgba(170,255,190,.85)');r.addColorStop(.35,'rgba(60,255,110,.28)');r.addColorStop(1,'rgba(0,255,80,0)');
+  g.fillStyle=r;g.fillRect(0,0,128,128);const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;return t})());
+ const geo=new THREE.SphereGeometry(.0034,12,8);
+ return LEDS.map(([x,y,z])=>{const nm=mat(new THREE.MeshBasicMaterial({color:VERDE.clone(),toneMapped:false,fog:false}));const nuc=new THREE.Mesh(geo,nm);nuc.position.set(x,y,z);
+  const sm=mat(new THREE.SpriteMaterial({map:halo,color:VERDE,blending:THREE.AdditiveBlending,transparent:true,depthWrite:false,toneMapped:false,fog:false}));
+  const spr=new THREE.Sprite(sm);spr.position.set(x,y,z+.004);spr.scale.setScalar(.03);raiz.add(nuc,spr);return {nm,sm,spr}})}
+
+async function carrega(){
+ const loader=new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);let gltf=null,erro=null;
+ for(const url of MODELOS){try{gltf=await loader.loadAsync(url,e=>{if(e.loaded)msg(`Carregando a máscara… ${(e.loaded/1048576).toFixed(1)} MB`)});break}catch(e){erro=e}}
+ if(!gltf){msg('Não consegui carregar o modelo do Lich ('+(erro&&erro.message||'erro')+').',true);return}
+ const raiz=gltf.scene;const cab=raiz.getObjectByName('cabeca'),maosGLB=raiz.getObjectByName('maos');
+ cab&&cab.removeFromParent();maosGLB&&maosGLB.removeFromParent();
+ raiz.traverse(o=>{if(o.isMesh){o.castShadow=o.receiveShadow=false}});
+ const box=new THREE.Box3().setFromObject(raiz);box.getCenter(C);
+ OFF_APOIO.makeTranslation(-C.x,-box.min.y,-C.z);
+ mask=raiz;scene.add(mask);leds=ledsEm(mask,m=>m);
+ // cópia para o espelho, com materiais que só desenham dentro do vidro
+ mEsp=mask.clone(true);const cache=new Map();
+ mEsp.traverse(o=>{if(o.material){const ms=Array.isArray(o.material)?o.material:[o.material];const nv=ms.map(x=>{if(!cache.has(x))cache.set(x,matEspelho(x));return cache.get(x)});o.material=Array.isArray(o.material)?nv:nv[0];o.renderOrder=-5}});
+ ledsEsp=leds.map(l=>{const sp=mEsp.children.find(c=>c.isSprite&&c.position.equals(l.spr.position));const nuc=mEsp.children.find(c=>c.isMesh&&c.material.color&&c.position.distanceTo(l.spr.position)<.005);return {sm:sp&&sp.material,nm:nuc&&nuc.material,spr:sp}});
+ mEsp.matrixAutoUpdate=false;scene.add(mEsp);
+ cabEsp=new THREE.Group();cabEsp.matrixAutoUpdate=false;scene.add(cabEsp);
+ if(cab){const cc=cab.clone(true);cc.traverse(o=>{if(o.material){o.material=matEspelho(o.material);o.renderOrder=-5}});cabEsp.add(cc)}
+ manto=new THREE.Mesh(new THREE.CylinderGeometry(.11,.34,1.05,20,1,true),matEspelho(new THREE.MeshStandardMaterial({color:0x1d1426,roughness:1,side:THREE.DoubleSide})));manto.renderOrder=-5;scene.add(manto);
+ poe(mask,restM(_m));
+ enquadra();
+ $('#veste').disabled=false;
+ msg('Na tela: arraste para girar, ou toque em Vestir. No Quest 3: Entrar em VR.');
+ checaXR()}
+
+// ---------- enquadramento na tela: de frente, ocupando ~90% ----------
+function enquadra(){
+ if(!mask||renderer.xr.isPresenting)return;
+ poe(mask,restM(_m));mask.updateMatrixWorld();
+ const b=new THREE.Box3();mask.traverse(o=>{if(o.isMesh&&!o.isSprite&&o.geometry.attributes.position.count>100)b.expandByObject(o)});
+ const c=b.getCenter(new THREE.Vector3()),s=b.getSize(new THREE.Vector3());
+ const t=Math.tan(THREE.MathUtils.degToRad(camera.fov/2));
+ const d=Math.max(s.y/2/t,s.x/2/(t*camera.aspect))/.9+s.z/2;
+ const el=THREE.MathUtils.degToRad(3);
+ camera.position.set(c.x,c.y+Math.sin(el)*d,c.z+Math.cos(el)*d);controls.target.copy(c);camera.near=.02;camera.updateProjectionMatrix();controls.update()}
+addEventListener('resize',()=>{if(renderer.xr.isPresenting)return;camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);enquadra()});
+
+// ---------- WebXR ----------
+const emMoldura=(()=>{try{return window.self!==window.top}catch(e){return true}})();
+async function checaXR(){
+ if(!navigator.xr){msg(emMoldura?'Aqui o navegador não mostra o WebXR. No Quest 3, abra o link direto da página (não a prévia do Claude).':'Este navegador não tem WebXR. Abra no navegador do Meta Quest 3.',true);return}
+ let vr=false,ar=false,falha=null;
+ try{vr=await navigator.xr.isSessionSupported('immersive-vr')}catch(e){falha=e}
+ try{ar=await navigator.xr.isSessionSupported('immersive-ar')}catch(e){falha=falha||e}
+ $('#vr').disabled=!vr;$('#ar').disabled=!ar;
+ if(falha&&emMoldura)msg('O VR está bloqueado dentro da prévia do Claude. No Quest 3, abra o link direto da página.',true);
+ else if(!vr&&!ar)msg('Este aparelho não entra em VR. Na tela: arraste para girar, ou toque em Vestir.')}
+async function entra(modo){
+ audio();
+ try{const s=await navigator.xr.requestSession(modo,{optionalFeatures:['local-floor','hand-tracking']});
+  modoAR=modo==='immersive-ar';centrado=false;
+  scene.background=modoAR?null:FUNDO;scene.fog=modoAR?null:nevoa;sala.visible=!modoAR;
+  if(estado==='vestida'){mask.visible=true;vestido(false)}anim=null;dono=null;estado='repouso';
+  camera.near=.02;controls.enabled=false;
+  s.addEventListener('end',sai);
+  await renderer.xr.setSession(s)}
+ catch(e){msg((e&&(e.name==='SecurityError'||e.name==='NotAllowedError'))&&emMoldura?'O navegador bloqueou o VR dentro da prévia do Claude. Abra o link direto da página.':'Não deu para entrar: '+(e&&e.message||e),true)}}
+function sai(){scene.background=FUNDO;scene.fog=nevoa;sala.visible=true;palco.position.set(0,0,0);palco.rotation.set(0,0,0);
+ controls.enabled=true;dono=null;anim=null;if(mask){mask.visible=true;vestido(false);estado='repouso'}
+ camera.aspect=innerWidth/innerHeight;camera.fov=40;camera.updateProjectionMatrix();enquadra()}
+function centra(){cabeca();if(_h.y<.3)return;
+ _a.set(0,0,-1).transformDirection(camera.matrixWorld);_a.y=0;if(_a.lengthSq()<1e-4)return;_a.normalize();
+ palco.position.set(_h.x,0,_h.z);palco.rotation.set(0,Math.atan2(-_a.x,-_a.z),0);palco.updateMatrixWorld(true);centrado=true;
+ if(estado==='repouso')poe(mask,restM(_m))}
+$('#vr').onclick=()=>entra('immersive-vr');
+$('#ar').onclick=()=>entra('immersive-ar');
+$('#veste').onclick=()=>{if(!mask)return;audio();
+ if(estado==='vestida'||estado==='encaixando'){anim=null;poe(mask,vesteM(_m));mask.visible=true;vestido(false);estado='voltando';anima(.8,restM,()=>{estado='repouso'})}
+ else{dono=null;encaixa(.9)}};
+
+// ---------- laço ----------
+let ultimo=performance.now();
+renderer.setAnimationLoop(t=>{
+ const now=performance.now(),dt=Math.min(.05,(now-ultimo)/1000);ultimo=now;
+ const xr=renderer.xr.isPresenting;
+ if(xr){renderer.xr.updateCamera(camera);if(!centrado)centra();maosAtualiza()}else controls.update();
+ if(mask){
+  passoAnim();
+  if(estado==='mao'&&dono){const f=quadro(dono);if(!f)solta(dono);else poe(mask,_m.multiplyMatrices(f.matrixWorld,dono.off))}
+  if(estado==='repouso'&&!anim)poe(mask,restM(_m));
+  if(estado==='vestida')poe(mask,vesteM(_m));
+  // o olho da máscara chegou perto dos olhos: encaixa
+  mask.updateMatrixWorld();const olho=_c.copy(OLHO).applyMatrix4(mask.matrixWorld),dCab=olho.distanceTo(cabeca());
+  if(!armado&&dCab>.3)armado=true;
+  if(estado==='mao'&&armado&&xr&&dCab<DIST_ENCAIXE)encaixa(.3);
+  // perto da mão: os LEDs acordam
+  let perto=false;if(xr&&estado!=='vestida')for(const m of maos){const g=pontoPega(m,_a);const hit=raioAcerta(m);if((g&&g.distanceTo(centroMask(_b))<RAIO_PEGA)||hit)perto=true;m.raio.material.opacity=hit?.9:.35}
+  const alvo=estado==='vestida'||estado==='encaixando'?1:estado==='mao'||estado==='voando'?.75:perto?.6:.2;
+  ledNivel+=(alvo-ledNivel)*Math.min(1,dt*6);const fl=ledNivel*(.92+.08*Math.sin(now*.013));
+  for(const L of [...leds,...ledsEsp]){if(L.sm)L.sm.opacity=fl;if(L.spr)L.spr.scale.setScalar(.018+.022*fl);if(L.nm)L.nm.color.copy(VERDE).multiplyScalar(.4+5*fl)}
+  const va=visor.material.uniforms.a;va.value+=((estado==='vestida'?1:0)-va.value)*Math.min(1,dt*8);visor.visible=va.value>.01;visor.material.uniforms.t.value=now/1000;visor.material.uniforms.k.value=xr?1:.55/(THREE.MathUtils.degToRad(camera.fov/2)*.8);
+  runa.material.color.copy(VERDE).multiplyScalar(.5+.5*ledNivel);
+  espelhoAtualiza()}
+ const p=sala.getObjectByName('poeira');if(p)p.rotation.y+=dt*.02;
+ renderer.render(scene,camera)});
+
+carrega();
+}
+</script>
+</body>
+</html>
