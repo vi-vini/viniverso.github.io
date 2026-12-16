@@ -30,7 +30,9 @@ export function assarImpostor(renderer, cena, grupo, { vistas = 8, lado = 256 } 
   const Rmax = Math.max(Math.hypot(caixa.min.x, caixa.min.z), Math.hypot(caixa.max.x, caixa.min.z), Math.hypot(caixa.min.x, caixa.max.z), Math.hypot(caixa.max.x, caixa.max.z));
   const centro = new THREE.Vector3(0, (caixa.min.y + caixa.max.y) / 2, 0);
   const L = Rmax * 2 * 1.02, H = tam.y * 1.02;
-  const alvo = new THREE.WebGLRenderTarget(lado * vistas, lado, { samples: 4, type: THREE.HalfFloatType });
+  // meia precisão guarda o brilho acima de 1 antes do tom; sem a extensão (alguns celulares), cai para 8 bits
+  const gl = renderer.getContext(), meia = !!(gl.getExtension('EXT_color_buffer_half_float') || gl.getExtension('EXT_color_buffer_float'));
+  const alvo = new THREE.WebGLRenderTarget(lado * vistas, lado, { samples: 4, type: meia ? THREE.HalfFloatType : THREE.UnsignedByteType });
   alvo.texture.colorSpace = THREE.LinearSRGBColorSpace; // linear: o tom e o espaço de cor são aplicados ao desenhar o impostor
   const cam = new THREE.OrthographicCamera(-L / 2, L / 2, H / 2, -H / 2, 0.01, L * 4);
   const cenaI = new THREE.Scene();
@@ -88,7 +90,7 @@ export function assarImpostor(renderer, cena, grupo, { vistas = 8, lado = 256 } 
   });
   // quad com base no chão: largura L, altura H, ancorado em (centro.x, mn.y)
   const geo = new THREE.PlaneGeometry(L, H); geo.translate(0, caixa.min.y + H / 2, 0);
-  return { material: mat, geometria: geo, alvo, L, H };
+  return { material: mat, geometria: geo, alvo, L, H, meiaPrecisao: meia };
 }
 
 export class Floresta {

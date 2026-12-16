@@ -57,6 +57,8 @@ button,select,input,textarea{font:inherit;color:inherit}
   .abrir{display:block;position:sticky;top:0;width:100%;background:var(--acento);color:#20160c;border:0;border-radius:8px;min-height:44px;font-weight:600;margin:6px 0}
   .barra select{max-width:44vw;padding:8px}
   .marca{display:none}
+  .cenarios{flex-wrap:nowrap;overflow-x:auto;max-width:100%;scrollbar-width:none}
+  .cenarios button{flex:none;min-height:36px;padding:6px 11px}
 }
 </style>
 <aside id="painel" aria-label="Controles">
@@ -78,7 +80,8 @@ button,select,input,textarea{font:inherit;color:inherit}
 #tabela th,#tabela td{border-bottom:1px solid #f5c88b22;padding:5px 8px;text-align:right;white-space:nowrap}
 #tabela th:first-child,#tabela td:first-child{text-align:left}
 body.semPaineis #painel,body.semPaineis #hud{display:none}
-@media (max-width:760px){#hud{top:auto;bottom:64px;right:8px;width:min(260px,70vw);font-size:11px;padding:8px}#hud .extra{display:none}}
+#hud h2{cursor:pointer}
+@media (max-width:760px){#hud{top:auto;bottom:60px;right:8px;width:min(240px,64vw);font-size:11px;padding:7px 9px}#hud:not(.aberto) .extra{display:none}#hud:not(.aberto) .aviso{display:none}#hud h2::after{content:' ▸';color:var(--fraca)}#hud.aberto h2::after{content:' ▾'}}
 </style>
 <section id="hud" aria-live="polite"><h2>Medições</h2><dl id="medidas"></dl><div class="aviso" id="avisoGPU"></div><div class="fonte" id="fonte"></div></section>
 <div id="estado" role="status"></div>

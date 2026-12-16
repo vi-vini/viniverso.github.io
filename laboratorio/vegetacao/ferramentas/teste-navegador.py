@@ -39,7 +39,14 @@ with sync_playwright() as pw:
     if HASH == '#webgpu':
         args += ['--enable-unsafe-webgpu', '--enable-features=Vulkan', '--use-webgpu-adapter=swiftshader']
     b = pw.chromium.launch(executable_path='/usr/bin/google-chrome', args=args)
-    pg = b.new_page(viewport={'width': 1280, 'height': 720})
+    if os.environ.get('MOVEL'):
+        ctxm = b.new_context(viewport={'width': 390, 'height': 844}, device_scale_factor=3, is_mobile=True, has_touch=True,
+            user_agent='Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1')
+        pg = ctxm.new_page()
+        # simula um aparelho sem buffers de cor em ponto flutuante e sem timer de GPU
+        pg.add_init_script("{const o = WebGL2RenderingContext.prototype.getExtension; WebGL2RenderingContext.prototype.getExtension = function(n){ if (/color_buffer_(half_)?float|disjoint_timer/i.test(n)) return null; return o.call(this, n) }}")
+    else:
+        pg = b.new_page(viewport={'width': 1280, 'height': 720})
     pg.route('https://cdn.jsdelivr.net/**', cdn)
     pg.on('console', lambda m: logs.append(f'[{m.type}] {m.text}'))
     pg.on('pageerror', lambda e: logs.append(f'[pageerror] {e}'))

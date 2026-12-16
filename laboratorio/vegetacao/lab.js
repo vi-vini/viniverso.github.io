@@ -140,6 +140,7 @@ function construirPainel() {
 
   const bp = document.createElement('button'); bp.className = 'botao'; bp.textContent = 'Ocultar painéis (H)'; bp.onclick = () => document.body.classList.toggle('semPaineis'); vis.append(bp);
   addEventListener('keydown', e => { if (e.key === 'h' && !/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)) document.body.classList.toggle('semPaineis'); });
+  document.querySelector('#hud h2').onclick = () => $('hud').classList.toggle('aberto');
   $('abrir').onclick = () => { const p = $('painel'); const a = !p.classList.contains('aberto'); p.classList.toggle('aberto', a); $('abrir').setAttribute('aria-expanded', a); };
 }
 
@@ -324,7 +325,7 @@ let tHUD = 0, dispositivo;
 function memoriaGeometrias() {
   let b = 0;
   for (const n of S.niveis || []) for (const g of Object.values(n.geos)) b += bytesGeo(g);
-  if (S.impostor) b += S.impostor.alvo.width * S.impostor.alvo.height * 8;
+  if (S.impostor) b += S.impostor.alvo.width * S.impostor.alvo.height * (S.impostor.meiaPrecisao ? 8 : 4);
   if (floresta) for (const o of floresta.objs) if (o.isInstancedMesh) b += o.instanceMatrix.array.byteLength;
   return b;
 }
@@ -349,7 +350,8 @@ function atualizarHUD(forcar) {
   if (S.meshletInfo && S.vista === 'meshlets') linhas.push(['Meshlets', `${S.meshletInfo.quantidade} · ${fmt(S.meshletInfo.triMedios, 1)} tri/meshlet`]);
   if (pipelineMeshlet && ctx.renderer.drawingPipeline === pipelineMeshlet) linhas.push(['Tri. após recorte GPU', fmt(pipelineMeshlet.info?.triangles, 0)]);
   if (a && info.partes) linhas.push(['Separação das partes', Object.entries(info.partes).map(([k, v]) => `${k} ${v === 'exata' ? '✓' : '≈'}`).join(' ')]);
-  $('medidas').innerHTML = linhas.map(([k, v], i) => `<dt${i > 8 ? '' : ''}>${esc(k)}</dt><dd>${esc(v)}</dd>`).join('');
+  const essenciais = new Set(['Gerador', 'Triângulos LOD0/1/2', 'Quadro p50/p95', 'GPU do quadro', 'Chamadas de desenho']);
+  $('medidas').innerHTML = linhas.map(([k, v]) => { const c = essenciais.has(k) ? '' : ' class="extra"'; return `<dt${c}>${esc(k)}</dt><dd${c}>${esc(v)}</dd>`; }).join('');
   $('avisoGPU').textContent = sw ? 'GPU emulada por software: FPS e tempos de GPU não valem como desempenho.' : '';
   $('fonte').textContent = `${dispositivo.gpu} · ${ctx.motor}${dispositivo.movel ? ' · móvel' : ''}`;
 }
