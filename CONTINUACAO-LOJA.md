@@ -13,3 +13,9 @@
 - Duração de 6,55 s (passo de 0,60 s; duração de cada peça de 1,15 s). Botões existentes Montar e Ver peças habilitados; animação automática respeita redução de movimento.
 - Deslocamentos menores para Clara, para manter a composição mais próxima do enquadramento. O Leviathan conserva seus parâmetros anteriores.
 - Nenhuma alteração no jogo. Revisar animação e alinhamento dos encaixes em navegador real antes de publicar.
+
+## Felipe Camarão em tamanho real: celular e VR (16/12/2026)
+- `celular/felipe-camarao/` (giroscópio) e `vr/felipe-camarao/` (Meta Quest 3, WebXR), no mesmo esquema do Lich e do coração. Usam `modelos/felipe-camarao-pbr.glb.wasm` e `-luz.jpg` da raiz, pelo `<meta name="modelos">`, e o módulo comum `modelos/felipe-tamanho-real.js`.
+- O módulo põe a escultura com 1,60 m e corta nas 3 peças de impressão (cortes em y 1,4545 e 1,926 do GLB). Tampa os cortes com "KÓ" / "ORÉ RETAMA" em cima e "ESTA É" / "A NOSSA TERRA" embaixo, e aplica o tremor PS1 contínuo sem o rosto: grade da tela no celular, grade 3D no VR, igual nos dois olhos. Tocar numa peça faz a de cima ir para a esquerda e a de baixo para a direita; a do meio fica.
+- Celular: os olhos ficam a 1,58 m (pessoa de 1,70 m), e arrastar para baixo agacha. No Chrome do Android, "Ver no chão de verdade" abre a realidade aumentada, que acha o chão e mostra a altura real do celular. O pedido do giroscópio no iPhone segue o cuidado do PR #28.
+- VR: a escultura fica a 1,30 m à frente; apontar ou pinçar abre as peças. Tem um chão em degradê que some no escuro e realidade mista.
