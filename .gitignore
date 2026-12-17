@@ -31,3 +31,18 @@ Thumbs.db
 # testes do loop de aperfeiçoamento do Metaverso V
 metaverso/Build/BuildGORN-teste.data.part*
 __pycache__/
+
+# Scan Lab: captures, frames, scans and local Python dependencies stay outside Git.
+scan-lab/.venv/
+scan-lab/data/
+scan-lab/outputs/
+scan-lab/checkpoints/
+scan-lab/**/*.mp4
+scan-lab/**/*.mov
+scan-lab/**/*.webm
+scan-lab/**/*.ply
+scan-lab/**/*.sog
+scan-lab/**/*.spz
+scan-lab/**/*.obj
+scan-lab/**/*.glb
+scan-lab/**/*.3mf
