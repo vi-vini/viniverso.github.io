@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#100e16">
+  <title>Viniverso Scan Lab — laboratório experimental</title>
+  <meta name="description" content="Laboratório experimental local para preparar capturas e examinar reconstruções 3D.">
+  <link rel="stylesheet" href="./style.css">
+  <script type="importmap">{"imports":{"three":"./vendor/three/build/three.module.js","three/addons/":"./vendor/three/examples/jsm/"}}</script>
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="../../">VINIVERSO <span>SCAN LAB</span></a>
+    <div class="top-status"><span class="dot"></span> EXPERIMENTO LOCAL <span id="gpu-status">· verificando GPU…</span></div>
+  </header>
+  <div class="shell">
+    <aside class="rail" aria-label="Etapas">
+      <div class="rail-label">FLUXO</div>
+      <a href="#entrada"><b>01</b><span>Captura</span></a>
+      <a href="#quadros"><b>02</b><span>Quadros</span></a>
+      <a href="#visualizacao"><b>03</b><span>Visualização</span></a>
+      <a href="#reconstrucao"><b>04</b><span>Reconstrução</span></a>
+      <div class="rail-bottom">PREPARAR · INSPECIONAR<br>VISUAL HULL: EXPERIMENTAL</div>
+    </aside>
+    <main>
+      <div class="intro">
+        <p class="eyebrow">PESQUISA / PATRIMÔNIO / COMPUTAÇÃO GRÁFICA</p>
+        <h1>Do vídeo<br><em>ao espaço.</em></h1>
+        <p>Prepare quadros de uma captura real, reconstrua uma malha aproximada de mesa giratória e examine nuvens de pontos ou malhas. Os arquivos ficam neste navegador; o treino WebGPU e a estimativa de câmeras livres ainda exigem integração.</p>
+      </div>
+      <div class="workspace">
+        <div class="sidebar">
+          <section class="panel" id="entrada">
+            <div class="panel-head"><span class="step">01</span><h2>Entrada</h2><span class="pill ok">ATIVO</span></div>
+            <p class="hint">Vídeo ou fotos para preparar um dataset. Nenhum arquivo é enviado a servidor.</p>
+            <label class="file-control">Selecionar vídeo <input id="video-input" type="file" accept="video/mp4,video/webm,video/quicktime,.mp4,.webm,.mov"></label>
+            <label class="file-control secondary">Selecionar fotos <input id="photo-input" type="file" multiple accept="image/jpeg,image/png,image/webp,.jpg,.jpeg,.png,.webp"></label>
+            <div class="details" id="source-details" aria-live="polite">Nenhuma captura carregada.</div>
+            <video id="source-video" controls playsinline preload="metadata" hidden></video>
+            <div id="photo-preview" class="photo-preview" hidden></div>
+          </section>
+          <section class="panel" id="quadros">
+            <div class="panel-head"><span class="step">02</span><h2>Quadros</h2><span class="pill ok">ATIVO</span></div>
+            <p class="hint">Amostra duas posições por intervalo e escolhe a imagem mais nítida. A pontuação de nitidez não substitui seleção manual.</p>
+            <div class="settings">
+              <label>Quadros <select id="frame-count"><option>8</option><option selected>16</option><option>24</option><option>32</option><option>48</option></select></label>
+              <label>Largura <select id="frame-width"><option>480</option><option selected>720</option><option>960</option></select></label>
+            </div>
+            <div class="row"><button id="extract" class="action" disabled>Extrair e selecionar</button><button id="cancel" class="quiet" disabled>Cancelar</button></div>
+            <progress id="progress" max="1" value="0" aria-label="Progresso da extração"></progress>
+            <div class="details" id="process-status" aria-live="polite">Aguardando captura.</div>
+            <div id="frames" class="frames" aria-label="Quadros selecionados"></div>
+            <button id="export-dataset" class="action secondary-action" disabled>Baixar dataset .zip</button>
+          </section>
+          <section class="panel" id="reconstrucao">
+            <div class="panel-head"><span class="step">04</span><h2>Reconstrução</h2><span class="pill ok">CASO ESPECÍFICO</span></div>
+            <p class="hint">Visual hull local: cruza as silhuetas de um objeto girando uma volta completa diante de uma câmera fixa. Método aproximado, separado de SfM e 3DGS.</p>
+            <label class="hull-confirm"><input type="checkbox" id="turntable-confirm"> Confirmo câmera fixa, fundo escuro e uma volta completa do objeto.</label>
+            <label class="threshold-label">Limiar do fundo escuro <output id="threshold-value">22</output><input type="range" id="threshold" min="8" max="64" value="22"></label>
+            <div class="row"><button id="build-hull" class="action" disabled>Gerar malha experimental</button><button id="cancel-hull" class="quiet" disabled>Cancelar</button></div>
+            <progress id="hull-progress" max="1" value="0" aria-label="Progresso da reconstrução"></progress>
+            <div class="details" id="hull-status" aria-live="polite">Selecione um vídeo e extraia pelo menos 8 quadros.</div>
+            <button id="export-hull" class="action secondary-action" disabled>Baixar malha PLY</button>
+            <p class="hull-warning">Escala arbitrária. Concavidades, cavidades e detalhes finos se perdem; não validada para impressão 3D.</p>
+            <p class="hint">Treino Brush/WebGPU, estimativa de câmeras livre e exportação de Gaussian Splat ainda exigem outro backend.</p>
+            <div class="backend"><b>Gausify Orbit / Brush</b><span>Adaptação WebGPU em investigação</span></div>
+            <div class="backend"><b>COLMAP / gsplat</b><span>Backend de desempenho não conectado</span></div>
+          </section>
+        </div>
+        <section class="viewer-panel" id="visualizacao">
+          <div class="viewer-head"><div><span class="step">03</span><h2>Visualização</h2></div><span class="pill ok">ATIVO</span></div>
+          <div class="viewer-toolbar">
+            <label class="file-control compact">Abrir PLY / GLB <input id="model-input" type="file" accept=".ply,.glb,model/gltf-binary,application/octet-stream"></label>
+            <button id="open-sample" class="quiet">Explorar escultura de exemplo</button><button id="reset-view" class="quiet">Enquadrar</button>
+            <label class="check"><input type="checkbox" id="wireframe"> Wireframe</label>
+          </div>
+          <div id="canvas-wrap" class="canvas-wrap"><canvas id="viewport" aria-label="Visualizador 3D orbital"></canvas><div id="empty-view" class="empty-view"><span class="view-mark">✳</span><b>Seu scan aparece aqui</b><small>Abra um PLY ou GLB para navegar pelo resultado.</small></div></div>
+          <div class="viewer-footer"><span id="model-status" aria-live="polite">Nenhum modelo carregado.</span><span id="render-status">—</span></div>
+          <p class="hint">Sculpture 1 (2002), Rudolf Khachatryan / rudolfart.com. Reconstrução por silhuetas, com suavização e redução de faces. <a href="./sample/comparison.png">Comparar vídeo e malha</a> · <a href="https://commons.wikimedia.org/wiki/Special:Redirect/page/202491294">Fonte</a> · <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a></p><div class="legend"><span><i class="legend-dot green"></i> Malha PLY/GLB = triângulos renderizados</span><span><i class="legend-dot orange"></i> PLY sem faces = prévia por pontos; atributos gaussianos não são rasterizados</span></div>
+        </section>
+      </div>
+      <footer>VINIVERSO SCAN LAB · Experimento isolado · <a href="../../">Voltar ao Viniverso</a></footer>
+    </main>
+  </div>
+  <script type="module" src="./app.js"></script>
+</body>
+</html>
