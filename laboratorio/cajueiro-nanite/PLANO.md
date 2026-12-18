@@ -71,6 +71,12 @@ Resultado: 9 fotos e 4 quadros de vídeo do usuário no repositório (sem metada
 
 ### Fase 1: grafo procedural no estilo Houdini (N, S)
 
+**Primeira versão (17/12): cajueiro comum.** `gerador/cajueiro.js` e `index.html`. Medido:
+
+- N (Node na nuvem): seed 1000 gera 93.617 folhas em 10.414 rosetas (8 variações instanciadas), 5,76 mi de triângulos de folha e 323 mil de madeira; só 328 mil triângulos guardados. Geração de 150–190 ms; o mesmo seed repete a árvore byte a byte.
+- R (RTX 4060 Ti, WebGPU): o pipeline de meshlets aceitou os dois materiais e desenhou 1,85 mi de triângulos em 28.838 clusters no enquadramento de frente. A página ficou no limite de 60 quadros/s em todos os modos; com uma árvore só não dá para separar meshlets do desenho comum (vai para o benchmark da fase 3).
+- Céu visto de baixo (R, 4 pontos por árvore): seed 1000 13,7%, 1001 5,3%, 1002 6,4%, 1003 27,7%; nas fotos, 8,5–8,9%. Média perto da meta, mas varia muito de seed para seed: copa com lados vazios em algumas.
+
 - **T1.1** Nós `controle`, `tronco`, `ramificacao` (encadeável por ordem), `posicionador`, `folhas`, `folhaSimples`; grafo em JSON; seed determinística; roda num worker. Saída: esqueleto com curvas, raios, ordem e "peso" acumulado de cada galho.
 - **T1.2** Regras do cajueiro:
   - fuste curto e forquilha baixa, que se divide em 3 a 5 galhos-mestres (a divisão do tronco das referências);

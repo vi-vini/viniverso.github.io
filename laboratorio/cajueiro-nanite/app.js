@@ -158,6 +158,7 @@ async function gerar(enquadrar) {
   g.fillStyle = '#b9ab98'; g.fillRect(0, 0, c.width, c.height); c.desenharSerrapilheira(Math.max(caixa.max.x - caixa.min.x, caixa.max.z - caixa.min.z) * 0.5);
   chao.userData.tex.needsUpdate = true;
   $('vSeed').textContent = S.seed;
+  $('ceu').textContent = 'Nas fotos de baixo (IMG_5936/5937) aparece ~9% de céu.';
   if (enquadrar || S.vista === 'frente') vista('frente');
   conferirMateriais();
   estado('');
