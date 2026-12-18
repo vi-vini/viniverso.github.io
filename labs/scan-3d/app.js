@@ -336,7 +336,7 @@ $("build-hull").addEventListener("click", async () => {
       (fraction, phase) => {
         $("hull-progress").value = fraction;
         message($("hull-status"), `${phase} · ${(fraction * 100).toFixed(0)}%`);
-      });
+      }, $("keep-openings").checked);
     if (ownToken !== hullToken) return;
     hullOutput = meshToPly(result);
     const elapsed = (performance.now() - begin) / 1000;

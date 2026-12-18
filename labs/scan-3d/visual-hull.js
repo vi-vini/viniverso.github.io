@@ -3,7 +3,7 @@
 
 const NX = 48, NY = 96, NZ = 48;
 
-function largestFilledSilhouette(rgba, width, height, threshold) {
+function objectSilhouette(rgba, width, height, threshold, keepOpenings) {
   const size = width * height;
   const foreground = new Uint8Array(size);
   for (let p = 0, k = 0; p < size; p++, k += 4) {
@@ -43,7 +43,7 @@ function largestFilledSilhouette(rgba, width, height, threshold) {
       outside[next] = 1; queue[tail++] = next;
     }
   }
-  for (let p = 0; p < size; p++) if (!outside[p]) mask[p] = 1;
+  for (let p = 0; p < size; p++) if (!keepOpenings && !outside[p]) mask[p] = 1;
   let xmin = width, xmax = 0, ymin = height, ymax = 0;
   for (let p = 0; p < size; p++) if (mask[p]) {
     const x = p % width, y = (p / width) | 0;
@@ -56,7 +56,7 @@ function largestFilledSilhouette(rgba, width, height, threshold) {
   return { mask, box: { xmin, xmax, ymin, ymax } };
 }
 
-async function segmentFrame(blob, threshold) {
+async function segmentFrame(blob, threshold, keepOpenings) {
   const image = await createImageBitmap(blob);
   try {
     const width = Math.min(160, image.width), height = Math.round(image.height * width / image.width);
@@ -65,19 +65,19 @@ async function segmentFrame(blob, threshold) {
     const context = canvas.getContext("2d", { willReadFrequently: true });
     context.drawImage(image, 0, 0, width, height);
     const { data } = context.getImageData(0, 0, width, height);
-    return { ...largestFilledSilhouette(data, width, height, threshold), width, height };
+    return { ...objectSilhouette(data, width, height, threshold, keepOpenings), width, height };
   } finally { image.close(); }
 }
 
 const pause = () => new Promise((resolve) => setTimeout(resolve, 0));
 const mid = (values) => values.sort((a, b) => a - b)[Math.floor(values.length / 2)];
 
-export async function reconstructHull(frames, duration, threshold, check, progress) {
+export async function reconstructHull(frames, duration, threshold, check, progress, keepOpenings = false) {
   if (frames.length < 8 || !Number.isFinite(duration) || duration <= 0) throw new Error("São necessários 8 quadros e a duração da volta");
   const masks = [];
   for (let i = 0; i < frames.length; i++) {
     check();
-    masks.push(await segmentFrame(frames[i].blob, threshold));
+    masks.push(await segmentFrame(frames[i].blob, threshold, keepOpenings));
     progress(.05 + .25 * (i + 1) / frames.length, `Segmentando ${i + 1}/${frames.length}`);
     await pause();
   }

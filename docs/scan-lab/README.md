@@ -41,3 +41,5 @@ Para repetir a reconstrução CPU em Linux com FFmpeg e Python 3.12, baixe o ví
     /tmp/vini-hull-env/bin/python scan-lab/backends/refine_hull.py /tmp/vini-captura
 
 O backend pressupõe uma volta uniforme, câmera fixa e fundo preto. Preserva a saída bruta. A escala é arbitrária. O navegador prepara imagens, exporta ZIP e abre malhas ou nuvens. O processamento de superfície acima roda pelo terminal.
+
+Para reconstruir diretamente no navegador, carregue um vídeo de uma volta completa com câmera fixa e fundo escuro. Selecione **Extrair e selecionar**, confirme as condições da captura e clique em **Gerar malha experimental**. Use **Baixar malha PLY** para guardar a saída. Para esculturas vazadas, compare a mesma seleção de quadros com **Preservar aberturas visíveis** ativado e desativado.

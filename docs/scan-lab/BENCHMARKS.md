@@ -40,3 +40,7 @@ SplatTransform 3.13.1 no commit f880c5c18bb10cc8dadbf2947d62ba9c40a3a6d9 convert
     python3 scan-lab/exporters/mesh_to_seed_splats.py /tmp/vini-captura/hull.ply /tmp/seed.ply --limit 20000
     splat-transform /tmp/seed.ply /tmp/seed.spz
     splat-transform /tmp/seed.spz /tmp/roundtrip.ply
+
+### Aberturas na escultura, reconstrução no navegador
+
+Chromium headless, SwiftShader, viewport 1280×800, mesmo vídeo E3, 16 quadros, limiar 22, grade 48×96×48. Com o preenchimento padrão, a página gerou e exportou 10.398 vértices e 20.980 triângulos (388 KiB, 0,39 s após seleção). Ao ativar **Preservar aberturas visíveis**, produziu 20.698 vértices e 45.700 triângulos (823 KiB, 0,36 s). Ambos os PLYs foram baixados pelo botão da página e a malha apareceu no visor. As medições individuais de tempo são descritivas. Os novos contornos também respondem a sombras, portanto a opção é manual e precisão geométrica continua sem referência medida.

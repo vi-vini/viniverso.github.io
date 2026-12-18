@@ -57,6 +57,7 @@
             <div class="panel-head"><span class="step">04</span><h2>Reconstrução</h2><span class="pill ok">CASO ESPECÍFICO</span></div>
             <p class="hint">Visual hull local: cruza as silhuetas de um objeto girando uma volta completa diante de uma câmera fixa. Método aproximado, separado de SfM e 3DGS.</p>
             <label class="hull-confirm"><input type="checkbox" id="turntable-confirm"> Confirmo câmera fixa, fundo escuro e uma volta completa do objeto.</label>
+            <label class="hull-confirm"><input type="checkbox" id="keep-openings"> Preservar aberturas visíveis. Sombras muito escuras também podem abrir furos.</label>
             <label class="threshold-label">Limiar do fundo escuro <output id="threshold-value">22</output><input type="range" id="threshold" min="8" max="64" value="22"></label>
             <div class="row"><button id="build-hull" class="action" disabled>Gerar malha experimental</button><button id="cancel-hull" class="quiet" disabled>Cancelar</button></div>
             <progress id="hull-progress" max="1" value="0" aria-label="Progresso da reconstrução"></progress>
