@@ -1,0 +1,241 @@
+{
+ "metodo": "fotos do usuário reduzidas a 50%; classes por HSV (céu: azul ou quase branco brilhante; folha: matiz 25–90 com saturação > 60); cores por k-means. Cores de câmera de celular, sem cartela de cor: servem de ponto de partida, não de valor colorimétrico.",
+ "aberturaDaCopa": {
+  "5936 (de baixo)": {
+   "ceu": 0.085,
+   "folha": 0.266,
+   "galhos_e_sombra": 0.65
+  },
+  "5937 (de baixo)": {
+   "ceu": 0.089,
+   "folha": 0.289,
+   "galhos_e_sombra": 0.622
+  },
+  "5938 (copa externa, de lado)": {
+   "ceu": 0.016,
+   "folha": 0.827,
+   "galhos_e_sombra": 0.157
+  }
+ },
+ "folha_externa_ao_sol_5938": [
+  {
+   "rgb": [
+    53,
+    64,
+    18
+   ],
+   "hex": "#354012",
+   "fracao": 0.349
+  },
+  {
+   "rgb": [
+    96,
+    109,
+    35
+   ],
+   "hex": "#606d23",
+   "fracao": 0.318
+  },
+  {
+   "rgb": [
+    155,
+    167,
+    61
+   ],
+   "hex": "#9ba73d",
+   "fracao": 0.173
+  },
+  {
+   "rgb": [
+    215,
+    224,
+    109
+   ],
+   "hex": "#d7e06d",
+   "fracao": 0.16
+  }
+ ],
+ "folha_vista_de_baixo_5936": [
+  {
+   "rgb": [
+    47,
+    60,
+    34
+   ],
+   "hex": "#2f3c22",
+   "fracao": 0.609
+  },
+  {
+   "rgb": [
+    96,
+    109,
+    63
+   ],
+   "hex": "#606d3f",
+   "fracao": 0.293
+  },
+  {
+   "rgb": [
+    176,
+    185,
+    114
+   ],
+   "hex": "#b0b972",
+   "fracao": 0.099
+  }
+ ],
+ "folha_adulta_face_superior_5939": [
+  {
+   "rgb": [
+    118,
+    168,
+    75
+   ],
+   "hex": "#76a84b",
+   "fracao": 0.364
+  },
+  {
+   "rgb": [
+    152,
+    197,
+    136
+   ],
+   "hex": "#98c588",
+   "fracao": 0.333
+  },
+  {
+   "rgb": [
+    188,
+    224,
+    195
+   ],
+   "hex": "#bce0c3",
+   "fracao": 0.304
+  }
+ ],
+ "casca_5934": [
+  {
+   "rgb": [
+    71,
+    66,
+    66
+   ],
+   "hex": "#474242",
+   "fracao": 0.279
+  },
+  {
+   "rgb": [
+    115,
+    110,
+    111
+   ],
+   "hex": "#736e6f",
+   "fracao": 0.265
+  },
+  {
+   "rgb": [
+    158,
+    154,
+    155
+   ],
+   "hex": "#9e9a9b",
+   "fracao": 0.252
+  },
+  {
+   "rgb": [
+    202,
+    199,
+    199
+   ],
+   "hex": "#cac7c7",
+   "fracao": 0.204
+  }
+ ],
+ "casca_5935": [
+  {
+   "rgb": [
+    115,
+    111,
+    108
+   ],
+   "hex": "#736f6c",
+   "fracao": 0.29
+  },
+  {
+   "rgb": [
+    71,
+    69,
+    67
+   ],
+   "hex": "#474543",
+   "fracao": 0.277
+  },
+  {
+   "rgb": [
+    158,
+    154,
+    152
+   ],
+   "hex": "#9e9a98",
+   "fracao": 0.243
+  },
+  {
+   "rgb": [
+    209,
+    209,
+    203
+   ],
+   "hex": "#d1d1cb",
+   "fracao": 0.191
+  }
+ ],
+ "folhas_secas_5933": [
+  {
+   "rgb": [
+    51,
+    34,
+    33
+   ],
+   "hex": "#332221",
+   "fracao": 0.431
+  },
+  {
+   "rgb": [
+    121,
+    95,
+    89
+   ],
+   "hex": "#795f59",
+   "fracao": 0.317
+  },
+  {
+   "rgb": [
+    203,
+    167,
+    156
+   ],
+   "hex": "#cba79c",
+   "fracao": 0.252
+  }
+ ],
+ "areia_5933": [
+  {
+   "rgb": [
+    156,
+    159,
+    162
+   ],
+   "hex": "#9c9fa2",
+   "fracao": 0.73
+  },
+  {
+   "rgb": [
+    84,
+    85,
+    88
+   ],
+   "hex": "#545558",
+   "fracao": 0.27
+  }
+ ]
+}

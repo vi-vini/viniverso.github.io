@@ -1,0 +1,59 @@
+{
+ "versao": 1,
+ "observacao": "Ficha de referência do cajueiro (Anacardium occidentale). Cada valor diz de onde veio: 'literatura' (com a fonte), 'foto' (medido nas fotos do projeto, em referencias/fotos) ou 'olho' (estimado olhando as fotos, sem medição). As fotos não têm escala: medidas de foto são proporções, não centímetros.",
+ "porte": {
+  "altura_m": { "faixa": [1.5, 15], "tipica": [8, 12], "fonte": "literatura: Mitchell e Mori 1987 (NYBG); JIRCAS; Agroforestree" },
+  "diametro_tronco_cm": { "faixa": [10, 25], "fonte": "literatura: laji.fi" },
+  "copa": { "forma": "larga, em cúpula, ramificação tortuosa", "fonte": "literatura: NYBG; JIRCAS" },
+  "raiz_principal": { "tipo": "pivotante, cresce para baixo como um pino", "fonte": "placa do tronco principal no Cajueiro de Pirangi (gravação de tela do usuário)" }
+ },
+ "galhos": {
+  "forma": { "valor": "muito sinuosos, com curvas em S, laços e cruzamentos; mudam de direção a cada poucos diâmetros", "fonte": "olho: IMG_5934, IMG_5935, IMG_5932" },
+  "afinamento": { "valor": "baixo nos galhos que correm pelo chão: o diâmetro quase não cai ao longo de vários metros", "fonte": "olho: IMG_5932, IMG_5935" },
+  "contato_com_o_solo": { "valor": "galhos deitados que encostam no chão e voltam a subir; na duna, troncos que entram e saem da areia", "fonte": "olho: IMG_5932, IMG_6268 (vídeo da duna)" },
+  "nos": { "valor": "calos e nós salientes nos pontos de antigos galhos", "fonte": "olho: IMG_5934, IMG_5935" },
+  "ramos_finos": { "valor": "finos, em zigue-zague, com muitas forquilhas perto da periferia da copa", "fonte": "olho: IMG_5936, IMG_5937" },
+  "casca_velha": { "cores": ["#474242", "#736e6f", "#9e9a9b"], "liquen": "manchas circulares claras (#cac7c7 a #d1d1cb), muitas nos galhos expostos", "fonte": "foto: k-means em IMG_5934 e IMG_5935" },
+  "casca_jovem": { "cores": ["#58483d", "#aa8f7a"], "valor": "marrom alaranjada; ao sol baixo fica ferrugem, como no vídeo da duna", "fonte": "foto: IMG_5934; vídeo IMG_6268" }
+ },
+ "copa": {
+  "ceu_visto_de_baixo": { "valor": 0.087, "faixa": [0.085, 0.089], "fonte": "foto: fração de pixels de céu em IMG_5936 e IMG_5937 (câmera apontada para cima)", "uso": "meta de abertura: renderizar o cajueiro de baixo, na mesma direção, e comparar" },
+  "ceu_visto_de_lado_na_borda_externa": { "valor": 0.016, "fonte": "foto: IMG_5938, recorte sem telhado e sem céu do topo" },
+  "distribuicao_das_folhas": { "valor": "casca externa densa de folhas; miolo com galhos quase sem folhas", "fonte": "olho: IMG_5936, IMG_5937, IMG_5938" },
+  "vista_de_cima": { "valor": "mosaico de cúpulas arredondadas (tufos)", "fonte": "olho: vista aérea na gravação de tela (não incluída no repositório)" }
+ },
+ "folha": {
+  "comprimento_cm": { "faixa": [6.9, 24], "fonte": "literatura: NYBG" },
+  "largura_cm": { "faixa": [3.4, 11.8], "fonte": "literatura: NYBG" },
+  "comprimento_por_largura": { "valor": 2.14, "fonte": "foto: IMG_5939, contorno por GrabCut (medidas/folha-5939.json)" },
+  "posicao_da_largura_maxima": { "valor": 0.65, "unidade": "da base (0) ao ápice (1)", "fonte": "foto: IMG_5939" },
+  "forma": { "valor": "obovada; base em cunha; ápice arredondado ou levemente retuso", "fonte": "foto: IMG_5939; literatura: NYBG" },
+  "nervuras_laterais_pares": { "faixa": [8, 18], "fonte": "literatura: NYBG" },
+  "peciolo_mm": { "faixa": [3, 25], "tipico": [10, 20], "valor": "curto e grosso, inchado na base", "fonte": "literatura: NYBG; JIRCAS" },
+  "superficie": { "valor": "coriácea e lustrosa (brilho especular forte), leve dobra na nervura central e ondulação da margem", "fonte": "olho: IMG_5939, IMG_5940" },
+  "cor_face_de_cima": { "valor": "#76a84b", "brilho": "#bce0c3", "fonte": "foto: IMG_5939" },
+  "cor_ao_sol_na_copa": { "cores": ["#606d23", "#9ba73d", "#d7e06d"], "fonte": "foto: IMG_5938" },
+  "cor_vista_de_baixo": { "cores": ["#2f3c22", "#606d3f", "#b0b972"], "fonte": "foto: IMG_5936" },
+  "folha_nova": { "valor": "marrom avermelhada quando jovem", "fonte": "literatura: JIRCAS" },
+  "folha_seca_no_chao": { "cores": ["#332221", "#795f59", "#cba79c"], "valor": "salmão a marrom rosado, em camada grossa que termina na projeção da copa", "fonte": "foto: IMG_5933" },
+  "arranjo": { "valor": "espiral, com entrenós curtos perto da ponta: rosetas de 8 a 10 folhas no fim dos ramos", "fonte": "olho: IMG_5939, IMG_5940; literatura: Wikipédia (folhas em espiral)" }
+ },
+ "flor_e_fruto": {
+  "inflorescencia": { "valor": "panícula terminal, pendente, até cerca de 25 cm; restos secos ficam nas pontas dos ramos", "fonte": "literatura: JIRCAS; NYBG (11–29 cm); olho: IMG_5938, IMG_6325" },
+  "castanha": { "dimensao_cm": [3, 1.2], "forma": "de rim, cinza-esverdeada", "fonte": "literatura: JIRCAS" },
+  "pedunculo": { "valor": "em pera, lustroso; amadurece de verde a amarelo, laranja e vermelho, e escurece ao passar", "cores": ["#607e14", "#d3b384", "#f57f20", "#ce2516"], "fonte": "literatura: JIRCAS; cores de imagens de referência da web (não incluídas)" }
+ },
+ "chao": {
+  "areia": { "cores": ["#9c9fa2", "#545558"], "valor": "areia clara com detritos; a cor medida está acinzentada pela sombra e pelo balanço de branco", "fonte": "foto: IMG_5933" }
+ },
+ "parametros_iniciais_propostos": {
+  "observacao": "Proposta para o gerador, a confirmar na fase 1; não é medida.",
+  "altura_m": 9,
+  "folha_comprimento_cm": 14,
+  "folha_largura_cm": 6.5,
+  "peciolo_cm": 1.2,
+  "folhas_por_roseta": [8, 10],
+  "nervuras_laterais_pares": 12,
+  "grau_pirangi": 0.6
+ }
+}

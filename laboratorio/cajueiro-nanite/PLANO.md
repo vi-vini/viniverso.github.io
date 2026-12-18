@@ -56,7 +56,10 @@ Princípios do laboratório que continuam valendo: geração separada do render,
 
 Cada tarefa diz o que entrega, como se mede e onde: **N** é Node na nuvem, **S** é Chrome headless com SwiftShader (só validade e capturas), **R** é o PC do laboratório (RTX 4060 Ti) e **M** é o celular.
 
-### Fase 0: referências e medidas
+### Fase 0: referências e medidas (feita em 17/12, ver [`referencias/REFERENCIAS.md`](referencias/REFERENCIAS.md))
+
+Resultado: 9 fotos e 4 quadros de vídeo do usuário no repositório (sem metadados); contorno da folha medido (comprimento ÷ largura 2,14, largura máxima a 65% da base); abertura da copa vista de baixo ~9% de céu; paleta de casca, folha, folha seca e areia; ficha `referencias/medidas/medidas.json` com literatura e fotos. Faltam uma foto da árvore inteira e uma escala.
+
 
 - **T0.1** Juntar as referências que você já tem (folhas, copa, troncos, divisão do tronco; os slides) em `referencias/`. **Preciso que você mande ou diga onde estão.**
 - **T0.2** Tirar delas uma ficha de medidas, `referencias/medidas.json`, com:
@@ -77,7 +80,12 @@ Cada tarefa diz o que entrega, como se mede e onde: **N** é Node na nuvem, **S*
   - folhas em rosetas nas pontas dos ramos, com o miolo da copa sem folhas;
   - o caju e a castanha como peças opcionais.
 - **T1.3** Painel com os parâmetros e as vistas de frente, lado e de cima.
-- **Aceite:** o mesmo seed dá a mesma árvore; silhueta de frente com IoU ≥ 0,7 contra a referência (meta a ajustar quando houver fotos); proporções dentro de ±15% da ficha.
+- **Aceite:**
+  - o mesmo seed dá a mesma árvore;
+  - a folha gerada segue o contorno medido (IoU ≥ 0,9 contra `folha-5939-mascara.png`);
+  - vista de baixo, na mesma direção das IMG_5936/5937, mostra entre 6% e 12% de céu;
+  - tortuosidade comparada a olho com IMG_5934 e IMG_5932, lado a lado;
+  - silhueta de frente com IoU ≥ 0,7 só quando houver a foto da árvore inteira.
 
 ### Fase 2: geometria (N, S)
 
