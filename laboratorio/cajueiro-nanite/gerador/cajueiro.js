@@ -3,7 +3,7 @@
 // posicionador → folhas). Saída: madeira numa malha só + rosetas de folhas de GEOMETRIA (sem alpha), em poucas
 // variações instanciadas por matrizes (como as "assemblies" do Nanite Foliage). Sem three.js: roda em Web Worker.
 // Mesma seed, mesma árvore. Unidades em metros, Y para cima.
-import { Aleatorio, hash, add, sub, mul, madd, dot, cross, len, norm, clamp, smooth, DEG, perpendicular, girar, ListaF, ListaI } from '../../vegetacao/gerador/base.js';
+import { Aleatorio, hash, add, sub, mul, madd, dot, cross, len, norm, clamp, smooth, DEG, perpendicular, girar, ListaF, ListaI } from './base.js';
 
 /** Quadros de transporte paralelo (dupla reflexão), como no motor do laboratório. */
 function quadrosPTF(P) {
