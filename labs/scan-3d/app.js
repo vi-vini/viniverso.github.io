@@ -2,6 +2,8 @@
 // This module never uploads media and does not claim to reconstruct cameras or train splats.
 import { reconstructHull, meshToPly } from "./visual-hull.js";
 
+import { meshToGlb } from "./mesh-glb.js";
+
 const $ = (id) => document.getElementById(id);
 const videoInput = $("video-input"), photoInput = $("photo-input"), video = $("source-video");
 const details = $("source-details"), processStatus = $("process-status");
@@ -338,10 +340,10 @@ $("build-hull").addEventListener("click", async () => {
         message($("hull-status"), `${phase} · ${(fraction * 100).toFixed(0)}%`);
       }, $("keep-openings").checked);
     if (ownToken !== hullToken) return;
-    hullOutput = meshToPly(result);
+    hullOutput = result;
     const elapsed = (performance.now() - begin) / 1000;
     $("export-hull").disabled = false;
-    message($("hull-status"), `${result.metrics.vertices.toLocaleString("pt-BR")} vértices · ${result.metrics.triangles.toLocaleString("pt-BR")} triângulos · ${elapsed.toFixed(2)} s · grade ${result.metrics.grid.join("×")} · ${bytes(hullOutput.size)}. Escala arbitrária.`);
+    message($("hull-status"), `${result.metrics.vertices.toLocaleString("pt-BR")} vértices · ${result.metrics.triangles.toLocaleString("pt-BR")} triângulos · ${elapsed.toFixed(2)} s · grade ${result.metrics.grid.join("×")}. Escala arbitrária.`);
     viewer?.previewHull(result);
   } catch (error) {
     if (ownToken === hullToken) message($("hull-status"), `Visual hull não gerado: ${error.message}`);
@@ -365,10 +367,11 @@ $("cancel-hull").addEventListener("click", () => {
 
 $("export-hull").addEventListener("click", () => {
   if (!hullOutput) return;
-  const url = URL.createObjectURL(hullOutput);
+  const format = $("mesh-format").value;
+  const url = URL.createObjectURL(format === "glb" ? meshToGlb(hullOutput) : meshToPly(hullOutput));
   const link = document.createElement("a");
   link.href = url;
-  link.download = "viniverso-visual-hull-experimental.ply";
+  link.download = `viniverso-visual-hull-experimental.${format}`;
   link.click();
   setTimeout(() => URL.revokeObjectURL(url), 30000);
 });

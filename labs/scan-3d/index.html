@@ -62,7 +62,8 @@
             <div class="row"><button id="build-hull" class="action" disabled>Gerar malha experimental</button><button id="cancel-hull" class="quiet" disabled>Cancelar</button></div>
             <progress id="hull-progress" max="1" value="0" aria-label="Progresso da reconstrução"></progress>
             <div class="details" id="hull-status" aria-live="polite">Selecione um vídeo e extraia pelo menos 8 quadros.</div>
-            <button id="export-hull" class="action secondary-action" disabled>Baixar malha PLY</button>
+            <label>Formato da malha <select id="mesh-format"><option value="ply">PLY</option><option value="glb">GLB</option></select></label>
+            <button id="export-hull" class="action secondary-action" disabled>Baixar malha</button>
             <p class="hull-warning">Escala arbitrária. Concavidades, cavidades e detalhes finos se perdem; não validada para impressão 3D.</p>
             <p class="hint">Treino Brush/WebGPU, estimativa de câmeras livre e exportação de Gaussian Splat ainda exigem outro backend.</p>
             <div class="backend"><b>Gausify Orbit / Brush</b><span>Adaptação WebGPU em investigação</span></div>
