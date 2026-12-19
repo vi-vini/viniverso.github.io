@@ -21,7 +21,18 @@ body.fora #dica{display:none}
 button{font:inherit;cursor:pointer;border:0;border-radius:999px;min-height:44px;padding:0 18px}
 button:focus-visible,input:focus-visible{outline:3px solid #f2c14e;outline-offset:2px}
 #abrir{position:fixed;right:14px;top:12px;width:48px;padding:0;font-size:24px;line-height:1;background:var(--panel);color:var(--pink);z-index:3}
-#barra{position:fixed;left:50%;bottom:14px;transform:translateX(-50%);display:flex;gap:8px;z-index:2}
+#barra{position:fixed;left:50%;bottom:14px;transform:translateX(-50%);display:flex;flex-wrap:wrap;justify-content:center;gap:8px;z-index:2;width:max-content;max-width:calc(100vw - 20px)}
+#pint{position:fixed;left:50%;bottom:10px;transform:translateX(-50%);width:min(560px,calc(100vw - 20px));background:var(--panel);color:var(--pink);border-radius:18px;padding:8px 14px 10px;display:none;z-index:2;backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}
+body.pintando #pint{display:block}
+body.pintando #barra,body.pintando #joy,body.pintando #dica{display:none!important}
+body.pintando header{color:var(--ink);text-shadow:0 1px 8px rgba(255,255,255,.6)}
+#pint .row{margin-top:6px}
+#pint .row button{min-height:40px;padding:0 14px}
+#pint .row button.ferr[aria-pressed=false]{background:transparent;color:var(--pink);box-shadow:inset 0 0 0 1px #8a9282}
+#pint #pronto{background:var(--caju);color:#fff;margin-left:auto}
+#pint .dois{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+#pint label{margin:4px 0 0;font-size:13px}
+#pint p{font-size:12px;margin:6px 0 0;opacity:.8}
 #barra button{background:var(--panel);color:var(--pink);font-weight:600;white-space:nowrap}
 #barra #novo{background:var(--caju);color:#fff}
 body:not(.fora) #enq{display:none}
@@ -62,7 +73,13 @@ aside a{color:#9fe0c2}
 <header><h1>Manguezal</h1><p id="info">gerando…</p><p id="dica"></p></header>
 <button id="abrir" aria-label="Abrir controles" aria-expanded="false">⋯</button>
 <div id="joy" aria-hidden="true"><i></i></div>
-<div id="barra"><button id="modo">Andar no mangue</button><button id="enq">Enquadrar</button><button id="novo">Novo mangue</button></div>
+<div id="barra"><button id="modo">Andar no mangue</button><button id="enq">Enquadrar</button><button id="novo">Novo mangue</button><button id="pintar">Pintar mangue</button></div>
+<div id="pint" role="region" aria-label="Pincel de plantio">
+  <div class="row"><button class="ferr" id="p-pinta" aria-pressed="true">Pintar</button><button class="ferr" id="p-apaga" aria-pressed="false">Apagar</button><button id="p-desfaz" disabled>Desfazer</button><button id="pronto">Pronto</button></div>
+  <div class="dois"><label for="p-tam"><span class="lin"><span>Tamanho</span><output id="o-ptam"></output></span><input type="range" id="p-tam" min="3" max="45" step="1"></label><label for="p-forca"><span class="lin"><span>Força</span><output id="o-pforca"></output></span><input type="range" id="p-forca" min="0.05" max="1" step="0.05"></label></div>
+  <div class="row"><button id="p-limpa">Limpar tudo</button><button id="p-faixa">Voltar à faixa</button><output id="o-parv" style="margin-left:auto"></output></div>
+  <p>Um dedo, ou o mouse, pinta onde o mangue nasce. Dois dedos movem e aproximam a vista; no computador, o botão direito move e a rodinha aproxima. As árvores replantam quando você solta.</p>
+</div>
 <aside id="painel" aria-label="Controles">
   <h2>Semente</h2>
   <div class="row"><input type="number" id="seed" min="1" max="99999" step="1"><button id="sortear">Sortear</button></div>
@@ -96,7 +113,9 @@ aside a{color:#9fe0c2}
   <h2>Bichos</h2>
   <p>Na lama descoberta, caranguejos chama-maré andam de lado, param e se enfiam na toca quando você chega perto ou quando a água sobe. Aratus vermelhos sobem e descem pelas raízes e pelo tronco. Pássaros passam por cima e descem para ciscar na lama seca. Folhas amarelas caem balançando e boiam se caem na água, e de vez em quando um propágulo despenca e se espeta em pé.</p>
   <h2>Detalhe perto de você</h2>
-  <p>A árvore é dividida em blocos de 8 m. Os blocos perto da câmera ganham mais anéis, mais lados e o relevo da casca de verdade na malha. As árvores em volta são de verdade em 3D até uns 80 m e depois viram imagens da própria árvore vistas de 8 ângulos, até sumir na névoa. Nos canais não nasce árvore.</p>
+  <p>A árvore é dividida em blocos de 8 m. Os blocos perto da câmera ganham mais anéis, mais lados e o relevo da casca de verdade na malha. As árvores em volta são de verdade em 3D até uns 30 m (16 m no celular) e depois viram imagens da própria árvore vistas de 8 ângulos. Na mata, elas também nascem dentro dos canais, com as raízes na água.</p>
+  <h2>Pintar o mangue</h2>
+  <p>O botão Pintar mangue mostra a lama de cima. A área verde é onde as árvores nascem, e cada círculo é uma árvore. Pinte para abrir mata nova, apague para abrir clareiras e canais, e use a força baixa para uma mata rala. A pintura fica guardada neste aparelho e vale para qualquer semente; Voltar à faixa traz de volta a faixa de mangue atrás da árvore.</p>
   <h2>Casca e lama</h2>
   <p>A casca é projetada pela posição no mundo, de três lados, então não tem costura entre tronco, galhos e raízes. Ela é cinza-amarronzada, com lenticelas claras (os poros alongados), manchas de líquen, rachas rasas e trechos avermelhados. A lama é silte claro e úmido, com tocas de caranguejo cercadas das bolinhas que eles tiram, trilhas de patinhas, conchinhas, gravetos e poucas folhas caídas. As duas texturas emendam sem costura.</p>
   <h2>Referências</h2>
@@ -1146,10 +1165,44 @@ diffuseColor.a=0.3+0.62*smoothstep(0.0,0.75,fu_);`)
   matBB.customProgramCacheKey=()=>'bb';
   const bb=new THREE.Mesh(gBB,matBB); bb.frustumCulled=false; scene.add(bb);
   let lugares=[], ultViz=new THREE.Vector3(1e9,0,0), quadroViz=0;
+  // pintura de onde nascem as árvores: grade de 256×256 sobre ±200 m (1,6 m por casa), valor de 0 a 1.
+  // Sem pintura salva, ela começa igual à faixa de mangue; cada pincelada replanta os vizinhos.
+  const NPT=256, PRT=200, pintDados=new Uint8Array(NPT*NPT), pintBorr=new Float32Array(NPT*NPT);
+  const tPint=new THREE.DataTexture(pintDados,NPT,NPT,THREE.RedFormat); tPint.magFilter=tPint.minFilter=THREE.LinearFilter; tPint.generateMipmaps=false;
+  let pintCustom=false, ultPlantio=null;
+  const amostra=(A,x,z,esc)=>{const u=(x/(2*PRT)+0.5)*NPT-0.5, v=(z/(2*PRT)+0.5)*NPT-0.5; if(u<0||v<0||u>=NPT-1||v>=NPT-1) return 0;
+    const i=Math.floor(u),j=Math.floor(v),fu=u-i,fv=v-j,k=j*NPT+i; return ((A[k]*(1-fu)+A[k+1]*fu)*(1-fv)+(A[k+NPT]*(1-fu)+A[k+NPT+1]*fu)*fv)*esc};
+  const pintEm=(x,z)=>amostra(pintDados,x,z,1/255), borrEm=(x,z)=>amostra(pintBorr,x,z,1);
+  // versão borrada (uns 9 m) da pintura: diz o quanto um ponto está para dentro da mata, para as árvores do miolo crescerem mais
+  function borra(){const T=new Float32Array(NPT*NPT), r=6;
+    for(let j=0;j<NPT;j++){let s=0;for(let i=-r;i<=r;i++)s+=pintDados[j*NPT+Math.max(0,Math.min(NPT-1,i))];for(let i=0;i<NPT;i++){T[j*NPT+i]=s/(2*r+1)/255;s+=pintDados[j*NPT+Math.min(NPT-1,i+r+1)]-pintDados[j*NPT+Math.max(0,i-r)]}}
+    for(let i=0;i<NPT;i++){let s=0;for(let j=-r;j<=r;j++)s+=T[Math.max(0,Math.min(NPT-1,j))*NPT+i];for(let j=0;j<NPT;j++){pintBorr[j*NPT+i]=s/(2*r+1);s+=T[Math.min(NPT-1,j+r+1)*NPT+i]-T[Math.max(0,j-r)*NPT+i]}}}
+  // camada que aparece só no modo de pintura: a área pintada em verde, o círculo do pincel e a borda de onde dá para pintar
+  const matPint=new THREE.ShaderMaterial({transparent:true,depthTest:false,depthWrite:false,
+    uniforms:{uPint:{value:tPint},uPR:{value:PRT},uCur:{value:new THREE.Vector4(0,0,10,0)},uApaga:{value:0},uLarg:{value:0.5},uHero:U.raio},
+    vertexShader:'varying vec2 vW;void main(){vec4 w=modelMatrix*vec4(position,1.0);vW=w.xz;gl_Position=projectionMatrix*viewMatrix*w;}',
+    fragmentShader:'uniform float uHero;uniform sampler2D uPint;uniform float uPR;uniform vec4 uCur;uniform float uApaga;uniform float uLarg;varying vec2 vW;void main(){'
+      +'float p=texture2D(uPint,vW/(2.0*uPR)+0.5).r;vec4 c=vec4(0.16,0.72,0.36,0.5*smoothstep(0.02,0.7,p));'
+      +'float d=distance(vW,uCur.xy);float rg=uCur.w*(1.0-smoothstep(uLarg*0.5,uLarg*1.5,abs(d-uCur.z)));vec3 rc=uApaga>0.5?vec3(1.0,0.42,0.36):vec3(1.0);'
+      +'c.rgb=mix(c.rgb,rc,rg);c.a=max(c.a,rg*0.95);'
+      +'vec2 e=abs(vW)-vec2(uPR);float bd=1.0-smoothstep(0.0,uLarg*1.2,abs(max(e.x,e.y)));c=mix(c,vec4(1.0,1.0,1.0,0.7),bd*(1.0-rg));'
+      +'float hr=1.0-smoothstep(uLarg*0.6,uLarg*1.8,abs(length(vW)-uHero-1.0));c=mix(c,vec4(0.98,0.76,0.25,0.95),hr);'
+      +'gl_FragColor=c;}'});
+  const gPint=new THREE.PlaneGeometry(2*PRT+20,2*PRT+20,1,1); gPint.rotateX(-Math.PI/2);
+  const pintMesh=new THREE.Mesh(gPint,matPint); pintMesh.renderOrder=20; pintMesh.frustumCulled=false; pintMesh.visible=false; scene.add(pintMesh);
+  // cada árvore plantada vira um círculo do tamanho da copa, por cima de tudo
+  const matPts=new THREE.ShaderMaterial({transparent:true,depthTest:false,depthWrite:false,uniforms:{uEsc:{value:500}},
+    vertexShader:'attribute float aTam;varying float vT;uniform float uEsc;void main(){vec4 mv=modelViewMatrix*vec4(position,1.0);gl_Position=projectionMatrix*mv;gl_PointSize=max(3.0,aTam*uEsc/-mv.z);vT=aTam;}',
+    fragmentShader:'void main(){vec2 q=gl_PointCoord*2.0-1.0;float r=length(q);if(r>1.0)discard;vec3 c=mix(vec3(0.07,0.3,0.12),vec3(0.22,0.52,0.24),smoothstep(0.0,0.9,r));gl_FragColor=vec4(c,0.85*(1.0-smoothstep(0.85,1.0,r)));}'});
+  const gPts=new THREE.BufferGeometry(); gPts.setAttribute('position',new THREE.BufferAttribute(new Float32Array(3),3)); gPts.setAttribute('aTam',new THREE.BufferAttribute(new Float32Array(1),1));
+  const pontos=new THREE.Points(gPts,matPts); pontos.renderOrder=21; pontos.frustumCulled=false; pontos.visible=false; scene.add(pontos);
+  function poePontos(){const n=lugares.length, P_=new Float32Array(n*3), T=new Float32Array(n);
+    lugares.forEach((L,i)=>{P_.set([L.x,0,L.z],i*3);T[i]=variantes[L.v].R*L.s*1.6});
+    gPts.setAttribute('position',new THREE.BufferAttribute(P_,3)); gPts.setAttribute('aTam',new THREE.BufferAttribute(T,1)); gPts.setDrawRange(0,n)}
   const NM=MOB?512:1024, RM=MOB?700:1150, mascDados=new Uint8Array(NM*NM*4);
   const tMasc=new THREE.DataTexture(mascDados,NM,NM,THREE.RGBAFormat); tMasc.magFilter=tMasc.minFilter=THREE.LinearFilter; tMasc.generateMipmaps=false;
   U.masc={value:tMasc}; U.rm={value:RM};
-  const SN=MOB?1024:2048, SR=MOB?150:200, sombDados=new Uint8Array(SN*SN);
+  const SN=MOB?1024:2048, SR=200, sombDados=new Uint8Array(SN*SN);
   const tSomb=new THREE.DataTexture(sombDados,SN,SN,THREE.RedFormat); tSomb.magFilter=THREE.LinearFilter; tSomb.minFilter=THREE.LinearMipmapLinearFilter; tSomb.generateMipmaps=true;
   U.somb={value:tSomb}; U.sr={value:SR};
   // a sombra de cada vizinho é carimbada na lama, girada e escalada como a árvore, e empurrada para o lado oposto
@@ -1189,14 +1242,17 @@ diffuseColor.a=0.3+0.62*smoothstep(0.0,0.75,fu_);`)
       const ponta=MEIA+16*Math.sin(u*0.05+f1);
       if(u>frente||u<fundo||Math.abs(w)>ponta) return 0;
       return Math.min(1,(frente-u)/2.5+0.35)*Math.min(1,(ponta-Math.abs(w))/22)*Math.min(1,(u-fundo)/10+0.3)};
+    ultPlantio=[P,ext,fr];
+    if(!pintCustom) for(let j=0;j<NPT;j++)for(let i=0;i<NPT;i++) pintDados[j*NPT+i]=Math.round(255*naFaixa(((i+0.5)/NPT-0.5)*2*PRT,((j+0.5)/NPT-0.5)*2*PRT));
+    tPint.needsUpdate=true; borra();
     const campo=(x,z)=>0.5+0.32*Math.sin(x*0.011+f1)*Math.sin(z*0.013+f2)+0.18*Math.sin((x-z)*0.031+f2)*Math.sin((x+z)*0.027+f1);
     lugares=[];
     const poe=(x,z,v,s,rot,ag)=>{const r=Math.hypot(x,z); if(r>RMAX||r<Math.max(5.5,ext*0.62)) return; if(!ag&&terra(x,z)<-0.55) return; lugares.push({x,z,y:terra(x,z),v,s,rot})};
     for(let gx=-RMAX;gx<RMAX;gx+=C)for(let gz=-RMAX;gz<RMAX;gz+=C){
       const x=gx+R()*C*0.9, z=gz+R()*C*0.9, c=campo(x,z), sorte=R(), v=Math.floor(R()*variantes.length), rot=R()*Math.PI*2;
-      if(Math.abs(gx)>MEIA+FUN+30||Math.abs(gz)>MEIA+FUN+30) continue;
-      const k=naFaixa(x,z); if(!k||sorte>k*(0.9+0.1*c)) continue;
-      const dentro=Math.min(1,Math.max(0,-(x*cf+z*sf))/18);
+      if(Math.abs(gx)>PRT||Math.abs(gz)>PRT) continue;
+      const k=pintEm(x,z); if(!k||sorte>k*(0.9+0.1*c)) continue;
+      const dentro=Math.min(1,Math.max(0,(borrEm(x,z)-0.45)*2.2));
       poe(x,z,v,(0.72+R()*0.38)*(0.8+0.5*dentro)*(0.9+0.2*c),rot,true);
     }
     const n=lugares.length, aPos=new Float32Array(n*3), aDim=new Float32Array(n*2), aRot=new Float32Array(n), aVar=new Float32Array(n);
@@ -1204,7 +1260,7 @@ diffuseColor.a=0.3+0.62*smoothstep(0.0,0.75,fu_);`)
     gBB.setAttribute('aPos',new THREE.InstancedBufferAttribute(aPos,3)); gBB.setAttribute('aDim',new THREE.InstancedBufferAttribute(aDim,2));
     gBB.setAttribute('aRot',new THREE.InstancedBufferAttribute(aRot,1)); gBB.setAttribute('aVar',new THREE.InstancedBufferAttribute(aVar,1));
     gBB.instanceCount=n; ultViz.set(1e9,0,0);
-    pintaMasc(ext); pintaSombra();
+    pintaMasc(ext); pintaSombra(); poePontos();
   }
   const mq=new THREE.Matrix4(), qq=new THREE.Quaternion(), vs=new THREE.Vector3(), vp=new THREE.Vector3(), Y=new THREE.Vector3(0,1,0);
   function atualizaViz(cam,alvo){
@@ -1725,6 +1781,21 @@ gl_Position=projectionMatrix*viewMatrix*vec4(w,1.0);}`,
   };
 
   mundo.chaoY=(x,z)=>terra(x,z);
+  mundo.pintura={N:NPT,R:PRT,dados:pintDados,get custom(){return pintCustom},set custom(v){pintCustom=!!v},
+    mostrar(on){pintMesh.visible=pontos.visible=on;bb.visible=!on;for(const V of viz){V.t.visible=V.f.visible=!on}},
+    cursor(x,z,r,on,apaga,larg){matPint.uniforms.uCur.value.set(x,z,r,on?1:0);matPint.uniforms.uApaga.value=apaga?1:0;matPint.uniforms.uLarg.value=larg},
+    escala(e){matPts.uniforms.uEsc.value=e},
+    // uma batida do pincel: macia nas bordas; pintar soma até encher, apagar tira até zerar
+    pincel(x,z,r,forca,apaga){const cx=(x/(2*PRT)+0.5)*NPT-0.5, cz=(z/(2*PRT)+0.5)*NPT-0.5, rr=Math.max(0.6,r/(2*PRT)*NPT);
+      for(let j=Math.max(0,Math.floor(cz-rr));j<=Math.min(NPT-1,Math.ceil(cz+rr));j++)for(let i=Math.max(0,Math.floor(cx-rr));i<=Math.min(NPT-1,Math.ceil(cx+rr));i++){
+        const d=Math.hypot(i-cx,j-cz)/rr; if(d>=1) continue; let f=1-d*d; f*=f*forca; const o=j*NPT+i, v=pintDados[o]/255;
+        pintDados[o]=Math.round(255*(apaga?v*(1-f):v+(1-v)*f))}
+      pintCustom=true; tPint.needsUpdate=true},
+    atualizar(){tPint.needsUpdate=true},
+    limpar(){pintDados.fill(0);pintCustom=true;tPint.needsUpdate=true},
+    padrao(){pintCustom=false;return mundo.pintura.replantar()},
+    replantar(){if(ultPlantio){plantar(...ultPlantio);if(mundo.est)mundo.est.nViz=lugares.length}return lugares.length},
+    get arvores(){return lugares.length}};
   mundo.agua=agua;
   // sombra: cobre a árvore toda (de fora) ou uma área em volta de quem anda (de dentro)
   mundo.sombra=(centro,raio)=>{
@@ -2260,8 +2331,75 @@ mundo.aoSom=(tipo,p,forca,extra)=>{
 let tSalvaH=0, tAplH=0;
 
 addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);if(modo==='fora'&&!mexeu)enquadrar()});
+// pintura de onde nasce o mangue: guardada neste aparelho, vale para qualquer semente
+const CHAVE_P='manguezal-pintura-v1', PIN=mundo.pintura;
+const b64de=u=>{let s='';for(let i=0;i<u.length;i+=8192)s+=String.fromCharCode.apply(null,u.subarray(i,i+8192));return btoa(s)};
+try{const j=JSON.parse(localStorage.getItem(CHAVE_P)||'null'); if(j&&j.n===PIN.N){const s=atob(j.d); if(s.length===PIN.dados.length){for(let i=0;i<s.length;i++)PIN.dados[i]=s.charCodeAt(i); PIN.custom=true; PIN.atualizar()}}}catch(e){}
+const salvaPintura=()=>{try{if(PIN.custom)localStorage.setItem(CHAVE_P,JSON.stringify({n:PIN.N,d:b64de(PIN.dados)}));else localStorage.removeItem(CHAVE_P)}catch(e){}};
 construir(true);
 setModo('fora');
+const PB={tam:12,forca:0.5,apaga:false}, desf=[]; let antesP=null, pinc=null; const toques=new Set(), ray=new THREE.Raycaster(), ndc=new THREE.Vector2();
+const BOT0={m:{...controls.mouseButtons},t:{...controls.touches},sp:controls.screenSpacePanning,mn:controls.minDistance,mx:controls.maxDistance};
+const contaArv=()=>{$('#o-parv').textContent=`${PIN.arvores} árvores`};
+const escPts=()=>PIN.escala(renderer.domElement.height/(2*Math.tan(camera.fov*Math.PI/360)));
+function entraPintura(){
+  if(modo==='pintar'||!est) return;
+  antesP={modo,pos:camera.position.clone(),alvo:controls.target.clone(),mexeu,rot:camera.rotation.clone()};
+  modo='pintar'; document.body.classList.remove('fora'); document.body.classList.add('pintando');
+  if($('#painel').classList.contains('on')) $('#abrir').click();
+  camera.fov=40; camera.updateProjectionMatrix(); escPts();
+  const h=Math.min(PIN.R*0.95,170)/Math.tan(20*Math.PI/180);
+  controls.target.set(0,0,0); camera.position.set(0,h,h*0.02); camera.lookAt(0,0,0);
+  Object.assign(controls,{enabled:true,enableRotate:false,screenSpacePanning:true,minDistance:15,maxDistance:900});
+  controls.mouseButtons={LEFT:null,MIDDLE:THREE.MOUSE.DOLLY,RIGHT:THREE.MOUSE.PAN}; controls.touches={ONE:null,TWO:THREE.TOUCH.DOLLY_PAN}; controls.update();
+  mundo.nevoa(5000,12000); PIN.mostrar(true); contaArv();
+}
+function saiPintura(){
+  if(modo!=='pintar') return;
+  document.body.classList.remove('pintando'); PIN.mostrar(false); PIN.cursor(0,0,1,false,false,1);
+  Object.assign(controls,{enableRotate:true,screenSpacePanning:BOT0.sp,minDistance:BOT0.mn,maxDistance:BOT0.mx}); controls.mouseButtons={...BOT0.m}; controls.touches={...BOT0.t};
+  const a=antesP; antesP=null; modo=a.modo; setModo(a.modo);
+  // volta exatamente para a vista de antes
+  if(a.modo==='fora'&&a.mexeu){camera.position.copy(a.pos);controls.target.copy(a.alvo);mexeu=true;controls.update()}
+}
+const pontoChao=e=>{const r=cv.getBoundingClientRect(); ndc.set((e.clientX-r.left)/r.width*2-1,-(e.clientY-r.top)/r.height*2+1); ray.setFromCamera(ndc,camera);
+  const o=ray.ray.origin, d=ray.ray.direction; if(d.y>-1e-4) return null; let y=0, x=0, z=0;
+  for(let i=0;i<4;i++){const t=(y-o.y)/d.y; x=o.x+d.x*t; z=o.z+d.z*t; y=Math.max(mundo.chaoY(x,z),mundo.U.nivel.value)}
+  return {x,z}};
+const largura=()=>Math.max(0.25,camera.position.distanceTo(controls.target)*0.0035);
+const batida=(x,z)=>PIN.pincel(x,z,PB.tam,PB.forca*0.6,PB.apaga);
+let tRepl=0;
+const fimPincelada=()=>{clearTimeout(tRepl); tRepl=setTimeout(()=>{PIN.replantar();contaArv();salvaPintura()},30)};
+cv.addEventListener('pointerdown',e=>{
+  if(modo!=='pintar') return; toques.add(e.pointerId);
+  if(toques.size>1){ if(pinc){const s=desf.pop(); if(s){PIN.dados.set(s);PIN.atualizar()} pinc=null; $('#p-desfaz').disabled=!desf.length} return }
+  if(e.pointerType==='mouse'&&e.button!==0) return;
+  const p=pontoChao(e); if(!p) return;
+  desf.push(PIN.dados.slice()); if(desf.length>25) desf.shift(); $('#p-desfaz').disabled=false;
+  pinc={id:e.pointerId,x:p.x,z:p.z}; batida(p.x,p.z); PIN.cursor(p.x,p.z,PB.tam,true,PB.apaga,largura());
+});
+cv.addEventListener('pointermove',e=>{
+  if(modo!=='pintar') return; const p=pontoChao(e); if(!p) return;
+  if(!pinc&&e.pointerType!=='mouse') return;
+  PIN.cursor(p.x,p.z,PB.tam,true,PB.apaga,largura());
+  if(!pinc||e.pointerId!==pinc.id) return;
+  const d=Math.hypot(p.x-pinc.x,p.z-pinc.z), passo=Math.max(0.5,PB.tam*0.25), n=Math.floor(d/passo);
+  for(let i=1;i<=n;i++){const k=i*passo/d; batida(pinc.x+(p.x-pinc.x)*k,pinc.z+(p.z-pinc.z)*k)}
+  if(n){const k=n*passo/d; pinc.x+=(p.x-pinc.x)*k; pinc.z+=(p.z-pinc.z)*k}
+});
+const soltaP=e=>{toques.delete(e.pointerId); if(pinc&&e.pointerId===pinc.id){pinc=null;fimPincelada()} if(e.pointerType!=='mouse'&&modo==='pintar') PIN.cursor(0,0,1,false,false,1)};
+cv.addEventListener('pointerup',soltaP); cv.addEventListener('pointercancel',soltaP);
+cv.addEventListener('pointerleave',e=>{if(e.pointerType==='mouse'&&!pinc&&modo==='pintar')PIN.cursor(0,0,1,false,false,1)});
+const ferr=ap=>{PB.apaga=ap;$('#p-pinta').setAttribute('aria-pressed',!ap);$('#p-apaga').setAttribute('aria-pressed',ap)};
+$('#p-pinta').onclick=()=>ferr(false); $('#p-apaga').onclick=()=>ferr(true);
+$('#p-tam').value=PB.tam; $('#o-ptam').textContent=PB.tam+' m'; $('#p-tam').oninput=e=>{PB.tam=+e.target.value;$('#o-ptam').textContent=PB.tam+' m'};
+$('#p-forca').value=PB.forca; $('#o-pforca').textContent=Math.round(PB.forca*100)+'%'; $('#p-forca').oninput=e=>{PB.forca=+e.target.value;$('#o-pforca').textContent=Math.round(PB.forca*100)+'%'};
+$('#p-desfaz').onclick=()=>{const s=desf.pop(); if(!s) return; PIN.dados.set(s); PIN.custom=true; PIN.atualizar(); $('#p-desfaz').disabled=!desf.length; fimPincelada()};
+$('#p-limpa').onclick=()=>{desf.push(PIN.dados.slice()); $('#p-desfaz').disabled=false; PIN.limpar(); fimPincelada()};
+$('#p-faixa').onclick=()=>{desf.push(PIN.dados.slice()); $('#p-desfaz').disabled=false; PIN.padrao(); contaArv(); salvaPintura()};
+$('#pintar').onclick=entraPintura; $('#pronto').onclick=saiPintura;
+addEventListener('keydown',e=>{if(modo!=='pintar')return; if(e.key==='Escape')saiPintura(); if((e.ctrlKey||e.metaKey)&&e.key==='z'){e.preventDefault();$('#p-desfaz').click()}});
+addEventListener('resize',()=>{if(modo==='pintar')escPts()});
 let antes=performance.now(), quadro=0, nq=0, tq=0, baixou=false;
 const fw=new THREE.Vector3(), rt=new THREE.Vector3();
 const TESTE=/[?&]teste/.test(location.search);
@@ -2298,7 +2436,7 @@ function quadroApp(agora){
 if(!TESTE) renderer.setAnimationLoop(()=>quadroApp(performance.now()));
 else { // ganchos para os testes automáticos: o laço anda quadro a quadro e a imagem sai do próprio canvas
   let tt=performance.now();
-  window.__mg={mundo,camera,controls,renderer,eu,P,get est(){return est},get modo(){return modo},setModo,construir,enquadrar,poeMare,clima:o=>{if(o.tipo)CLM.tipo=o.tipo;if(o.hora!=null)CLM.hora=o.hora;mundo.clima({tipo:CLM.tipo,hora:CLM.hora,ja:true})},
+  window.__mg={entraPintura,saiPintura,PB,mundo,camera,controls,renderer,eu,P,get est(){return est},get modo(){return modo},setModo,construir,enquadrar,poeMare,clima:o=>{if(o.tipo)CLM.tipo=o.tipo;if(o.hora!=null)CLM.hora=o.hora;mundo.clima({tipo:CLM.tipo,hora:CLM.hora,ja:true})},
     passo:(n,dt)=>{for(let i=0;i<(n||1);i++){tt+=(dt||1/30)*1000;quadroApp(tt)}},
     png:(q)=>{renderer.render(scene,camera);return renderer.domElement.toDataURL('image/jpeg',q||0.9)}};
 }
