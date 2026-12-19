@@ -1055,7 +1055,7 @@ diffuseColor.a=0.3+0.62*smoothstep(0.0,0.75,fu_);`)
  float h0_=vn(q_)+0.5*vn(q2_), hx_=vn(q_+vec2(e_,0.0))+0.5*vn(q2_+vec2(e_,0.0)), hz_=vn(q_+vec2(0.0,e_))+0.5*vn(q2_+vec2(0.0,e_));
  vec3 nw_=normalize(vec3(-(hx_-h0_)/e_*0.06,1.0,-(hz_-h0_)/e_*0.06));
  normal=normalize((viewMatrix*vec4(nw_,0.0)).xyz);}`)
-      .replace('#include <opaque_fragment>',`{float fr_=pow(1.0-max(dot(normal,normalize(vViewPosition)),0.0),5.0)*0.6+0.03;
+      .replace('#include <opaque_fragment>',`{float fr_=pow(1.0-max(dot(normal,normalize(vViewPosition)),0.0),5.0)*0.42+0.03;
  vec3 ceu_=mix(uCeuH,uCeuT,0.3); outgoingLight=mix(outgoingLight,ceu_,fr_); diffuseColor.a=max(diffuseColor.a,fr_*0.92);}
 #include <opaque_fragment>`);
     if(!sh.fragmentShader.includes('fu_')||!sh.fragmentShader.includes('nw_')||!sh.fragmentShader.includes('fr_')) console.warn('água: trechos do shader mudaram');
