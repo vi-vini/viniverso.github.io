@@ -48,3 +48,7 @@ Chromium headless, SwiftShader, viewport 1280×800, mesmo vídeo E3, 16 quadros,
 ### Exportação GLB no navegador
 
 Com 16 quadros do vídeo E3, limiar 22 e preenchimento padrão, o navegador gerou 10.398 vértices e 20.980 triângulos. A reconstrução levou 0,42 s em Chromium com SwiftShader. O GLB baixado pela página tinha 377.260 bytes. Reabrir esse arquivo no próprio visor restituiu 20.980 triângulos. Comparamos os dados binários das posições e dos índices com o PLY do mesmo experimento e ambos coincidiram integralmente. A malha usa escala arbitrária e não inclui textura fotográfica.
+
+### Projeção de cores no GLB
+
+Na mesma escultura E3, 16 quadros, limiar 22 e silhuetas preenchidas, a opção de cor gravou COLOR_0 em RGB linear para 10.398 vértices. As posições e os índices coincidiram byte a byte com o GLB neutro anterior. O tamanho passou de 377.260 a 502.180 bytes. Chromium/SwiftShader reabriu os 20.980 triângulos sem erros JS. A aproximação ortográfica usa profundidade por pixel amostrada nos vértices. Reflexos, sombra e desvios do eixo da mesa afetam a aparência. A saída PLY continua geométrica. A amostra GLB colorida deriva de Sculpture 1 (2002), Rudolf Khachatryan / rudolfart.com, sob CC BY-SA 4.0, com atribuição e fonte no visor.

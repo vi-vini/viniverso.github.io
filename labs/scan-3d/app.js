@@ -338,7 +338,7 @@ $("build-hull").addEventListener("click", async () => {
       (fraction, phase) => {
         $("hull-progress").value = fraction;
         message($("hull-status"), `${phase} · ${(fraction * 100).toFixed(0)}%`);
-      }, $("keep-openings").checked);
+      }, $("keep-openings").checked, $("capture-color").checked);
     if (ownToken !== hullToken) return;
     hullOutput = result;
     const elapsed = (performance.now() - begin) / 1000;
@@ -458,13 +458,14 @@ async function initViewer() {
   }
   viewer = {
     fit: () => current && fit(current),
-    previewHull: ({ positions, indices }) => {
+    previewHull: ({ positions, indices, colors }) => {
       const geometry = new THREE.BufferGeometry();
       geometry.setAttribute("position", new THREE.BufferAttribute(positions, 3));
+      if (colors) geometry.setAttribute("color", new THREE.BufferAttribute(colors, 3));
       geometry.setIndex(new THREE.BufferAttribute(indices, 1));
       geometry.computeVertexNormals();
       const object = new THREE.Mesh(geometry, new THREE.MeshStandardMaterial({
-        color: 0xc6a17c, roughness: .9, metalness: .05, side: THREE.DoubleSide,
+        vertexColors: !!colors, color: colors ? 0xffffff : 0xc6a17c, roughness: .9, metalness: .05, side: THREE.DoubleSide,
       }));
       fit(object);
       disposeCurrent();
@@ -538,13 +539,15 @@ async function initViewer() {
     await openModel(input.files?.[0]);
     input.value = "";
   });
-  $("open-sample").addEventListener("click", async () => {
+  async function loadSample(path) {
     try {
-      const response = await fetch("./sample/sculpture.glb");
+      const response = await fetch(path);
       if (!response.ok) throw new Error("Amostra indisponível");
       await openModel(new File([await response.blob()], "Sculpture 1.glb"));
     } catch (error) { message(status, error.message); }
-  });
+  }
+  $("open-sample").addEventListener("click", () => loadSample("./sample/sculpture.glb"));
+  $("open-color-sample").addEventListener("click", () => loadSample("./sample/sculpture-vertex-color.glb"));
   $("wireframe").addEventListener("change", (event) => {
     current?.traverse((item) => {
       if (!item.isMesh) return;

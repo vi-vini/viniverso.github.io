@@ -1,3 +1,4 @@
+import { projectColors } from "./vertex-colors.js";
 // Orthographic silhouette intersection for a fixed camera / one turntable revolution.
 // Experimental geometry only: no SfM, metric calibration, texture or Gaussian training.
 
@@ -56,7 +57,7 @@ function objectSilhouette(rgba, width, height, threshold, keepOpenings) {
   return { mask, box: { xmin, xmax, ymin, ymax } };
 }
 
-async function segmentFrame(blob, threshold, keepOpenings) {
+async function segmentFrame(blob, threshold, keepOpenings, captureColor) {
   const image = await createImageBitmap(blob);
   try {
     const width = Math.min(160, image.width), height = Math.round(image.height * width / image.width);
@@ -65,19 +66,19 @@ async function segmentFrame(blob, threshold, keepOpenings) {
     const context = canvas.getContext("2d", { willReadFrequently: true });
     context.drawImage(image, 0, 0, width, height);
     const { data } = context.getImageData(0, 0, width, height);
-    return { ...objectSilhouette(data, width, height, threshold, keepOpenings), width, height };
+    return { ...objectSilhouette(data, width, height, threshold, keepOpenings), width, height, data: captureColor ? data : null };
   } finally { image.close(); }
 }
 
 const pause = () => new Promise((resolve) => setTimeout(resolve, 0));
 const mid = (values) => values.sort((a, b) => a - b)[Math.floor(values.length / 2)];
 
-export async function reconstructHull(frames, duration, threshold, check, progress, keepOpenings = false) {
+export async function reconstructHull(frames, duration, threshold, check, progress, keepOpenings = false, captureColor = false) {
   if (frames.length < 8 || !Number.isFinite(duration) || duration <= 0) throw new Error("São necessários 8 quadros e a duração da volta");
   const masks = [];
   for (let i = 0; i < frames.length; i++) {
     check();
-    masks.push(await segmentFrame(frames[i].blob, threshold, keepOpenings));
+    masks.push(await segmentFrame(frames[i].blob, threshold, keepOpenings, captureColor));
     progress(.05 + .25 * (i + 1) / frames.length, `Segmentando ${i + 1}/${frames.length}`);
     await pause();
   }
@@ -117,8 +118,14 @@ export async function reconstructHull(frames, duration, threshold, check, progre
   check();
   if (occupiedCount < 100) throw new Error("Volume vazio: confira volta completa, eixo e limiar");
   const { positions, indices } = meshVoxels(occupied, radius);
+  let colors;
+  if (captureColor) {
+    progress(.9, "Projetando cores");
+    const angles = frames.map(frame => 2 * Math.PI * frame.time / duration);
+    colors = await projectColors(positions, masks, angles, { cx, bottom, ppu }, check);
+  }
   progress(1, "Malha gerada");
-  return { positions, indices, metrics: { masks: masks.length, grid: [NX, NY, NZ],
+  return { positions, indices, colors, metrics: { masks: masks.length, grid: [NX, NY, NZ],
     occupied_voxels: occupiedCount, vertices: positions.length / 3, triangles: indices.length / 3,
     units: "arbitrary", method: "orthographic_turntable_visual_hull" } };
 }

@@ -58,6 +58,7 @@
             <p class="hint">Visual hull local: cruza as silhuetas de um objeto girando uma volta completa diante de uma câmera fixa. Método aproximado, separado de SfM e 3DGS.</p>
             <label class="hull-confirm"><input type="checkbox" id="turntable-confirm"> Confirmo câmera fixa, fundo escuro e uma volta completa do objeto.</label>
             <label class="hull-confirm"><input type="checkbox" id="keep-openings"> Preservar aberturas visíveis. Sombras muito escuras também podem abrir furos.</label>
+            <label class="hull-confirm"><input type="checkbox" id="capture-color"> Usar cores do vídeo no visor e no GLB (por vértice)</label>
             <label class="threshold-label">Limiar do fundo escuro <output id="threshold-value">22</output><input type="range" id="threshold" min="8" max="64" value="22"></label>
             <div class="row"><button id="build-hull" class="action" disabled>Gerar malha experimental</button><button id="cancel-hull" class="quiet" disabled>Cancelar</button></div>
             <progress id="hull-progress" max="1" value="0" aria-label="Progresso da reconstrução"></progress>
@@ -74,7 +75,7 @@
           <div class="viewer-head"><div><span class="step">03</span><h2>Visualização</h2></div><span class="pill ok">ATIVO</span></div>
           <div class="viewer-toolbar">
             <label class="file-control compact">Abrir PLY / GLB <input id="model-input" type="file" accept=".ply,.glb,model/gltf-binary,application/octet-stream"></label>
-            <button id="open-sample" class="quiet">Explorar escultura de exemplo</button><button id="reset-view" class="quiet">Enquadrar</button>
+            <button id="open-sample" class="quiet">Explorar escultura de exemplo</button><button id="open-color-sample" class="quiet">Ver reconstrução com cores do vídeo</button><button id="reset-view" class="quiet">Enquadrar</button>
             <label class="check"><input type="checkbox" id="wireframe"> Wireframe</label>
           </div>
           <div id="canvas-wrap" class="canvas-wrap"><canvas id="viewport" aria-label="Visualizador 3D orbital"></canvas><div id="empty-view" class="empty-view"><span class="view-mark">✳</span><b>Seu scan aparece aqui</b><small>Abra um PLY ou GLB para navegar pelo resultado.</small></div></div>
