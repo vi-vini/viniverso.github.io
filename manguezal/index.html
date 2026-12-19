@@ -921,7 +921,7 @@ float pesoB(vec2 w){return smoothstep(0.38,0.62,vn(w*0.12)*0.7+vn(w*0.37)*0.3);}
 vec3 rotN(vec3 n){const float c=0.6967,s=0.7174;return vec3(mat2(c,-s,s,c)*n.xy,n.z);}
 `;
   const uGrow={value:1e9};
-  const U={nivel:{value:-0.35},mareAlta:{value:1.0},ceuTopo:{value:new THREE.Color('#8fc0e0')},ceuHor:{value:new THREE.Color('#dfeee9')},tempo:{value:0},vento:{value:1},perto:{value:new THREE.Vector3(0,0,0)},ext:{value:60},fade:{value:new THREE.Vector2(MOB?26:42,MOB?34:54)},solK:{value:1},fora:{value:new THREE.Vector4(0,0,0,0)},raio:{value:60},molhado:{value:0}};
+  const U={nivel:{value:-0.35},mareAlta:{value:1.0},ceuTopo:{value:new THREE.Color('#8fc0e0')},ceuHor:{value:new THREE.Color('#dfeee9')},tempo:{value:0},vento:{value:1},perto:{value:new THREE.Vector3(0,0,0)},ext:{value:60},fade:{value:new THREE.Vector2(MOB?16:28,MOB?22:38)},solK:{value:1},fora:{value:new THREE.Vector4(0,0,0,0)},raio:{value:60},molhado:{value:0}};
   const DITHER='fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(0.06711056,0.00583715))))';
   const CORREDOR=`if(uFora.w>0.5){vec3 dA=uFora.xyz-cameraPosition;float L=length(dA);dA/=L;vec3 rl=cI-cameraPosition;float tt=dot(rl,dA);float lat=length(rl-dA*tt);if(tt>-4.0&&tt<L-uRaio*0.5&&lat<uRaio*1.15+6.0)vFade=0.0;if(distance(cI.xz,uFora.xz)<uRaio+6.0)vFade=0.0;}`;
   // o: inst (instâncias), tile (atlas de folhas), vento, viz (cajueiros vizinhos: some com a distância), terraLocal (pé acompanha o terreno)
@@ -1078,7 +1078,7 @@ diffuseColor.a=0.3+0.62*smoothstep(0.0,0.75,fu_);`)
     {seed:37,height:6,tInc:0.15,susp:0.15,rN:0.5,rEsp:0.45,gAng:0.7,aPend:0.35},
     {seed:53,height:9,tInc:0.45,susp:0.5,rN:0.85,rEsp:0.7,gGrand:0.7,aDens:0.3}];
   const BASEV={mat:0.9,saude:0.9,thick:1,tCurv:0.5,gMed:0.45,gPeq:0.65,gAng:0.55,gComp:1,poda:0.1,seco:0.25,rLarg:0.8,rAng:0.5,rCurv:0.5,rTrop:0.35,rRam:0.45,mare:0.6,
-    aComp:0.7,aEsp:0.6,aDens:0.22,aPend:0.08,emar:0.2,maxFill:16,leaves:MOB?14:18,leafScale:1.15,amar:0.08,defol:0.1,prop:0,plant:0,budget:MOB?420:650,maxRaiz:MOB?70:110,depthMax:4,kink:0.45,cel:10};
+    aComp:0.7,aEsp:0.6,aDens:0.22,aPend:0.08,emar:0.2,maxFill:16,leaves:MOB?14:18,leafScale:1.15,amar:0.08,defol:0.1,prop:0,plant:0,budget:MOB?320:480,maxRaiz:MOB?55:85,depthMax:4,kink:0.45,cel:10};
   const variantes=VARS.map(p=>{
     const P={...BASEV,...p}, G=gerar(P), pecas=particionar(G.tubes,1000).flatMap(C=>C.pecas);
     const gT=malhaTubos(pecas,false,null,()=>0); gT.attributes.aT.array.fill(-1);
@@ -1179,17 +1179,25 @@ diffuseColor.a=0.3+0.62*smoothstep(0.0,0.75,fu_);`)
     for(const L of lugares) roda(L.x,L.z,variantes[L.v].R*L.s*0.85);
     tMasc.needsUpdate=true;
   }
-  function plantar(P,ext){
+  function plantar(P,ext,fr){
     // vizinhos: mangue fechado, com árvores a cada 8 a 10 m que se encostam e cruzam as raízes;
     // nos canais (água funda) não nasce árvore, e um campo de ruído abre poucas clareiras
-    const R=rng32(P.seed*7+3), C=MOB?10:8, RMAX=MOB?380:520, f1=R()*6.28, f2=R()*6.28;
+    const R=rng32(P.seed*7+3), C=MOB?5.2:4.3, RMAX=MOB?380:520, f1=R()*6.28, f2=R()*6.28;
+    const FUN=MOB?48:66, MEIA=MOB?95:135, cf=Math.cos(fr), sf=Math.sin(fr);
+    const naFaixa=(x,z)=>{const u=x*cf+z*sf, w=-x*sf+z*cf;
+      const frente=2.5+3.2*Math.sin(w*0.083+f1)+1.6*Math.sin(w*0.21+f2), fundo=-FUN-9*Math.sin(w*0.047+f2)-4*Math.sin(w*0.13+f1);
+      const ponta=MEIA+16*Math.sin(u*0.05+f1);
+      if(u>frente||u<fundo||Math.abs(w)>ponta) return 0;
+      return Math.min(1,(frente-u)/2.5+0.35)*Math.min(1,(ponta-Math.abs(w))/22)*Math.min(1,(u-fundo)/10+0.3)};
     const campo=(x,z)=>0.5+0.32*Math.sin(x*0.011+f1)*Math.sin(z*0.013+f2)+0.18*Math.sin((x-z)*0.031+f2)*Math.sin((x+z)*0.027+f1);
     lugares=[];
-    const poe=(x,z,v,s,rot)=>{const r=Math.hypot(x,z); if(r>RMAX||r<Math.max(5.5,ext*0.62)) return; if(terra(x,z)<-0.55) return; lugares.push({x,z,y:terra(x,z),v,s,rot})};
+    const poe=(x,z,v,s,rot,ag)=>{const r=Math.hypot(x,z); if(r>RMAX||r<Math.max(5.5,ext*0.62)) return; if(!ag&&terra(x,z)<-0.55) return; lugares.push({x,z,y:terra(x,z),v,s,rot})};
     for(let gx=-RMAX;gx<RMAX;gx+=C)for(let gz=-RMAX;gz<RMAX;gz+=C){
       const x=gx+R()*C*0.9, z=gz+R()*C*0.9, c=campo(x,z), sorte=R(), v=Math.floor(R()*variantes.length), rot=R()*Math.PI*2;
-      if(sorte>0.4+0.75*c) continue;
-      poe(x,z,v,(0.75+R()*0.4)*(0.85+0.4*c),rot);
+      if(Math.abs(gx)>MEIA+FUN+30||Math.abs(gz)>MEIA+FUN+30) continue;
+      const k=naFaixa(x,z); if(!k||sorte>k*(0.9+0.1*c)) continue;
+      const dentro=Math.min(1,Math.max(0,-(x*cf+z*sf))/18);
+      poe(x,z,v,(0.72+R()*0.38)*(0.8+0.5*dentro)*(0.9+0.2*c),rot,true);
     }
     const n=lugares.length, aPos=new Float32Array(n*3), aDim=new Float32Array(n*2), aRot=new Float32Array(n), aVar=new Float32Array(n);
     lugares.forEach((L,i)=>{const V=variantes[L.v];aPos.set([L.x,L.y-0.6*L.s,L.z],i*3);aDim.set([2*V.R*L.s,V.R*L.s],i*2);aRot[i]=L.rot;aVar[i]=L.v});
@@ -1683,7 +1691,7 @@ gl_Position=projectionMatrix*viewMatrix*vec4(w,1.0);}`,
     scene.add(arv);
     let ext=0; for(const t of G.tubes)for(const p of t.pts)ext=Math.max(ext,Math.hypot(p.x,p.z));
     U.ext.value=ext; U.raio.value=ext; U.mareAlta.value=G.mareAlta;
-    plantar(P,ext);
+    plantar(P,ext,G.frente);
     // amostras para enquadrar de fora: tronco, galhos, raízes acima da lama e as folhas
     const am=[];
     for(const t of G.tubes){ if(t.kind==='plantula') continue; for(let i=0;i<t.pts.length;i+=4){const p=t.pts[i]; if(p.y>terra(p.x,p.z)-0.05) am.push(p)}}
