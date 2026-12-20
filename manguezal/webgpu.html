@@ -1,0 +1,1073 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Manguezal procedural (WebGPU)</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root{--ink:#1f2a1d;--panel:rgba(20,26,20,.86);--pink:#eee9dc;--caju:#3f8a6b}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%;overflow:hidden;background:#dfe9e4;font:16px/1.5 Archivo,system-ui,sans-serif}
+canvas{display:block;width:100vw;height:100vh;touch-action:none}
+header{position:fixed;left:16px;top:12px;color:var(--ink);pointer-events:none;max-width:calc(100vw - 90px);text-shadow:0 1px 8px rgba(255,255,255,.6)}
+h1{font-size:clamp(24px,4vw,36px);line-height:1.05;margin:0;font-weight:800}
+#info,#hud{margin:4px 0 0;font-size:14px;opacity:.9}
+button{font:inherit;cursor:pointer;border:0;border-radius:999px;min-height:44px;padding:0 18px}
+button:focus-visible,input:focus-visible,a:focus-visible{outline:3px solid #f2c14e;outline-offset:2px}
+#abrir{position:fixed;right:14px;top:12px;width:48px;padding:0;font-size:24px;line-height:1;background:var(--panel);color:var(--pink);z-index:3}
+#barra{position:fixed;left:50%;bottom:14px;transform:translateX(-50%);display:flex;gap:8px;z-index:2}
+#barra button,#barra a{background:var(--panel);color:var(--pink);font-weight:600;white-space:nowrap;text-decoration:none;border-radius:999px;min-height:44px;padding:0 18px;display:inline-flex;align-items:center}
+aside{position:fixed;right:0;top:0;bottom:0;width:min(340px,100vw);background:var(--panel);color:var(--pink);padding:68px 18px 90px;overflow-y:auto;transform:translateX(105%);transition:transform .25s ease;z-index:2}
+aside.on{transform:none}
+aside h2{font-size:15px;margin:20px 0 6px;font-weight:600;color:#fff}
+aside p{font-size:14px;margin:6px 0;opacity:.9}
+aside a{color:#9fe0c2}
+.chk{display:flex;gap:10px;align-items:center;min-height:36px;font-size:14px}
+.chk input{width:20px;height:20px;accent-color:var(--caju)}
+#aviso[hidden]{display:none}
+#aviso{position:fixed;inset:0;display:grid;place-items:center;padding:24px;background:#dfe9e4;z-index:5}
+#aviso div{max-width:460px;color:var(--ink)}
+#aviso a{display:inline-block;margin-top:12px;background:var(--caju);color:#fff;border-radius:999px;padding:10px 18px;text-decoration:none;font-weight:600}
+@media(prefers-reduced-motion:reduce){aside{transition:none}}
+</style>
+</head>
+<body>
+<header><h1>Manguezal</h1><p id="info">gerando…</p><p id="hud"></p></header>
+<button id="abrir" aria-label="Abrir controles" aria-expanded="false">⋯</button>
+<div id="barra"><button id="enq">Enquadrar</button><a href="./">Versão WebGL</a></div>
+<aside id="painel" aria-label="Controles">
+  <h2>Teste em WebGPU</h2>
+  <p>Esta página usa o pipeline de meshlets do three (WebGPU): a geometria é dividida em pedaços de 64 triângulos, e a placa de vídeo só desenha os pedaços que aparecem na tela, simplificando sozinha os que estão longe. Assim as árvores vizinhas ficam em 3D de verdade até o fim da faixa, sem imagens.</p>
+  <label class="chk"><input type="checkbox" id="c-meshlet" checked> Meshlets ligados</label>
+  <label class="chk"><input type="checkbox" id="c-clusters"> Mostrar os pedaços (clusters)</label>
+  <h2>O que ainda não está aqui</h2>
+  <p>Andar no mangue, maré e clima, bichos, pincel, exportar e o relevo da lama. Eles continuam na versão WebGL.</p>
+  <p id="stats"></p>
+</aside>
+<div id="aviso" hidden><div><p id="aviso-texto"></p><a href="./">Abrir a versão WebGL</a></div></div>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.webgpu.js","three/webgpu":"https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.webgpu.js","three/tsl":"https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.tsl.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/"}}</script>
+<script type="module">
+import * as THREE from 'three/webgpu';
+import {texture,uv,attribute,positionWorld,positionLocal,normalWorld,vec2,vec3,vec4,float,mix,smoothstep,sin,dot,exp,pow,max,normalize,uniform,triplanarTexture,normalMap} from 'three/tsl';
+import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
+import {MeshletDrawingPipeline} from 'three/addons/pipelines/MeshletDrawingPipeline.js';
+// ---------- utilidades ----------
+function rng32(a){return function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+const ad=(a,b)=>Math.atan2(Math.sin(a-b),Math.cos(a-b));
+const rnd2=(R,a,b)=>a+(b-a)*R();
+const clamp=(x,a,b)=>x<a?a:x>b?b:x;
+const smooth=(a,b,x)=>{const t=clamp((x-a)/(b-a),0,1);return t*t*(3-2*t)};
+// relevo do mangue: lama quase plana, com ondulações rasas e dois canais (gamboas) que serpenteiam.
+// A mesma conta roda no JS (árvore, câmera, água, bichos) e no shader (chão, água e casca).
+const ONDAS=[[4.0,9.2,0.05,0.7,0],[1.2,17,0.08,4.1,0],[5.1,31,0.12,2.9,0],[0.8,63,0.2,1.7,1],[3.3,121,0.32,5.2,1],[2.4,251,0.5,0.4,1]];
+// canal: [centro, A1, f1, fase1, A2, f2, fase2, meia-largura, fundura, eixo (0: corre ao longo de x; 1: ao longo de z)]
+const CANAIS=[[24,7,0.027,0.6,3,0.071,2.1,6.5,1.5,0],[-42,9,0.019,1.3,4,0.057,0.4,5.0,1.25,1]];
+function canal(x,z){let h=0;for(const [c,a1,f1,p1,a2,f2,p2,w,d,e] of CANAIS){const u=e?z:x, v=e?x:z, m=c+a1*Math.sin(u*f1+p1)+a2*Math.sin(u*f2+p2), q=(v-m)/w; h-=d*Math.exp(-q*q)}return h}
+function terraBruta(x,z){const m=0.3+0.7*smooth(30,150,Math.hypot(x,z));let h=0;for(const [a,l,A,f,lg] of ONDAS)h+=A*(lg?m:1)*Math.sin((x*Math.cos(a)+z*Math.sin(a))*(6.283185307/l)+f);return h+canal(x,z)}
+const TERRA0=terraBruta(0,0);
+const terra=(x,z)=>terraBruta(x,z)-TERRA0;
+const GLSL_TERRA='float terra(vec2 p){float m=0.3+0.7*smoothstep(30.0,150.0,length(p));float h=0.0;'
+  +ONDAS.map(([a,l,A,f,lg])=>`h+=${A.toFixed(4)}${lg?'*m':''}*sin(dot(p,vec2(${Math.cos(a).toFixed(7)},${Math.sin(a).toFixed(7)}))*${(6.283185307/l).toFixed(7)}+${f.toFixed(4)});`).join('')
+  +CANAIS.map(([c,a1,f1,p1,a2,f2,p2,w,d,e])=>{const u=e?'p.y':'p.x', v=e?'p.x':'p.y';
+    return `{float m_=${c.toFixed(3)}+${a1.toFixed(3)}*sin(${u}*${f1.toFixed(5)}+${p1.toFixed(3)})+${a2.toFixed(3)}*sin(${u}*${f2.toFixed(5)}+${p2.toFixed(3)});float q_=(${v}-m_)/${w.toFixed(3)};h-=${d.toFixed(3)}*exp(-q_*q_);}`}).join('')
+  +'return h-('+TERRA0.toFixed(7)+');}';
+
+
+// ruído de valor que se repete (para texturas sem emenda)
+function ruido(seed){
+  const R=rng32(seed), T=new Float32Array(65536); for(let i=0;i<65536;i++)T[i]=R();
+  const n=(x,y,per,perY)=>{
+    const py=perY||per;
+    const xi=Math.floor(x), yi=Math.floor(y); let fx=x-xi, fy=y-yi;
+    fx=fx*fx*(3-2*fx); fy=fy*fy*(3-2*fy);
+    const a=((xi%per)+per)%per, b=(a+1)%per, c=((yi%py)+py)%py, d=(c+1)%py;
+    const v00=T[(c&255)*256+(a&255)], v10=T[(c&255)*256+(b&255)], v01=T[(d&255)*256+(a&255)], v11=T[(d&255)*256+(b&255)];
+    return v00+(v10-v00)*fx+(v01-v00)*fy+(v00-v10-v01+v11)*fx*fy;
+  };
+  n.fbm=(x,y,per,oct,g=0.5,perY)=>{let s=0,a=1,t=0,f=1;for(let o=0;o<oct;o++){s+=a*n(x*f,y*f,per*f,(perY||per)*f);t+=a;a*=g;f*=2}return s/t};
+  return n;
+}
+// mapa normal a partir de um mapa de altura (com emenda)
+function normalDeAltura(h,W,H,forca){
+  const out=new Uint8Array(W*H*4);
+  for(let y=0;y<H;y++)for(let x=0;x<W;x++){
+    const xl=(x+W-1)%W, xr=(x+1)%W, yu=(y+H-1)%H, yd=(y+1)%H;
+    const dx=(h[y*W+xr]-h[y*W+xl])*forca, dy=(h[yd*W+x]-h[yu*W+x])*forca;
+    const l=Math.hypot(dx,dy,1), o=(y*W+x)*4;
+    out[o]=(-dx/l*0.5+0.5)*255; out[o+1]=(dy/l*0.5+0.5)*255; out[o+2]=(1/l*0.5+0.5)*255; out[o+3]=255;
+  }
+  return out;
+}
+// cadeia de mipmaps feita à mão (mantém a cobertura das folhas recortadas)
+function mips(rgba,W,H,alfa){
+  const lv=[{data:rgba,width:W,height:H}]; let d=rgba,w=W,h=H,k=0;
+  while(w>1||h>1){
+    const w2=Math.max(1,w>>1), h2=Math.max(1,h>>1), o=new Uint8Array(w2*h2*4); k++;
+    for(let y=0;y<h2;y++)for(let x=0;x<w2;x++)for(let c=0;c<4;c++){
+      const x0=Math.min(w-1,x*2), x1=Math.min(w-1,x*2+1), y0=Math.min(h-1,y*2), y1=Math.min(h-1,y*2+1);
+      let v=(d[(y0*w+x0)*4+c]+d[(y0*w+x1)*4+c]+d[(y1*w+x0)*4+c]+d[(y1*w+x1)*4+c])/4;
+      if(alfa&&c===3) v=Math.min(255,v*(1+0.22*k));
+      o[(y*w2+x)*4+c]=v;
+    }
+    lv.push({data:o,width:w2,height:h2}); d=o; w=w2; h=h2;
+  }
+  return lv;
+}
+
+// ---------- texturas procedurais ----------
+// Casca do mangue-vermelho (pelas fotos): cinza-amarronzada, quase lisa, com lenticelas claras (poros alongados),
+// manchas de líquen esbranquiçado em grupos, rachas rasas no sentido do crescimento e manchas mais avermelhadas.
+// Na árvore ela é aplicada pela posição no mundo (projeção nos três eixos), então não há costura entre galhos e raízes.
+const TILE_CASCA=0.6; // metros de casca por repetição da textura
+function texCasca(N){
+  const n=ruido(11), m=ruido(23), f=ruido(37), g=ruido(53);
+  const alt=new Float32Array(N*N), cor=new Uint8Array(N*N*4), rug=new Uint8Array(N*N*4);
+  // pintas: uma por célula de uma grade que se repete, com tamanho, forma e presença sorteados
+  const pintas=(G,seed,rMin,rMax,dens,mask,elMin,elMax)=>{
+    const R=rng32(seed), cel=[];
+    for(let j=0;j<G;j++)for(let i=0;i<G;i++){
+      const cx=(i+0.15+0.7*R())/G, cy=(j+0.15+0.7*R())/G, r=(rMin+(rMax-rMin)*R()*R())/G, anel=R(), lig=R(), el=(elMin??0.75)+((elMax??1.25)-(elMin??0.75))*R(), ang=elMin?(R()-0.5)*0.5:R()*6.283;
+      const vis=mask?mask(cx,cy)+0.35*(R()-0.5)>1-dens:R()<dens;
+      cel.push({cx,cy,r,anel,lig,el,ang,vis});
+    }
+    return (u,v)=>{ // devolve [cobertura 0..1, anel 0..1] da pinta mais forte
+      const gi=Math.floor(u*G), gj=Math.floor(v*G); let best=0, an=0;
+      for(let b=-1;b<=1;b++)for(let a=-1;a<=1;a++){
+        const ii=((gi+a)%G+G)%G, jj=((gj+b)%G+G)%G, c=cel[jj*G+ii]; if(!c.vis) continue;
+        let dx=u-(c.cx+((gi+a)-ii)/G), dy=v-(c.cy+((gj+b)-jj)/G);
+        const ca=Math.cos(c.ang), sa=Math.sin(c.ang), x=(dx*ca+dy*sa)/c.el, y=(-dx*sa+dy*ca)*c.el;
+        const d=Math.hypot(x,y)/c.r;
+        const w=1-smooth(0.75,1.05,d+0.18*(n(u*G*3+c.lig*9,v*G*3,G*3)-0.5));
+        if(w>best){best=w; an=c.anel<0.3?smooth(0.25,0.55,d)*(1-smooth(0.75,0.95,d)):0}
+      }
+      return [best,an];
+    };
+  };
+  const grupo=(u,v)=>m.fbm(u*3,v*3,3,4,0.55);
+  const liqG=pintas(14,101,0.35,1.0,0.5,grupo), liqP=pintas(40,202,0.25,0.7,0.45,grupo);
+  const lent=pintas(64,303,0.14,0.32,0.55,null,1.9,3.2);   // lenticelas: poros claros e alongados
+  for(let y=0;y<N;y++)for(let x=0;x<N;x++){
+    const u=x/N, v=y/N;
+    const mancha=n.fbm(u*4,v*4,4,5,0.55);
+    const fina=f.fbm(u*24,v*24,24,3,0.5);
+    const racha=Math.pow(1-Math.abs(g.fbm(u*14,v*4,14,4,0.5,4)-0.5)*2,14); // rachas rasas ao comprido
+    const [lA,aA]=liqG(u,v), [lB,aB]=liqP(u,v), [le]=lent(u,v);
+    const liq=Math.max(lA,lB*0.9), anel=Math.max(aA,aB);
+    const verm=smooth(0.62,0.78,m.fbm(u*5+2,v*5+5,5,4));
+    let r=0.47,g_=0.43,b=0.39;                              // cinza-amarronzado das fotos
+    const t=mancha-0.5; r+=t*0.18; g_+=t*0.14; b+=t*0.12;
+    const gr=(fina-0.5)*0.08; r+=gr; g_+=gr; b+=gr;
+    r=r*(1-verm*0.5)+0.5*verm*0.5; g_=g_*(1-verm*0.5)+0.36*verm*0.5; b=b*(1-verm*0.5)+0.3*verm*0.5; // trechos avermelhados
+    r-=racha*0.12; g_-=racha*0.12; b-=racha*0.1;
+    const lc=[0.74,0.74,0.69], la=liq*(1-0.45*anel)*0.85;  // líquen claro, às vezes em anel
+    r=r*(1-la)+lc[0]*la; g_=g_*(1-la)+lc[1]*la; b=b*(1-la)+lc[2]*la;
+    const lt=le*0.75; r=r*(1-lt)+0.68*lt; g_=g_*(1-lt)+0.6*lt; b=b*(1-lt)+0.5*lt; // lenticelas
+    const h=0.3*mancha+0.12*fina-0.45*racha+0.3*le+0.15*liq;
+    alt[y*N+x]=h;
+    const o=(y*N+x)*4;
+    cor[o]=clamp(r,0,1)*255; cor[o+1]=clamp(g_,0,1)*255; cor[o+2]=clamp(b,0,1)*255; cor[o+3]=255;
+    const ro=0.66+racha*0.2+liq*0.12-le*0.05; rug[o]=255; rug[o+1]=clamp(ro,0,1)*255; rug[o+2]=255; rug[o+3]=255;
+  }
+  return {cor,normal:normalDeAltura(alt,N,N,8),rug,alt,N};
+}
+function altCasca(T,u,v){ // amostra o relevo da casca (para deslocar a malha de perto)
+  const N=T.N, x=((u%1)+1)%1*N, y=((v%1)+1)%1*N, x0=Math.floor(x)%N, y0=Math.floor(y)%N, x1=(x0+1)%N, y1=(y0+1)%N, fx=x-Math.floor(x), fy=y-Math.floor(y);
+  const a=T.alt;
+  return a[y0*N+x0]*(1-fx)*(1-fy)+a[y0*N+x1]*fx*(1-fy)+a[y1*N+x0]*(1-fx)*fy+a[y1*N+x1]*fx*fy;
+}
+// mesmo relevo, lido pela posição no mundo e pela normal (igual ao shader)
+function altCasca3(T,px,py,pz,nx,ny,nz){
+  let wx=nx*nx, wy=ny*ny, wz=nz*nz; wx*=wx; wy*=wy; wz*=wz; const s=wx+wy+wz||1, k=1/TILE_CASCA;
+  return (wx*altCasca(T,pz*k,py*k)+wy*altCasca(T,px*k,pz*k)+wz*altCasca(T,px*k,py*k))/s;
+}
+
+// Desenha uma folha de mangue-vermelho: elíptica, grossa, de ponta curta e arredondada, com um pecíolo,
+// nervura central clara, laterais apagadas, borda mais escura e o brilho de folha encerada de um lado da nervura.
+function pintaFolha(buf,W,H,cx,cy,ang,len,larg,cor,wrap,nrm){
+  const ca=Math.cos(ang), sa=Math.sin(ang), mx=cx+ca*len/2, my=cy+sa*len/2, Rx=Math.ceil(Math.abs(ca)*len/2+larg)+2, Ry=Math.ceil(Math.abs(sa)*len/2+larg)+2;
+  const pec=0.12; // parte do comprimento que é pecíolo
+  for(let py=Math.floor(my-Ry);py<=my+Ry;py++)for(let px=Math.floor(mx-Rx);px<=mx+Rx;px++){
+    let X=px, Y=py;
+    if(wrap){X=((X%W)+W)%W;Y=((Y%H)+H)%H} else if(X<0||Y<0||X>=W||Y>=H) continue;
+    const dx=px+0.5-cx, dy=py+0.5-cy, s=dx*ca+dy*sa, d=-dx*sa+dy*ca, t=s/len;
+    if(t<0||t>1) continue;
+    let w, a, k=1;
+    if(t<pec){ // pecíolo curto e grosso
+      w=Math.max(0.6,larg*0.07); const e=w-Math.abs(d); if(e<=-0.5) continue; a=clamp(e+0.5,0,1); k=0.8;
+    } else {
+      const q=(t-pec)/(1-pec), e2=2*q-1-0.12;               // mais larga um pouco acima do meio
+      w=larg*Math.pow(Math.max(0,1-e2*e2/(1-0.12*Math.sign(e2))**2),0.62)+(q>0.97?0:0);
+      const e=w-Math.abs(d); if(e<=-0.5) continue; a=clamp(e+0.5,0,1);
+      const meio=Math.abs(d)/Math.max(w,1e-3);
+      if(Math.abs(d)<Math.max(0.7,larg*0.04)) k=1.32;          // nervura central clara
+      else{const vt=(q*len-Math.abs(d)*0.55)/(len*0.09);const fr=Math.abs(vt-Math.round(vt));if(fr<0.06&&meio<0.85)k=1.06}
+      k*=0.86+0.12*(1-meio);
+      k*=1+0.32*Math.exp(-((d/Math.max(w,1e-3)-0.35)**2)/0.03)*Math.sin(Math.PI*q); // brilho encerado de um lado
+      if(meio>0.84) k*=0.78;                                   // borda mais escura e grossa
+    }
+    const o=(Y*W+X)*4;
+    for(let c=0;c<3;c++) buf[o+c]=buf[o+c]*(1-a)+clamp(cor[c]*k,0,1)*255*a;
+    buf[o+3]=Math.max(buf[o+3],a*255);
+    if(nrm){nrm[Y*W+X]=Math.max(nrm[Y*W+X], (nrm.base||0)+a*0.8)}
+  }
+}
+
+// Atlas de folhas: dois cartões, cada um com cachos (rosetas) de folhas de mangue-vermelho vistos de cima.
+// As folhas saem aos pares, cruzadas, na ponta de cada raminho, como nas fotos. Guarda a posição de cada folha para exportar.
+function texFolhas(S){
+  const W=S*2, H=S, buf=new Uint8Array(W*H*4);
+  for(let i=0;i<W*H;i++){buf[i*4]=40;buf[i*4+1]=72;buf[i*4+2]=26;buf[i*4+3]=0}
+  const R=rng32(777), rnd=(a,b)=>a+(b-a)*R(), lay=[[],[]];
+  for(let tile=0;tile<2;tile++){
+    const ros=tile?[[0.3,0.3],[0.72,0.38],[0.45,0.74]]:[[0.27,0.28],[0.73,0.27],[0.28,0.73],[0.72,0.72]];
+    for(const [rx,ry] of ros){
+      const pares=3+Math.floor(R()*3), a0=rnd(0,6.28), folhas=[];
+      for(let i=0;i<pares;i++){            // pares opostos, cada par girado ~90° do anterior
+        const idade=i/pares, base=a0+i*Math.PI/2+rnd(-0.2,0.2);
+        for(const lado of [0,Math.PI]){
+          const len=S*rnd(0.17,0.22)*(1-0.35*idade), larg=len*rnd(0.24,0.3);
+          folhas.push({ang:base+lado+rnd(-0.15,0.15),len,larg,off:S*rnd(0.005,0.02),idade});
+        }
+      }
+      folhas.sort((a,b)=>a.idade-b.idade); // as velhas (de baixo) primeiro, as novas por cima
+      for(const f of folhas){
+        const cx=S*tile+S*rx+Math.cos(f.ang)*f.off, cy=S*ry+Math.sin(f.ang)*f.off;
+        const jov=f.idade>0.66?rnd(0.4,1):0, tp=R(); let c;
+        if(tp<0.06) c=[rnd(0.72,0.84),rnd(0.6,0.7),rnd(0.12,0.2)];        // amarela
+        else if(tp<0.12) c=[rnd(0.42,0.52),rnd(0.5,0.58),rnd(0.12,0.17)]; // amarelando
+        else if(tp<0.32) c=[rnd(0.1,0.15),rnd(0.24,0.3),rnd(0.07,0.1)];   // verde-escura
+        else c=[rnd(0.16,0.24),rnd(0.33,0.43),rnd(0.09,0.14)];             // verde lustroso
+        c=[c[0]+jov*0.1,c[1]+jov*0.12,c[2]+jov*0.03];
+        pintaFolha(buf,W,H,cx,cy,f.ang,f.len,f.larg,c,false);
+        lay[tile].push({x:(cx-S*tile)/S-0.5, y:cy/S-0.5, ang:f.ang, len:f.len/S, larg:f.larg/S});
+      }
+    }
+  }
+  for(let y=0;y<H;y++)for(let x=0;x<W;x++){const lx=x%S;if(lx<2||lx>S-3||y<2||y>H-3)buf[(y*W+x)*4+3]=0}
+  return {rgba:buf,W,H,lay};
+}
+
+// Chão: lama de mangue (pelas fotos): silte cinza-amarronzado claro, liso e úmido, com tocas de caranguejo
+// cercadas das bolinhas de lama que eles tiram, trilhas de patinhas, conchinhas, gravetos e poucas folhas caídas.
+function texChao(N){
+  const buf=new Uint8Array(N*N*4), alt=new Float32Array(N*N), n=ruido(91), n2=ruido(97);
+  const px=N/4, R=rng32(4242), rnd=(a,b)=>a+(b-a)*R();   // a textura cobre 4 m
+  for(let y=0;y<N;y++)for(let x=0;x<N;x++){
+    const u=x/N, v=y/N, t=n.fbm(u*8,v*8,8,5), um=n2.fbm(u*3,v*3,3,4), fino=n2.fbm(u*64,v*64,64,2);
+    const escoa=Math.pow(1-Math.abs(n.fbm(u*6+3,v*20,6,3,0.5,20)-0.5)*2,18)*0.6; // regos finos de água escorrendo
+    const molh=smooth(0.45,0.7,um);                        // manchas mais molhadas e escuras
+    let r=0.5+(t-0.5)*0.12, g=0.45+(t-0.5)*0.1, b=0.37+(t-0.5)*0.08;
+    const k=1-0.22*molh-0.12*escoa+(fino-0.5)*0.06; r*=k; g*=k; b*=k;
+    const o=(y*N+x)*4; buf[o]=clamp(r,0,1)*255; buf[o+1]=clamp(g,0,1)*255; buf[o+2]=clamp(b,0,1)*255; buf[o+3]=255;
+    alt[y*N+x]=t*0.25+fino*0.05-escoa*0.25;
+  }
+  const pinta=(x0,y0,rad,f)=>{ // percorre um disco com emenda
+    for(let j=Math.floor(y0-rad-1);j<=y0+rad+1;j++)for(let i=Math.floor(x0-rad-1);i<=x0+rad+1;i++){
+      const d=Math.hypot(i+0.5-x0,j+0.5-y0)/rad; if(d>1.25) continue;
+      const X=((i%N)+N)%N, Y=((j%N)+N)%N; f(Y*N+X,d);
+    }
+  };
+  // tocas de caranguejo: buraco escuro com borda alta e bolinhas de lama em volta
+  const nt=Math.round(260*(N/1024)**2);
+  for(let k=0;k<nt;k++){
+    const x=rnd(0,N), y=rnd(0,N), rr=px*rnd(0.006,0.016);
+    pinta(x,y,rr*2.2,(o,d)=>{const dd=d*2.2; if(dd<1){const e=smooth(0.6,1,dd);for(let c=0;c<3;c++)buf[o*4+c]*=0.25+0.6*e; alt[o]-=0.9*(1-e)} else if(dd<1.6){alt[o]+=0.25*(1-Math.abs(dd-1.25)/0.35)}});
+    const nb=Math.floor(R()*14);
+    for(let b=0;b<nb;b++){const a=rnd(0,6.283), dd=rr*rnd(2.5,6), bx=x+Math.cos(a)*dd, by=y+Math.sin(a)*dd, br=px*rnd(0.003,0.006);
+      pinta(bx,by,br,(o,d)=>{if(d>1)return;const s=1-d*d;for(let c=0;c<3;c++)buf[o*4+c]=Math.min(255,buf[o*4+c]*(1+0.18*s));alt[o]+=0.4*Math.sqrt(s)})}
+  }
+  // trilhas de patinhas
+  for(let k=0;k<70;k++){let x=rnd(0,N), y=rnd(0,N), a=rnd(0,6.283); const L=Math.floor(rnd(10,40));
+    for(let s=0;s<L;s++){a+=rnd(-0.35,0.35); x+=Math.cos(a)*px*0.012; y+=Math.sin(a)*px*0.012;
+      for(const l of [-1,1]){const bx=x-Math.sin(a)*l*px*0.008, by=y+Math.cos(a)*l*px*0.008;pinta(bx,by,px*0.0022,(o,d)=>{if(d>1)return;for(let c=0;c<3;c++)buf[o*4+c]*=0.82;alt[o]-=0.15})}}}
+  // conchinhas e cascas claras
+  for(let k=0;k<120;k++){const x=rnd(0,N), y=rnd(0,N), rr=px*rnd(0.004,0.01), c=[rnd(0.78,0.88),rnd(0.74,0.82),rnd(0.66,0.74)];
+    pinta(x,y,rr,(o,d)=>{if(d>1)return;const s=0.85+0.15*Math.cos(d*9);for(let q=0;q<3;q++)buf[o*4+q]=c[q]*255*s;alt[o]+=0.3*(1-d)})}
+  // gravetos finos
+  for(let i=0;i<40;i++){
+    const x0=rnd(0,N), y0=rnd(0,N), a=rnd(0,6.283), L=px*rnd(0.08,0.3);
+    for(let s=0;s<L;s+=0.5){const X=((Math.round(x0+Math.cos(a)*s)%N)+N)%N, Y=((Math.round(y0+Math.sin(a)*s)%N)+N)%N, o=(Y*N+X)*4;buf[o]*=0.55;buf[o+1]*=0.52;buf[o+2]*=0.5;alt[Y*N+X]+=0.4}
+  }
+  // poucas folhas caídas: amarelas, alaranjadas e marrons
+  alt.base=0;
+  for(let i=0;i<70;i++){
+    const len=px*rnd(0.08,0.12), larg=len*rnd(0.26,0.32), x=rnd(0,N), y=rnd(0,N), ang=rnd(0,6.283), tipo=R(); let c;
+    if(tipo<0.4) c=[rnd(0.74,0.84),rnd(0.6,0.68),rnd(0.16,0.24)];
+    else if(tipo<0.65) c=[rnd(0.66,0.74),rnd(0.4,0.46),rnd(0.18,0.22)];
+    else if(tipo<0.9) c=[rnd(0.36,0.44),rnd(0.26,0.3),rnd(0.16,0.19)];
+    else c=[rnd(0.3,0.38),rnd(0.4,0.46),rnd(0.14,0.18)];
+    alt.base=0.3+i/70*0.3;
+    pintaFolha(buf,N,N,x+1.2,y+1.2,ang,len,larg*1.05,[0.24,0.21,0.17],true);
+    pintaFolha(buf,N,N,x,y,ang,len,larg,c,true,alt);
+  }
+  for(let i=0;i<N*N;i++)buf[i*4+3]=255;
+  return {cor:buf,normal:normalDeAltura(alt,N,N,3),alt,N};
+}
+
+
+// ---------- crescimento ----------
+// Suaviza uma linha de nós (cotovelos arredondados) e reamostra num passo fixo.
+function chaikin(p,it){
+  for(let k=0;k<it;k++){
+    const q=[p[0]];
+    for(let i=0;i<p.length-1;i++){const a=p[i],b=p[i+1];q.push([a[0]*.75+b[0]*.25,a[1]*.75+b[1]*.25,a[2]*.75+b[2]*.25,a[3]*.75+b[3]*.25,a[4]*.75+b[4]*.25],[a[0]*.25+b[0]*.75,a[1]*.25+b[1]*.75,a[2]*.25+b[2]*.75,a[3]*.25+b[3]*.75,a[4]*.25+b[4]*.75])}
+    q.push(p[p.length-1]); p=q;
+  }
+  return p;
+}
+function reamostra(p,passo){
+  const out=[p[0]]; let acc=0;
+  for(let i=1;i<p.length;i++){
+    const a=p[i-1], b=p[i], L=Math.hypot(b[0]-a[0],b[1]-a[1],b[2]-a[2]); let s=passo-acc;
+    while(s<=L){const t=s/L;out.push([a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t,a[2]+(b[2]-a[2])*t,a[3]+(b[3]-a[3])*t,a[4]+(b[4]-a[4])*t]);s+=passo}
+    acc=L-(s-passo);
+  }
+  const l=p[p.length-1], u=out[out.length-1];
+  if(Math.hypot(l[0]-u[0],l[1]-u[1],l[2]-u[2])>passo*0.3) out.push(l); else out[out.length-1]=l;
+  return out;
+}
+
+// Cresce um mangue-vermelho (Rhizophora). Nós = [x,y,z,raio,tempo]. O chão fica em y=0; a lama começa logo abaixo.
+// Como uma rede de nós do Houdini: Planta → Tronco → Galhos → Raízes do tronco → Raízes dos galhos → Emaranhado → Plântulas.
+// Cada nó tem o próprio sorteio (semente da árvore + semente do nó), então mexer num nó não embaralha os outros.
+function gerar(P){
+  let R=rng32(P.seed*9973+17); const rnd=(a,b)=>a+(b-a)*R();
+  const no=(k,ns)=>{R=rng32((P.seed*9973+17)^Math.imul(k+1,0x9E3779B1)^Math.imul((ns|0)+1,0x85EBCA6B))};
+  const onda=(f)=>{const a=[rnd(0.75,1.3)*f,rnd(1.8,2.6)*f,rnd(3.6,5.2)*f],ph=[rnd(0,6.283),rnd(0,6.283),rnd(0,6.283)];
+    return s=>(Math.sin(a[0]*s+ph[0])+0.55*Math.sin(a[1]*s+ph[1])+0.3*Math.sin(a[2]*s+ph[2]))/1.85};
+  const V=(x,y,z)=>new THREE.Vector3(x,y,z);
+  const tubes=[], tips=[], props=[], plantulas=[];
+  const mat=P.mat??1, sm=0.35+0.65*mat, saude=P.saude??0.9, doente=1-saude;
+  const H=P.height*sm, kink=P.kink??0.45;
+  let nCrown=0, nRaiz=0, nGalhos=0, nAereas=0;
+  const add=(nos,kind,passo,extra)=>{
+    if(nos.length<2) return null;
+    const p=reamostra(chaikin(nos,2),passo||0.2);
+    if(p.length<2) return null;
+    const t={pts:p.map(a=>new THREE.Vector3(a[0],a[1],a[2])),rad:p.map(a=>a[3]),tm:p.map(a=>a[4]),kind};
+    if(extra) Object.assign(t,extra);
+    tubes.push(t); return t;
+  };
+  const tmp=V(0,0,0);
+  const perp=(d)=>{tmp.set(R()-.5,R()-.5,R()-.5);tmp.addScaledVector(d,-tmp.dot(d));return tmp.normalize()};
+
+  // ---- nó Raízes (função usada por vários nós) ----
+  // Raiz-escora (rizóforo): um arco do ponto de saída S até a lama, em curva cúbica. Sai na direção d0,
+  // faz a barriga do arco e entra na lama quase na vertical; quanto mais tropismo, mais cedo vira para baixo.
+  // No caminho ela pode se abrir em candelabro (filhas que descem para os lados) ou soltar um arco novo do alto,
+  // e perto da lama às vezes se divide em pés curtos. É isso que faz o emaranhado das fotos.
+  const rCurv=P.rCurv??0.5, rTrop=P.rTrop??0.35, rRam=P.rRam??0.6;
+  function raiz(S,d0,D,r0,depth,time,kind,tom){
+    if(nRaiz>=(P.maxRaiz||900)||D<0.08||S.y<0.05) return null;
+    nRaiz++;
+    const az=Math.atan2(d0.z,d0.x)+rnd(-0.2,0.2)*(depth?1:0.5);
+    const E=V(S.x+Math.cos(az)*D,-rnd(0.18,0.35),S.z+Math.sin(az)*D);
+    const L=Math.hypot(D,S.y-E.y);
+    const P1=S.clone().addScaledVector(d0,L*(0.3+0.5*rCurv)*rnd(0.8,1.2));
+    const hEnd=Math.max(0.12,(S.y+0.25)*(0.2+0.6*rTrop))*rnd(0.8,1.2), back=(1-rTrop)*0.45*D;
+    const P2=V(E.x-Math.cos(az)*back,E.y+hEnd,E.z-Math.sin(az)*back);
+    const n=Math.max(6,Math.round(L/0.1)), wl=onda(2.2), wv=onda(2.2), sx=-Math.sin(az), sz=Math.cos(az), amp=kink*0.07*Math.min(L,4);
+    const nos=[];
+    for(let i=0;i<=n;i++){
+      const t=i/n, u=1-t, b0=u*u*u, b1=3*u*u*t, b2=3*u*t*t, b3=t*t*t;
+      let x=b0*S.x+b1*P1.x+b2*P2.x+b3*E.x, y=b0*S.y+b1*P1.y+b2*P2.y+b3*E.y, z=b0*S.z+b1*P1.z+b2*P2.z+b3*E.z;
+      const env=Math.sin(Math.PI*t), w=env*amp*wl(t*3);
+      x+=sx*w; z+=sz*w; y+=env*amp*0.5*wv(t*3);
+      const rr=r0*(1-0.16*Math.sin(Math.PI*Math.min(1,t*1.25)))*(t>0.82?1+0.3*(t-0.82)/0.18:1);
+      nos.push([x,y,z,rr,time+t*0.45]);
+    }
+    const tb=add(nos,kind||'raiz',0.11,tom?{tom}:null);
+    if(depth>=3||!tb) return tb;
+    // filhas: candelabro (descem para os lados) ou arco novo saindo do alto do arco
+    const esp=rRam*(depth===0?2.2:depth===1?1.3:0.6);
+    const nf=Math.floor(esp)+(R()<esp%1?1:0);
+    for(let k=0;k<nf;k++){
+      const i=Math.floor(n*rnd(0.28,0.78)), q=nos[i]; if(q[1]<0.28) continue;
+      const a=nos[Math.max(0,i-1)], b=nos[Math.min(n,i+1)];
+      const tg=V(b[0]-a[0],b[1]-a[1],b[2]-a[2]).normalize();
+      const azc=Math.atan2(tg.z,tg.x)+(R()<.5?-1:1)*rnd(0.45,1.15), novoArco=R()<0.42;
+      const el=novoArco?rnd(0.1,0.5):Math.min(tg.y,-0.05)*rnd(0.6,1.2)-rnd(0,0.3);
+      const dc=V(Math.cos(azc),el,Math.sin(azc)).normalize();
+      const resto=Math.hypot(E.x-q[0],E.z-q[2]);
+      const Dc=Math.max(0.45+0.6*q[1],(resto*rnd(0.5,1.2)+rnd(0.3,1.0)*sm)*(novoArco?1.2:0.9));
+      raiz(V(q[0],q[1],q[2]),dc,Dc,Math.max(0.012,q[3]*rnd(0.62,0.82)),depth+1,q[4],kind,tom);
+    }
+    // pés: perto da lama a raiz se abre em dois ou três pés curtos
+    if(R()<rRam*0.55){
+      const i=Math.floor(n*rnd(0.8,0.9)), q=nos[i];
+      if(q[1]>0.18&&q[1]<1.1){const npe=2+(R()<0.4?1:0), a0=rnd(0,6.283);
+        for(let k=0;k<npe;k++){const a=a0+k*6.283/npe+rnd(-0.4,0.4);
+          raiz(V(q[0],q[1],q[2]),V(Math.cos(a)*0.6,-0.8,Math.sin(a)*0.6).normalize(),rnd(0.2,0.55)*(0.5+q[1]),Math.max(0.01,q[3]*0.6),3,q[4],kind,tom)}}
+    }
+    return tb;
+  }
+
+  // ---- nó Tronco ----
+  // Uma espinha que sai a uma altura acima da lama (o tronco pode ficar suspenso, só nas raízes), inclina para um lado
+  // e entorta devagar. Embaixo dela saem as raízes mais grossas, como se o tronco se desfizesse em pernas.
+  no(1,P.nsTronco);
+  const R0=0.15*P.thick*Math.pow(sm,0.9);
+  const hb=Math.max(0,(P.susp??0.35)*1.4*sm);
+  const aInc=rnd(0,6.283), lean0=(P.tInc??0.35)*0.9, tC=P.tCurv??0.5;
+  const wa=onda(1.6), wb=onda(1.6), Lt=H*rnd(0.48,0.58);
+  const esp=[]; {let x=0,y=hb,z=0,s=0; const ds=0.1;
+    if(hb<0.12){y=-0.3} // tronco enterrado: começa dentro da lama, com a base alargada
+    while(s<Lt){
+      const u=s/Lt, lean=lean0*(1-0.6*tC*u)+tC*0.28*wa(u*3), az=aInc+tC*0.6*wb(u*3);
+      esp.push([x,y,z,s]);
+      x+=Math.sin(lean)*Math.cos(az)*ds; y+=Math.cos(lean)*ds; z+=Math.sin(lean)*Math.sin(az)*ds; s+=ds;
+    }
+    esp.push([x,y,z,s]);
+  }
+  const rT=u=>R0*(1-0.32*u)*(hb<0.12?1+0.8*Math.exp(-u*14):1);
+  { const nos=[]; if(hb>=0.12){const e=esp[0];nos.push([e[0],e[1]-0.22,e[2],R0*0.45,-0.62])}
+    for(let k=0;k<esp.length;k+=2){const e=esp[k],u=e[3]/Lt;nos.push([e[0],e[1],e[2],rT(u),-0.6+u*0.4])}
+    const e=esp[esp.length-1]; nos.push([e[0],e[1],e[2],rT(1),-0.2]);
+    add(nos,'tronco',0.14); }
+  const topo=esp[esp.length-1], antes=esp[Math.max(0,esp.length-6)];
+  const dTopo=V(topo[0]-antes[0],topo[1]-antes[1],topo[2]-antes[2]).normalize();
+  const espEm=s=>{const k=Math.max(0,Math.min(esp.length-1,Math.round(s/0.1)));return esp[k]};
+
+  // ---- nó Galhos ----
+  // Crescimento simpodial: cada galho sobe em zigue-zague, abre para fora e se divide; a copa fica um domo baixo e denso.
+  // Galhos grandes podem estar quebrados (poda) e alguns raminhos secos ficam sem folhas.
+  no(2,P.nsGalhos);
+  const gAng=P.gAng??0.55, gComp=P.gComp??1, poda=P.poda??0.15, secoE=Math.min(1,(P.seco??0.3)*(0.5+doente*1.5));
+  const CR=H*0.5*(0.75+0.5*gAng)*gComp, yC=Lt*0.95;   // raio e base da copa
+  const pontos=[];  // pontos de galho para as raízes dos galhos
+  function galho(p,dir,len,r,depth,time,morto){
+    nCrown++; nGalhos++;
+    if(nCrown>P.budget){if(!morto)tips.push({p:p.clone(),d:dir.clone(),time,y:p.y});return}
+    const q=p.clone(), d=dir.clone(), nos=[[q.x,q.y,q.z,r,time]];
+    const nseg=Math.max(3,Math.round(len/rnd(0.3,0.5)));
+    const elA=(1.2-0.95*gAng)-0.14*depth;               // elevação que o galho procura
+    const filhosAo=[], dens=depth===0?(P.gMed??0.5):(P.gPeq??0.8);
+    let proxF=len*rnd(0.25,0.45);
+    for(let i=1;i<=nseg;i++){
+      const t=i/nseg;
+      d.applyAxisAngle(perp(d),kink*rnd(0.25,0.6));
+      const hor=Math.hypot(d.x,d.z)||1, el=Math.atan2(d.y,hor);
+      let alvo=elA;
+      // domo: perto do teto ou da borda, o galho deita e desce um pouco
+      const rq=Math.hypot(q.x,q.z)/CR, hq=(q.y-yC)/Math.max(0.5,H-yC);
+      if(hq>0.85-0.3*rq*rq) alvo=-0.25;
+      if(rq>1){const ad_=Math.atan2(-q.z,-q.x),k_=Math.min(0.6,(rq-1)*1.5+0.2);d.x+=Math.cos(ad_)*k_;d.z+=Math.sin(ad_)*k_;alvo=Math.min(alvo,-0.35)}
+      const nel=el+(alvo-el)*0.3, hh=Math.hypot(d.x,d.z)||1;
+      d.set(d.x/hh*Math.cos(nel),Math.sin(nel),d.z/hh*Math.cos(nel)).normalize();
+      q.addScaledVector(d,len/nseg);
+      nos.push([q.x,q.y,q.z,Math.max(0.006,r*(1-0.3*t)),time+t*0.3]);
+      if(t*len>proxF&&t<0.92){proxF+=len*rnd(0.18,0.34)/(0.4+dens); filhosAo.push([q.clone(),d.clone(),r*(1-0.3*t),time+t*0.3,t])}
+      if(depth<=1&&r>0.025) pontos.push({p:q.clone(),r:r*(1-0.3*t),time:time+t*0.3,d:d.clone()});
+    }
+    const kind=morto?'seco':'galho';
+    add(nos,kind,r>0.05?0.16:0.22,morto?{tom:1.22}:null);
+    const fim=nos[nos.length-1], rr=fim[3], tt=fim[4], pf=V(fim[0],fim[1],fim[2]);
+    // galho grande quebrado: fica só o toco
+    if(depth===0&&!morto&&dir.__podado) return;
+    if(depth>=(P.depthMax||4)||rr<0.008){ if(!morto) tips.push({p:pf,d:d.clone(),time:tt,y:pf.y}); return }
+    // laterais ao longo do galho
+    for(const [pp,dd,r2,t2] of filhosAo){
+      if(R()>0.35+0.6*dens) continue;
+      const nd=dd.clone().applyAxisAngle(perp(dd),rnd(0.5,1.1)); nd.y=Math.max(nd.y,-0.2); nd.normalize();
+      const m2=morto||(depth>=1&&R()<secoE*0.5);
+      galho(pp,nd,len*rnd(0.45,0.7),Math.max(0.006,r2*rnd(0.5,0.7)),depth+1,t2,m2);
+    }
+    // forquilha na ponta
+    const nk=2+(R()<0.35*(P.gPeq??0.8)?1:0);
+    for(let j=0;j<nk;j++){
+      const nd=d.clone().applyAxisAngle(perp(d),rnd(0.3,0.75)); if(nd.y<-0.2)nd.y=-0.2; nd.normalize();
+      const m2=morto||(depth>=1&&R()<secoE*0.35);
+      galho(pf,nd,len*rnd(0.55,0.75),rr*rnd(0.75,0.92),depth+1,tt,m2);
+    }
+    if(!morto&&depth>=2) tips.push({p:pf,d:d.clone(),time:tt,y:pf.y});
+  }
+  // o líder continua o tronco e os galhos grandes saem do terço de cima
+  const nB=Math.max(1,Math.round(1+5*(P.gGrand??0.5)*(0.55+0.45*mat)));
+  {const dl=dTopo.clone(); dl.y+=0.6; dl.normalize();
+    galho(V(topo[0],topo[1],topo[2]),dl,Math.max(1,(H-topo[1])*0.55)*gComp,rT(1)*0.9,0,-0.2,false);}
+  const a0=rnd(0,6.283);
+  for(let i=0;i<nB;i++){
+    const s=Lt*rnd(0.5,0.97), e=espEm(s), a=a0+i*2.39996+rnd(-0.4,0.4);
+    const d=V(Math.cos(a),rnd(0.35,1.1)*(1.1-0.7*gAng),Math.sin(a)).normalize();
+    if(R()<poda) d.__podado=true;
+    const r=rT(s/Lt)*rnd(0.55,0.75), ofs=rT(s/Lt)*0.6;
+    galho(V(e[0]+Math.cos(a)*ofs,e[1],e[2]+Math.sin(a)*ofs),d,CR*rnd(0.38,0.55)*(d.__podado?rnd(0.3,0.6):1),r,0,-0.35+s/Lt*0.15,false);
+  }
+
+  // ---- nó Raízes do tronco ----
+  // Rizóforos que saem da parte baixa do tronco, mais do lado para onde ele pende, e descem em arco até a lama.
+  no(3,P.nsRaizes);
+  const mare=P.mare??0.6, zona=hb+(0.5+1.6*mare)*sm, rEsp=P.rEsp??0.6, rAng=P.rAng??0.5;
+  const nR=Math.round((5+25*(P.rN??0.7))*(0.45+0.55*mat));
+  const rL=(P.rLarg??0.8)*R0*0.42;
+  let sMax=0; for(const e of esp) if(e[1]<zona) sMax=e[3];
+  sMax=Math.min(Math.max(sMax,0.25),Lt*0.65);
+  for(let i=0;i<nR;i++){
+    const u=Math.pow(R(),0.85), s=sMax*u, e=espEm(s);
+    if(e[1]<0.12) continue;
+    const a=lean0>0.15&&R()<0.6?aInc+rnd(-1.5,1.5):rnd(0,6.283);
+    const el=(0.62-1.1*rAng)+rnd(-0.22,0.22);
+    const d0=V(Math.cos(a)*Math.cos(el),Math.sin(el),Math.sin(a)*Math.cos(el)).normalize();
+    const rr=rT(s/Lt)*0.95, S=V(e[0]+Math.cos(a)*rr*0.75,e[1],e[2]+Math.sin(a)*rr*0.75);
+    const D=Math.max(0.5+0.7*e[1],(0.6+3.2*rEsp)*sm*rnd(0.55,1.15)*(0.65+0.5*u));
+    raiz(S,d0,D,rL*rnd(0.75,1.2)*(1.1-0.35*u),0,-0.45+u*0.2,'raiz');
+  }
+  // pernas da base: quando o tronco fica suspenso, ele se abre em raízes grossas logo embaixo
+  if(hb>=0.12){
+    const nb=3+Math.floor(R()*3), e=espEm(0.12);
+    for(let k=0;k<nb;k++){const a=k*6.283/nb+rnd(-0.4,0.4);
+      raiz(V(e[0]+Math.cos(a)*R0*0.3,e[1],e[2]+Math.sin(a)*R0*0.3),V(Math.cos(a)*0.55,-0.85,Math.sin(a)*0.55).normalize(),rnd(0.35,0.9)*(0.5+hb),R0*rnd(0.5,0.65),2,-0.6,'raiz')}
+  }
+
+  // ---- nó Raízes dos galhos ----
+  // Dos galhos grandes descem raízes finas: as que chegam na lama se abrem em pés no fim (rizóforos de galho);
+  // as outras ficam penduradas, e há cortinas de raízes aéreas bem finas (como o preset “Hanging”).
+  no(4,P.nsAereas);
+  const aDens=P.aDens??0.5, aComp=P.aComp??0.75, aEsp=P.aEsp??0.6, aPend=P.aPend??0.4;
+  const cand=pontos.filter(q=>q.p.y>1.1&&q.p.y<H*0.85);
+  for(let i=cand.length-1;i>0;i--){const j=Math.floor(R()*(i+1));[cand[i],cand[j]]=[cand[j],cand[i]]}
+  const nA=Math.min(cand.length,Math.round(aDens*45*(0.4+0.6*mat)*(P.aMul??1)));
+  for(let i=0;i<nA;i++){
+    const c=cand[i], h=c.p.y, rr=Math.max(0.01,Math.min(c.r*0.55,0.04))*rnd(0.7,1.15);
+    const S=c.p.clone(); S.y-=c.r*0.6;
+    if(R()<aComp){
+      // desce até a lama num arco suave para fora e abre os pés
+      const a=Math.atan2(c.d.z,c.d.x)+rnd(-0.6,0.6), D=rnd(0.3,1.6)*(0.4+aEsp)*(0.5+h/H);
+      const tb=raiz(S,V(Math.cos(a)*0.3,-1,Math.sin(a)*0.3).normalize(),D,rr,2,c.time+0.3,'aerea');
+      if(tb){nAereas++;
+        const pp=tb.pts, k=pp.findIndex(p=>p.y<rnd(0.35,0.9)); if(k>0){const q=pp[k], npe=2+Math.floor(R()*3*aEsp), a1=rnd(0,6.283);
+          for(let m=0;m<npe;m++){const am=a1+m*6.283/npe+rnd(-0.3,0.3);
+            raiz(q.clone(),V(Math.cos(am)*(0.3+aEsp),-1,Math.sin(am)*(0.3+aEsp)).normalize(),rnd(0.15,0.5)*(0.4+aEsp),rr*0.65,3,c.time+0.5,'aerea')}}}
+    } else {
+      // pendurada: desce reta, com uma onda leve, e acaba no ar
+      const Lh=h*rnd(0.2,0.7), wl=onda(3), nos=[], n=Math.max(4,Math.round(Lh/0.15)), a=rnd(0,6.283);
+      for(let k=0;k<=n;k++){const t=k/n;nos.push([S.x+Math.cos(a)*0.04*wl(t*2)*Lh,S.y-Lh*t,S.z+Math.sin(a)*0.08*wl(t*2+1)*Lh,rr*(1-0.4*t),c.time+0.3+t*0.3])}
+      add(nos,'aerea',0.14); nAereas++;
+    }
+  }
+  // cortinas de raízes aéreas finas
+  const nP=Math.round(aPend*70*(0.4+0.6*mat)*(P.aMul??1));
+  for(let i=0;i<nP&&cand.length;i++){
+    const c=cand[Math.floor(R()*cand.length)], S=c.p.clone(); S.y-=c.r*0.5;
+    const chega=R()<aComp*0.45, Lh=chega?S.y+0.25:S.y*rnd(0.25,0.8), rr=rnd(0.005,0.011), n=Math.max(4,Math.round(Lh/0.2)), wl=onda(2.5), a=rnd(0,6.283);
+    const nos=[]; for(let k=0;k<=n;k++){const t=k/n;nos.push([S.x+Math.cos(a)*0.035*wl(t*3)*Lh,S.y-Lh*t,S.z+Math.sin(a)*0.035*wl(t*3+2)*Lh,rr*(chega?1:1-0.5*t),c.time+0.35+t*0.3])}
+    add(nos,'aerea',0.16); nAereas++;
+  }
+
+  // ---- nó Emaranhado ----
+  // Onde sobra lama sem raiz na zona das raízes, um arco novo sai da raiz mais perto, atravessa o vão e entra na lama
+  // do outro lado. Assim o chão fica coberto de arcos que se cruzam, como na foto do mangue de raízes baixas.
+  no(5,P.nsEmar);
+  const emar=P.emar??1;
+  let rz=0.5; for(const t of tubes) if(t.kind==='raiz') for(const p of t.pts) if(p.y<0.05) rz=Math.max(rz,Math.hypot(p.x,p.z));
+  if(emar>0){
+    const Rf=rz*1.0+0.3, gap=1.7/(0.35+emar), maxF=Math.round((P.maxFill??120)*Math.min(1,emar));
+    const cob=new Set(), K=(x,z)=>Math.floor(x/0.5)+','+Math.floor(z/0.5);
+    const fontes=new Map(), KF=(x,z)=>Math.floor(x/2)+','+Math.floor(z/2);
+    const marca=t=>{for(let i=0;i<t.pts.length;i++){const p=t.pts[i];if(p.y<1.3)cob.add(K(p.x,p.z));
+      if((t.kind==='raiz'||t.kind==='aerea')&&i%2===0&&p.y>0.4&&p.y<1.7&&t.rad[i]>0.012){const k=KF(p.x,p.z);let a=fontes.get(k);if(!a)fontes.set(k,a=[]);a.push([p.x,p.y,p.z,t.rad[i],t.tm[i]])}}};
+    for(const t of tubes) if(t.kind==='raiz'||t.kind==='aerea'||t.kind==='tronco') marca(t);
+    const perto=(x,z,d)=>{const c=Math.ceil(d/0.5);const ix=Math.floor(x/0.5),iz=Math.floor(z/0.5);for(let i=-c;i<=c;i++)for(let j=-c;j<=c;j++){if((i*i+j*j)*0.25>d*d)continue;if(cob.has((ix+i)+','+(iz+j)))return true}return false};
+    const fonte=(x,z)=>{let best=null,bd=1e9;for(let i=-3;i<=3;i++)for(let j=-3;j<=3;j++){const a=fontes.get((Math.floor(x/2)+i)+','+(Math.floor(z/2)+j));if(!a)continue;for(const f of a){const d=Math.hypot(f[0]-x,f[2]-z);if(d>0.6&&d<2.6&&d<bd){bd=d;best=f}}}return best};
+    const cels=[]; for(let x=-Rf;x<=Rf;x+=0.9)for(let z=-Rf;z<=Rf;z+=0.9){const r=Math.hypot(x,z);if(r<Rf&&r>0.8)cels.push([x+rnd(-.35,.35),z+rnd(-.35,.35)])}
+    for(let i=cels.length-1;i>0;i--){const j=Math.floor(R()*(i+1));[cels[i],cels[j]]=[cels[j],cels[i]]}
+    let nF=0;
+    for(const [gx,gz] of cels){
+      if(nF>=maxF) break;
+      if(perto(gx,gz,gap)) continue;
+      const f=fonte(gx,gz); if(!f) continue;
+      nF++;
+      const dx=gx-f[0], dz=gz-f[2], L=Math.hypot(dx,dz);
+      const d=V(dx/L,rnd(0.25,0.65),dz/L).normalize();
+      const tb=raiz(V(f[0],f[1],f[2]),d,L+rnd(0.3,0.9),Math.max(0.03,Math.min(f[3]*0.9,0.06)),2,f[4]+0.2,'raiz');
+      if(tb) marca(tb);
+    }
+  }
+
+  // ---- nó Propágulos e plântulas ----
+  // Propágulos (as “canetas” verdes) pendem das pontas; no chão, plântulas novas em volta da árvore,
+  // algumas ainda só o propágulo espetado na lama com um par de folhinhas.
+  no(6,P.nsProp);
+  const pr=P.prop??0.4;
+  for(const t of tips){
+    if(R()>pr*0.3*mat) continue;
+    const nk=1+Math.floor(R()*R()*3);
+    for(let k=0;k<nk;k++){
+      const L=rnd(0.16,0.36)*(0.6+0.4*mat), d=V(rnd(-0.25,0.25),-1,rnd(-0.25,0.25)).normalize();
+      props.push({p:t.p.clone().add(V(rnd(-0.06,0.06),-0.03,rnd(-0.06,0.06))),d,L,time:t.time+0.3,chao:false});
+    }
+  }
+  const nPl=Math.round((P.plant??0.5)*(P.maxPlant??36));
+  const pOff=P.pOff??0.6, pEsp=P.pEsp??0.5;
+  for(let i=0;i<nPl;i++){
+    const a=rnd(0,6.283), r=Math.max(0.6,rz*(0.3+0.9*pOff)+(R()+R()+R()-1.5)*pEsp*rz*0.7), x=Math.cos(a)*r, z=Math.sin(a)*r;
+    if(R()<0.3){ // só o propágulo espetado, com um par de folhinhas
+      const L=rnd(0.18,0.32), d=V(rnd(-0.12,0.12),-1,rnd(-0.12,0.12)).normalize();
+      const top=V(x,L*0.75,z);
+      props.push({p:top,d,L,time:0.5,chao:true});
+      plantulas.push({p:top.clone(),n:2,esc:0.5,yaw:rnd(0,6.283),time:0.55});
+    } else {
+      const h=rnd(0.22,0.95), wl=onda(2), nos=[], n=5, b=rnd(0,6.283);
+      for(let k=0;k<=n;k++){const t=k/n;nos.push([x+Math.cos(b)*0.05*wl(t)*h,-0.12+(h+0.12)*t,z+Math.sin(b)*0.05*wl(t+1)*h,rnd(0.006,0.011)*(1-0.4*t)+0.002,0.4+t*0.2])}
+      add(nos,'plantula',0.06,{tom:[0.82,0.92,0.62]});
+      const top=nos[n];
+      plantulas.push({p:V(top[0],top[1],top[2]),n:4+2*Math.floor(R()*3),esc:0.7+0.6*h,yaw:rnd(0,6.283),time:0.6});
+    }
+  }
+
+  let ext=1; for(const t of tubes) for(const p of t.pts) ext=Math.max(ext,Math.hypot(p.x,p.z));
+  return {tubes,tips,props,plantulas,nGalhos,nRaiz,nAereas,nCrown,ext,raizExt:rz,frente:aInc+Math.PI/2,H,hb,mareAlta:0.3+1.1*mare*sm};
+}
+
+// ---------- malha dos galhos ----------
+function quadros(t){
+  const P=t.pts,n=P.length,N=[],T=new THREE.Vector3(),Tp=new THREE.Vector3(),Nn=new THREE.Vector3(),q=new THREE.Quaternion(),d=new THREE.Vector3();
+  const tans=[];
+  for(let i=0;i<n;i++){
+    if(i===0)T.subVectors(P[1],P[0]);else if(i===n-1)T.subVectors(P[i],P[i-1]);else T.subVectors(P[i+1],P[i-1]);
+    T.normalize();
+    if(i===0){Nn.set(0,1,0);if(Math.abs(T.y)>0.9)Nn.set(1,0,0);Nn.sub(d.copy(T).multiplyScalar(Nn.dot(T))).normalize()}
+    else{q.setFromUnitVectors(Tp,T);Nn.applyQuaternion(q);Nn.sub(d.copy(T).multiplyScalar(Nn.dot(T))).normalize()}
+    Tp.copy(T); N.push(Nn.clone()); tans.push(T.clone());
+  }
+  const len=[0]; for(let i=1;i<n;i++)len.push(len[i-1]+P[i].distanceTo(P[i-1]));
+  t.N=N; t.T=tans; t.len=len;
+}
+const segBaixo=r=>r>0.3?12:r>0.12?9:r>0.05?6:r>0.03?4:3;
+const segAlto=r=>r>0.3?26:r>0.12?18:r>0.05?12:r>0.025?8:6;
+// Constrói a malha de pedaços de tubos. alto=true: mais anéis, mais lados e relevo de verdade na superfície.
+function malhaTubos(pecas,alto,TC,chaoF){
+  chaoF=chaoF||terra;
+  const verts=[], P=[];
+  let nv=0, ni=0;
+  const plano=[];
+  for(const pc of pecas){
+    const t=pc.t, s=(alto?segAlto:segBaixo)(t.rad[pc.a]), sub=alto?2:1;
+    const anel=[];
+    for(let i=pc.a;i<=pc.b;i++){
+      if(i===pc.b||sub===1){anel.push([i,0]);continue}
+      for(let k=0;k<sub;k++) anel.push([i,k/sub]);
+    }
+    plano.push({pc,s,anel}); nv+=anel.length*(s+1); ni+=(anel.length-1)*s*6;
+    if(pc.capa) {nv+=1; ni+=s*3}
+  }
+  const pos=new Float32Array(nv*3), nor=new Float32Array(nv*3), uv=new Float32Array(nv*2), col=new Float32Array(nv*3), at=new Float32Array(nv), idx=(nv>65535?new Uint32Array(ni):new Uint16Array(ni));
+  let v=0,k=0;
+  const p=new THREE.Vector3(), Tn=new THREE.Vector3(), Nn=new THREE.Vector3(), B=new THREE.Vector3(), d=new THREE.Vector3();
+  const cr=(a,b,c,e,t)=>{const t2=t*t,t3=t2*t;return 0.5*((2*b)+(-a+c)*t+(2*a-5*b+4*c-e)*t2+(-a+3*b-3*c+e)*t3)};
+  for(const {pc,s,anel} of plano){
+    const t=pc.t, n=t.pts.length, base=v;
+    const voltas=Math.max(1,Math.round(2*Math.PI*t.rad[0]/0.45));
+    const tint=0.88+((t.pts[0].x*12.9898+t.pts[0].z*78.233)%1+1)%1*0.2;
+    for(const [i,f] of anel){
+      const i0=Math.max(0,i-1), i2=Math.min(n-1,i+1), i3=Math.min(n-1,i+2);
+      const A=t.pts[i0],Bp=t.pts[i],C=t.pts[i2],E=t.pts[i3];
+      if(f===0) p.copy(Bp); else p.set(cr(A.x,Bp.x,C.x,E.x,f),cr(A.y,Bp.y,C.y,E.y,f),cr(A.z,Bp.z,C.z,E.z,f));
+      const r=t.rad[i]+(t.rad[i2]-t.rad[i])*f, tm=t.tm[i]+(t.tm[i2]-t.tm[i])*f, L=t.len[i]+(t.len[i2]-t.len[i])*f;
+      Tn.copy(t.T[i]).lerp(t.T[i2],f).normalize(); Nn.copy(t.N[i]).lerp(t.N[i2],f); Nn.sub(d.copy(Tn).multiplyScalar(Nn.dot(Tn))).normalize();
+      B.crossVectors(Tn,Nn);
+      const vv=L/0.5;
+      let escuro=1; const gy=p.y-chaoF(p.x,p.z); if(gy<0.5) escuro=0.72+0.28*Math.max(0,gy)/0.5;
+      for(let j=0;j<=s;j++){
+        const a=j/s*Math.PI*2, ca=Math.cos(a), sa=Math.sin(a);
+        d.set(Nn.x*ca+B.x*sa,Nn.y*ca+B.y*sa,Nn.z*ca+B.z*sa);
+        let rr=r;
+        if(alto&&TC) rr=r*(1+(altCasca3(TC,p.x+d.x*r,p.y+d.y*r,p.z+d.z*r,d.x,d.y,d.z)-0.12)*Math.min(0.1,0.016/Math.max(r,0.02)*1.2));
+        pos[v*3]=p.x+d.x*rr; pos[v*3+1]=p.y+d.y*rr; pos[v*3+2]=p.z+d.z*rr;
+        nor[v*3]=d.x; nor[v*3+1]=d.y; nor[v*3+2]=d.z;
+        uv[v*2]=j/s*voltas; uv[v*2+1]=vv;
+        const c=tint*escuro, tm_=t.tom; if(Array.isArray(tm_)){col[v*3]=c*tm_[0];col[v*3+1]=c*tm_[1];col[v*3+2]=c*tm_[2]} else {const k=c*(tm_||1);col[v*3]=k;col[v*3+1]=k;col[v*3+2]=k*0.98} at[v]=tm; v++;
+      }
+    }
+    for(let i=0;i<anel.length-1;i++)for(let j=0;j<s;j++){
+      const a=base+i*(s+1)+j, b=a+1, c=a+s+1, e=c+1;
+      idx[k++]=a;idx[k++]=b;idx[k++]=c;idx[k++]=b;idx[k++]=e;idx[k++]=c;
+    }
+    if(pc.capa){ // ponta afinada fechada
+      const ult=t.pts[pc.b], ctr=v, last=base+(anel.length-1)*(s+1);
+      Tn.copy(t.T[pc.b]);
+      pos[v*3]=ult.x+Tn.x*t.rad[pc.b]*0.8; pos[v*3+1]=ult.y+Tn.y*t.rad[pc.b]*0.8; pos[v*3+2]=ult.z+Tn.z*t.rad[pc.b]*0.8;
+      nor[v*3]=Tn.x;nor[v*3+1]=Tn.y;nor[v*3+2]=Tn.z; uv[v*2]=0; uv[v*2+1]=0; col[v*3]=col[v*3+1]=col[v*3+2]=0.9; at[v]=t.tm[pc.b]; v++;
+      for(let j=0;j<s;j++){idx[k++]=ctr;idx[k++]=last+j;idx[k++]=last+j+1}
+    }
+  }
+  const g=new THREE.BufferGeometry();
+  g.setAttribute('position',new THREE.BufferAttribute(pos,3));
+  g.setAttribute('normal',new THREE.BufferAttribute(nor,3));
+  g.setAttribute('uv',new THREE.BufferAttribute(uv,2));
+  g.setAttribute('color',new THREE.BufferAttribute(col,3));
+  g.setAttribute('aT',new THREE.BufferAttribute(at,1));
+  g.setIndex(new THREE.BufferAttribute(idx,1));
+  g.computeBoundingSphere();
+  return g;
+}
+// Divide os tubos em pedaços e os pedaços em células de uma grade, para o nível de detalhe por distância.
+function particionar(tubes,cel){
+  const celulas=new Map();
+  for(const t of tubes){
+    quadros(t);
+    const n=t.pts.length, max=16;
+    for(let a=0;a<n-1;a+=max){
+      const b=Math.min(n-1,a+max+1), m=t.pts[Math.min(n-1,a+(b-a>>1))];
+      const key=Math.floor(m.x/cel)+','+Math.floor(m.z/cel);
+      if(!celulas.has(key))celulas.set(key,{key,pecas:[],c:new THREE.Vector3(),n:0,raio:0});
+      const C=celulas.get(key); C.pecas.push({t,a,b,capa:b===n-1&&t.kind!=='raiz'});
+      for(let i=a;i<=b;i++){C.c.add(t.pts[i]);C.n++}
+    }
+  }
+  for(const C of celulas.values()){
+    C.c.divideScalar(C.n); let rr=0;
+    for(const pc of C.pecas)for(let i=pc.a;i<=pc.b;i++)rr=Math.max(rr,pc.t.pts[i].distanceTo(C.c)+pc.t.rad[i]);
+    C.raio=rr;
+  }
+  return [...celulas.values()];
+}
+
+// ---------- folhas, propágulos e plântulas ----------
+function geoCartao(){
+  const g=new THREE.PlaneGeometry(1,1); g.rotateX(-Math.PI/2); // plano XZ, normal para cima
+  return g;
+}
+// folha elíptica solta (exportação e plântulas): do pecíolo em x=0 até a ponta em x=1
+function geoFolha(){
+  const s=new THREE.Shape();
+  s.moveTo(0,0); s.lineTo(0.1,0.02); s.bezierCurveTo(0.25,0.15,0.55,0.16,0.8,0.12); s.bezierCurveTo(0.95,0.09,1.0,0.03,1.0,0);
+  s.bezierCurveTo(1.0,-0.03,0.95,-0.09,0.8,-0.12); s.bezierCurveTo(0.55,-0.16,0.25,-0.15,0.1,-0.02); s.lineTo(0,0);
+  const g=new THREE.ShapeGeometry(s,6); g.rotateX(-Math.PI/2);
+  // um pouco dobrada pela nervura, como folha grossa
+  const p=g.attributes.position; for(let i=0;i<p.count;i++){const x=p.getX(i), z=p.getZ(i); p.setY(i,0.9*z*z+0.04*Math.sin(Math.PI*x))}
+  g.deleteAttribute('uv'); g.computeVertexNormals(); return g;
+}
+// Propágulo: pendurado em y=0 pelo cálice marrom, corpo verde que engrossa embaixo e termina em ponta. Comprimento 1.
+function geoPropagulo(lados){
+  const pr=[[0,0.02],[0.03,0.01],[0.045,-0.02],[0.04,-0.06],[0.026,-0.08],[0.028,-0.2],[0.034,-0.45],[0.042,-0.7],[0.045,-0.82],[0.036,-0.92],[0.016,-0.98],[0,-1]].map(([x,y])=>new THREE.Vector2(x,y));
+  const g=new THREE.LatheGeometry(pr,lados||10), p=g.attributes.position, c=[];
+  for(let i=0;i<p.count;i++){const y=p.getY(i);
+    if(y>-0.075) c.push(0.4,0.27,0.16);                                   // cálice
+    else {const t=(-y-0.08)/0.92; c.push(0.32-0.05*t,0.46-0.1*t*t,0.16-0.03*t)} } // verde, escurecendo na ponta
+  g.setAttribute('color',new THREE.Float32BufferAttribute(c,3));
+  g.deleteAttribute('uv'); g.deleteAttribute('normal'); g.computeVertexNormals(); return g;
+}
+
+// Cachos de folhas: cada cartão traz rosetas de folhas desenhadas na textura. Saúde baixa e desfolha tiram cartões
+// e deixam mais folhas amarelas. Devolve também os propágulos pendurados e as folhinhas das plântulas.
+function folhagem(P,G){
+  const R=rng32(P.seed*31+5), rnd=(a,b)=>a+(b-a)*R();
+  const mats=[], cores=[], tiles=[], tempos=[], pmats=[], pcores=[], ptempos=[], fmats=[], fcores=[], ftempos=[];
+  const saude=P.saude??0.9, doente=1-saude;
+  const defol=Math.min(0.92,(P.defol??0.1)+doente*0.75), amar=Math.min(0.9,(P.amar??0.08)+doente*0.55);
+  const m=new THREE.Matrix4(), q=new THREE.Quaternion(), s=new THREE.Vector3(), X=new THREE.Vector3(), Y=new THREE.Vector3(), Z=new THREE.Vector3(), c=new THREE.Color(), pp=new THREE.Vector3();
+  // cor do cartão: verde-escuro lustroso, com manchas da copa mais amareladas ou mais azuladas
+  const tinta=(hs,val)=>{c.setRGB((1+0.45*hs)*val,(1+0.06*hs)*val,Math.max(0.25,1-0.5*hs)*val)};
+  const nc=P.leaves/10, ls=P.leafScale??1;
+  const poe=(x,y,z,nx,ny,nz,sc,t,amarela)=>{
+    Y.set(nx,ny,nz).normalize(); X.set(R()-.5,0,R()-.5); X.addScaledVector(Y,-X.dot(Y)); if(X.lengthSq()<1e-6)X.set(1,0,0); X.normalize(); Z.crossVectors(X,Y);
+    m.makeBasis(X,Y,Z).scale(s.set(sc,sc,sc)).setPosition(pp.set(x,y,z));
+    mats.push(m.clone()); cores.push(c.r,c.g,c.b); tiles.push(R()<0.5?0:1); tempos.push(t);
+  };
+  for(const t of G.tips){
+    const pn=Math.sin(t.p.x*0.31+1.7)*Math.sin(t.p.z*0.37+0.3)+0.5*Math.sin((t.p.x+t.p.z)*0.6);
+    const hs0=0.3*pn+rnd(-0.35,0.25), val0=rnd(0.72,1.15), amarela=R()<amar*0.45;
+    const nk=Math.floor(nc)+(R()<nc%1?1:0);
+    for(let k=0;k<nk;k++){
+      if(R()<defol) continue;
+      if(amarela) c.setRGB(rnd(1.5,1.8),rnd(1.15,1.3),rnd(0.45,0.6)); else tinta(hs0+rnd(-0.1,0.1),val0*rnd(0.9,1.1));
+      const sc=0.56*ls*rnd(0.8,1.2), o=0.16*ls;
+      poe(t.p.x+rnd(-o,o)+t.d.x*0.05*k,t.p.y+rnd(-o,o)*0.6-k*0.04*ls,t.p.z+rnd(-o,o)+t.d.z*0.05*k,(R()-.5)*1.4+t.d.x*0.5,1,(R()-.5)*1.4+t.d.z*0.5,sc,t.time);
+    }
+  }
+  // a copa fecha: onde o domo tem vão entre as pontas, cartões preenchem por cima e descem um pouco pela borda
+  if(G.tips.length&&P.leaves>0){
+    const CEL=1.6, mapa=new Map(), ch=(x,z)=>Math.floor(x/CEL)+','+Math.floor(z/CEL);
+    let hmax=0; for(const t of G.tips){const k=ch(t.p.x,t.p.z);let l=mapa.get(k);if(!l)mapa.set(k,l=[]);l.push(t);hmax=Math.max(hmax,t.p.y)}
+    const perto=(x,z)=>{let mel=null,md=1.7*1.7;const ix=Math.floor(x/CEL),iz=Math.floor(z/CEL);
+      for(let a=-1;a<=1;a++)for(let b=-1;b<=1;b++){const l=mapa.get((ix+a)+','+(iz+b));if(!l)continue;for(const t of l){const d=(t.p.x-x)**2+(t.p.z-z)**2;if(d<md){md=d;mel=t}}}return mel};
+    let lim=1; for(const t of G.tips) lim=Math.max(lim,Math.hypot(t.p.x,t.p.z));
+    const PASSO=(P.budget||9000)<6000?1.0:0.8, fol=Math.min(1.5,P.leaves/18);
+    for(let gx=-lim;gx<=lim;gx+=PASSO)for(let gz=-lim;gz<=lim;gz+=PASSO){
+      const x=gx+rnd(-0.5,0.5)*PASSO, z=gz+rnd(-0.5,0.5)*PASSO;
+      const t=perto(x,z); if(!t||R()<defol) continue;
+      const pn=Math.sin(x*0.31+1.7)*Math.sin(z*0.37+0.3), hs=0.3*pn+rnd(-0.35,0.25), val=rnd(0.7,1.1);
+      const nk=Math.round((1.6+R()*1.4)*fol);
+      for(let k=0;k<nk;k++){
+        if(R()<amar*0.25) c.setRGB(rnd(1.5,1.8),rnd(1.15,1.3),rnd(0.45,0.6)); else tinta(hs+rnd(-0.1,0.1),val*rnd(0.9,1.1));
+        const y=t.p.y+rnd(-0.15,0.35)-k*rnd(0.15,0.35)*ls;
+        poe(x+rnd(-0.4,0.4),y,z+rnd(-0.4,0.4),(R()-.5)*1.2,1,(R()-.5)*1.2,0.6*ls*rnd(0.85,1.2),t.time+0.15);
+      }
+    }
+  }
+  // propágulos pendurados e espetados na lama
+  for(const pr of G.props){
+    q.setFromUnitVectors(new THREE.Vector3(0,-1,0),pr.d); q.multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0,1,0),rnd(0,6.283)));
+    m.compose(pr.p,q,s.set(pr.L,pr.L,pr.L));
+    const v=rnd(0.85,1.1); pmats.push(m.clone()); pcores.push(v,v*rnd(0.95,1.05),v); ptempos.push(pr.time);
+    pr.M=m.clone();
+  }
+  // folhinhas das plântulas (folhas soltas de verdade, para ver de perto)
+  for(const pl of G.plantulas){
+    const pares=Math.max(1,pl.n>>1);
+    for(let i=0;i<pares;i++)for(const lado of [0,Math.PI]){
+      const a=pl.yaw+i*Math.PI/2+lado+rnd(-0.2,0.2), sc=0.11*pl.esc*(1-0.18*i)*rnd(0.85,1.15), sobe=rnd(0.2,0.6);
+      q.setFromEuler(new THREE.Euler(0,-a,sobe,'YZX'));
+      m.compose(pp.set(pl.p.x,pl.p.y-i*0.02,pl.p.z),q,s.set(sc,sc,sc));
+      fmats.push(m.clone()); const g=rnd(0.85,1.15); fcores.push(0.2*g,0.42*g,0.12*g); ftempos.push(pl.time);
+    }
+  }
+  return {mats,cores,tiles,tempos,pmats,pcores,ptempos,fmats,fcores,ftempos};
+}
+
+function distEnquadrar(cam,center,dir,pts,fill){
+  const p=new THREE.Vector3();
+  const m=dist=>{
+    cam.position.copy(center).addScaledVector(dir,dist); cam.lookAt(center); cam.updateMatrixWorld(); cam.updateProjectionMatrix();
+    let mx=0;
+    for(const v of pts){ p.copy(v).applyMatrix4(cam.matrixWorldInverse); if(-p.z<cam.near) return 1e9; p.applyMatrix4(cam.projectionMatrix); mx=Math.max(mx,Math.abs(p.x),Math.abs(p.y)); }
+    return mx;
+  };
+  let lo=0.5, hi=5000;
+  for(let i=0;i<50;i++){const mid=(lo+hi)/2; if(m(mid)>fill) lo=mid; else hi=mid}
+  m(hi); return hi;
+}
+
+const NOS=[
+  {id:'planta',nome:'Planta',ns:null,txt:'Idade e saúde da árvore. Saúde baixa seca raminhos, tira folhas e amarela as que ficam.',sl:[
+    ['mat','Maturidade',0.2,1,0.05,1,''],
+    ['saude','Saúde (morrendo ↔ viçosa)',0,1,0.05,0.9,'']]},
+  {id:'tronco',nome:'Tronco',ns:'nsTronco',txt:'Altura, largura, inclinação e o quanto o tronco fica suspenso, apoiado só nas raízes.',sl:[
+    ['height','Altura da árvore',3,14,0.5,8,' m'],
+    ['thick','Largura do tronco',0.5,1.6,0.05,1,''],
+    ['tInc','Inclinação',0,1,0.05,0.35,''],
+    ['tCurv','Curvatura',0,1,0.05,0.5,''],
+    ['susp','Tronco suspenso nas raízes',0,1,0.05,0.35,'']]},
+  {id:'galhos',nome:'Galhos',ns:'nsGalhos',txt:'Copa em domo baixo e denso, com galhos que se dividem em zigue-zague.',sl:[
+    ['gGrand','Galhos grandes',0,1,0.05,0.5,''],
+    ['gMed','Galhos médios',0,1,0.05,0.5,''],
+    ['gPeq','Galhos pequenos',0,1,0.05,0.8,''],
+    ['gAng','Abertura dos galhos',0,1,0.05,0.55,''],
+    ['gComp','Comprimento dos galhos',0.6,1.4,0.05,1,'×'],
+    ['poda','Galhos grandes quebrados',0,1,0.05,0.15,''],
+    ['seco','Raminhos secos',0,1,0.05,0.3,'']]},
+  {id:'raizes',nome:'Raízes do tronco',ns:'nsRaizes',txt:'Rizóforos que saem do tronco em arco, se abrem em candelabro e entram na lama.',sl:[
+    ['rN','Quantidade',0,1,0.05,0.7,''],
+    ['rLarg','Largura',0.4,1.6,0.05,0.8,''],
+    ['rAng','Ângulo de saída (para cima ↔ para baixo)',0,1,0.05,0.5,''],
+    ['rCurv','Curvatura do arco',0,1,0.05,0.5,''],
+    ['rTrop','Tropismo (vira para baixo mais cedo)',0,1,0.05,0.35,''],
+    ['rEsp','Espalhamento',0,1,0.05,0.6,''],
+    ['rRam','Ramificação (candelabro e arcos novos)',0,1,0.05,0.6,''],
+    ['mare','Amplitude da maré (altura dos arcos)',0,1,0.05,0.6,'']]},
+  {id:'aereas',nome:'Raízes dos galhos',ns:'nsAereas',txt:'Raízes que descem dos galhos: umas chegam na lama e abrem pés, outras ficam penduradas.',sl:[
+    ['aDens','Densidade',0,1,0.05,0.4,''],
+    ['aComp','Quantas chegam na lama',0,1,0.05,0.75,''],
+    ['aEsp','Abertura dos pés',0,1,0.05,0.6,''],
+    ['aPend','Raízes aéreas finas penduradas',0,1,0.05,0.25,'']]},
+  {id:'emar',nome:'Emaranhado',ns:'nsEmar',txt:'Arcos novos que atravessam os vãos da lama, até o chão ficar coberto de raízes.',sl:[
+    ['emar','Densidade de arcos no chão',0,2,0.1,1,'']]},
+  {id:'folhas',nome:'Folhas',ns:null,txt:'Folhas grossas e brilhantes, em rosetas na ponta dos raminhos.',sl:[
+    ['leaves','Folhagem por ponta',0,50,1,26,''],
+    ['leafScale','Tamanho das folhas',0.5,2,0.05,1,'×'],
+    ['amar','Folhas amarelas',0,0.6,0.02,0.08,''],
+    ['defol','Desfolha aleatória',0,1,0.05,0.1,'']]},
+  {id:'prop',nome:'Propágulos e plântulas',ns:'nsProp',txt:'As “canetas” verdes que pendem dos galhos e as plantinhas novas na lama.',sl:[
+    ['prop','Propágulos pendurados',0,1,0.05,0.4,''],
+    ['plant','Plântulas',0,1,0.05,0.5,''],
+    ['pEsp','Espalhamento das plântulas',0,1,0.05,0.5,''],
+    ['pOff','Distância das plântulas',0,1,0.05,0.6,'']]},
+];
+const SL=NOS.flatMap(n=>n.sl);
+const CHAVE='manguezal-v1';
+const D={seed:2026};
+for(const s of SL) D[s[0]]=s[5];
+for(const n of NOS) if(n.ns) D[n.ns]=0;
+// ---------- página WebGPU: o mesmo gerador, materiais em TSL e o pipeline de meshlets do three ----------
+const $=s=>document.querySelector(s);
+const MOB=matchMedia('(pointer:coarse)').matches||Math.min(innerWidth,innerHeight)<600;
+const TESTE=/[?&]teste/.test(location.search);
+const aviso=t=>{$('#aviso-texto').textContent=t;$('#aviso').hidden=false;$('#info').textContent=''};
+const fmtN=new Intl.NumberFormat('pt-BR');
+async function iniciar(){
+  const FORCA=TESTE&&/forcarWebGL/.test(location.search);
+  if(!navigator.gpu&&!FORCA){aviso('Este navegador não tem WebGPU. Abra no Chrome ou no Edge de um computador, ou no iPhone com iOS 26, ou use a versão WebGL.');return}
+  const renderer=new THREE.WebGPURenderer({antialias:!MOB,powerPreference:'high-performance',forceWebGL:FORCA});
+  await renderer.init();
+  if(!renderer.backend.isWebGPUBackend&&!FORCA){aviso('O navegador não entregou WebGPU, então os meshlets não rodam aqui. A versão WebGL funciona neste aparelho.');return}
+  renderer.setPixelRatio(Math.min(devicePixelRatio,MOB?1.5:2)); renderer.setSize(innerWidth,innerHeight);
+  renderer.toneMapping=THREE.ACESFilmicToneMapping; renderer.shadowMap.enabled=true;
+  document.body.prepend(renderer.domElement);
+  const meshlet=new MeshletDrawingPipeline({lodThreshold:1,occlusionCulling:true}), padrao=new THREE.StandardDrawingPipeline();
+  renderer.drawingPipeline=meshlet;
+  const t0=performance.now();
+
+  // ---------- texturas (as mesmas do WebGL, feitas por código) ----------
+  const dtex=(d,W,H,srgb,rep)=>{const t=new THREE.DataTexture(d,W,H,THREE.RGBAFormat);if(srgb)t.colorSpace=THREE.SRGBColorSpace;if(rep)t.wrapS=t.wrapT=THREE.RepeatWrapping;
+    t.generateMipmaps=true;t.minFilter=THREE.LinearMipmapLinearFilter;t.magFilter=THREE.LinearFilter;t.anisotropy=8;t.needsUpdate=true;return t};
+  const TC=texCasca(512), TF=texFolhas(MOB?256:512), TG=texChao(MOB?512:1024);
+  const tCasca=dtex(TC.cor,512,512,true,true), rCasca=dtex(TC.rug,512,512,false,true);
+  const tFolha=dtex(TF.rgba,TF.W,TF.H,true,false);
+  const tChao=dtex(TG.cor,TG.N,TG.N,true,true), nChao=dtex(TG.normal,TG.N,TG.N,false,true);
+
+  // ---------- relevo em TSL: a mesma conta do JS (ondas rasas e dois canais) ----------
+  const terraN=p=>{const m=float(0.3).add(smoothstep(30,150,p.length()).mul(0.7)); let h=float(0);
+    for(const [a,l,A,f,lg] of ONDAS){let t=sin(dot(p,vec2(Math.cos(a),Math.sin(a))).mul(6.283185307/l).add(f)).mul(A); if(lg)t=t.mul(m); h=h.add(t)}
+    for(const [c,a1,f1,p1,a2,f2,p2,w,d,e] of CANAIS){const u=e?p.y:p.x, v=e?p.x:p.y; const mm=float(c).add(sin(u.mul(f1).add(p1)).mul(a1)).add(sin(u.mul(f2).add(p2)).mul(a2)); const q=v.sub(mm).div(w); h=h.sub(exp(q.mul(q).negate()).mul(d))}
+    return h.sub(TERRA0)};
+  const uNivel=uniform(-0.276), uMare=uniform(1.0);
+
+  // ---------- materiais ----------
+  // casca: textura projetada nos três eixos pela posição no mundo (sem costura), tom do galho, barro e marca da maré
+  const matCasca=new THREE.MeshStandardNodeMaterial({roughness:1});
+  {const tri=triplanarTexture(texture(tCasca),null,null,float(1/TILE_CASCA),positionWorld,normalWorld);
+    let cor=tri.rgb.mul(attribute('color','vec3'));
+    const hg=positionWorld.y.sub(terraN(positionWorld.xz));
+    const mare=float(1).sub(smoothstep(uMare.sub(0.15),uMare.add(0.15),hg));
+    cor=mix(cor,cor.mul(vec3(0.7,0.69,0.62)),mare);
+    cor=mix(cor,vec3(0.37,0.32,0.26),float(1).sub(smoothstep(0.03,0.4,hg)).mul(0.85));
+    matCasca.colorNode=cor;
+    matCasca.roughnessNode=triplanarTexture(texture(rCasca),null,null,float(1/TILE_CASCA),positionWorld,normalWorld).g;}
+  // folhas: cartões recortados do atlas, um lado só (o verso é uma cópia virada, porque os meshlets não aceitam material de dois lados)
+  const matFolha=new THREE.MeshStandardNodeMaterial({roughness:0.38,alphaTest:0.5});
+  {const tf=texture(tFolha,vec2(uv().x.mul(0.5).add(attribute('aTile','float').mul(0.5)),uv().y)); const c=tf.rgb.mul(attribute('color','vec3'));
+    matFolha.colorNode=vec4(c,tf.a); matFolha.emissiveNode=c.mul(attribute('aLuz','float'));}
+
+  // ---------- árvores ----------
+  const folhasDe=(P,G,seed)=>{
+    const F=folhagem(P,G), n=F.mats.length, gC=geoCartao(), cp=gC.attributes.position, cu=gC.attributes.uv, ci=gC.index, nv=cp.count, ni=ci.count;
+    const pos=new Float32Array(2*n*nv*3), nor=new Float32Array(2*n*nv*3), uvA=new Float32Array(2*n*nv*2), col=new Float32Array(2*n*nv*3), til=new Float32Array(2*n*nv), luz=new Float32Array(2*n*nv), idx=new Uint32Array(2*n*ni);
+    const v=new THREE.Vector3(), nm=new THREE.Matrix3();
+    for(let i=0;i<n;i++){const M=F.mats[i]; nm.getNormalMatrix(M);
+      for(let j=0;j<nv;j++){v.fromBufferAttribute(cp,j).applyMatrix4(M);const px=v.x,py=v.y,pz=v.z;v.set(0,1,0).applyMatrix3(nm).normalize();
+        for(const lado of [0,1]){const o=lado*n*nv+i*nv+j, s=lado?-1:1;pos.set([px,py,pz],o*3);nor.set([v.x*s,v.y*s,v.z*s],o*3);uvA[o*2]=cu.getX(j);uvA[o*2+1]=cu.getY(j);
+          col.set([F.cores[i*3],F.cores[i*3+1],F.cores[i*3+2]],o*3);til[o]=F.tiles[i];luz[o]=lado?0.4:0.06}}
+      for(let j=0;j<ni;j+=3){const a=ci.getX(j),b=ci.getX(j+1),c=ci.getX(j+2), f=i*ni+j, t=n*ni+i*ni+j, o1=i*nv, o2=n*nv+i*nv;
+        idx[f]=a+o1;idx[f+1]=b+o1;idx[f+2]=c+o1; idx[t]=a+o2;idx[t+1]=c+o2;idx[t+2]=b+o2}}
+    const g=new THREE.BufferGeometry();
+    for(const [k,a,s] of [['position',pos,3],['normal',nor,3],['uv',uvA,2],['color',col,3],['aTile',til,1],['aLuz',luz,1]]) g.setAttribute(k,new THREE.BufferAttribute(a,s));
+    g.setIndex(new THREE.BufferAttribute(idx,1)); g.computeBoundingSphere(); return {g,F}};
+  const casca=(G,chaoF)=>{const pecas=particionar(G.tubes,1000).flatMap(C=>C.pecas); const g=malhaTubos(pecas,true,TC,chaoF); g.deleteAttribute('aT'); g.computeBoundingSphere(); return g};
+
+  const scene=new THREE.Scene();
+  // árvore principal: a mesma da versão WebGL (semente e controles padrão), toda em alta, sem blocos
+  const P={...D,budget:MOB?5000:9000,maxRaiz:MOB?520:900,maxFill:MOB?70:120,maxPlant:MOB?22:36,depthMax:4,cel:8,leaves:MOB?Math.round(D.leaves*0.75):D.leaves};
+  const G=gerar(P), gT=casca(G), {g:gF}=folhasDe(P,G,P.seed);
+  const arv=new THREE.Group();
+  for(const [g,m] of [[gT,matCasca],[gF,matFolha]]){const me=new THREE.Mesh(g,m);me.castShadow=me.receiveShadow=true;arv.add(me)}
+  scene.add(arv);
+  let ext=0; for(const t of G.tubes)for(const p of t.pts)ext=Math.max(ext,Math.hypot(p.x,p.z));
+
+  // as 4 árvores-base em alta, cada uma repetida na faixa com giro, escala e tom próprios
+  const VARS=[{seed:11,height:7,tInc:0.25,susp:0.3,rN:0.6,rEsp:0.5,gGrand:0.5},{seed:23,height:8.5,tInc:0.6,susp:0.7,rN:0.75,rEsp:0.65,gAng:0.45,aDens:0.5},
+    {seed:37,height:6,tInc:0.15,susp:0.15,rN:0.5,rEsp:0.45,gAng:0.7,aPend:0.35},{seed:53,height:9,tInc:0.45,susp:0.5,rN:0.85,rEsp:0.7,gGrand:0.7,aDens:0.3}];
+  const BASEV={mat:0.9,saude:0.9,thick:1,tCurv:0.5,gMed:0.45,gPeq:0.65,gAng:0.55,gComp:1,poda:0.1,seco:0.25,rLarg:0.8,rAng:0.5,rCurv:0.5,rTrop:0.35,rRam:0.45,mare:0.6,
+    aComp:0.7,aEsp:0.6,aDens:0.3,aPend:0.12,emar:0.3,maxFill:40,leaves:24,leafScale:1.15,amar:0.08,defol:0.1,prop:0,plant:0,budget:MOB?900:1500,maxRaiz:MOB?140:220,depthMax:4,kink:0.45,cel:10};
+  const bases=VARS.map(p=>{const Pv={...BASEV,...p}, Gv=gerar(Pv); return {gT:casca(Gv,()=>0),gF:folhasDe(Pv,Gv,p.seed).g,R:Math.max(...Gv.tubes.flatMap(t=>t.pts.map(q=>Math.hypot(q.x,q.z))))}});
+  // onde nascem: a faixa de mangue atrás da árvore principal (a mesma regra da versão WebGL)
+  const lugares=[];
+  {const R=rng32(P.seed*7+3), C=MOB?5.2:4.3, f1=R()*6.28, f2=R()*6.28, fr=G.frente, cf=Math.cos(fr), sf=Math.sin(fr), FUN=MOB?48:66, MEIA=MOB?95:135;
+    const campo=(x,z)=>0.5+0.32*Math.sin(x*0.011+f1)*Math.sin(z*0.013+f2)+0.18*Math.sin((x-z)*0.031+f2)*Math.sin((x+z)*0.027+f1);
+    const naFaixa=(x,z)=>{const u=x*cf+z*sf, w=-x*sf+z*cf;
+      const frente=2.5+3.2*Math.sin(w*0.083+f1)+1.6*Math.sin(w*0.21+f2), fundo=-FUN-9*Math.sin(w*0.047+f2)-4*Math.sin(w*0.13+f1), ponta=MEIA+16*Math.sin(u*0.05+f1);
+      if(u>frente||u<fundo||Math.abs(w)>ponta) return 0;
+      return Math.min(1,(frente-u)/2.5+0.35)*Math.min(1,(ponta-Math.abs(w))/22)*Math.min(1,(u-fundo)/10+0.3)};
+    for(let gx=-200;gx<200;gx+=C)for(let gz=-200;gz<200;gz+=C){
+      const x=gx+R()*C*0.9, z=gz+R()*C*0.9, c=campo(x,z), sorte=R(), v=Math.floor(R()*4), rot=R()*Math.PI*2;
+      const k=naFaixa(x,z); if(!k||sorte>k*(0.9+0.1*c)) continue;
+      const r=Math.hypot(x,z); if(r>228||r<Math.max(5.5,ext*0.62)) continue; if(r<ext+6&&x*cf+z*sf>-ext*0.6) continue;
+      const dentro=Math.min(1,Math.max(0,-(x*cf+z*sf))/18), s=(0.72+R()*0.38)*(0.8+0.5*dentro)*(0.9+0.2*c), b=0.86+R()*0.26, q=R()-0.5;
+      lugares.push({x,z,y:terra(x,z)-0.15*s,v,s,rot,tom:[b*(1+0.1*q),b*(1+0.03*q),b*(1-0.12*q)]})}}
+  {const lim=+(new URLSearchParams(location.search).get('viz')||0); if(lim>0&&lugares.length>lim){lugares.sort((a,b)=>Math.hypot(a.x,a.z)-Math.hypot(b.x,b.z)); lugares.length=lim}}
+  const mq=new THREE.Matrix4(), qq=new THREE.Quaternion(), cc=new THREE.Color(), Yv=new THREE.Vector3(0,1,0);
+  let trisViz=0;
+  bases.forEach((B,bi)=>{const L=lugares.filter(l=>l.v===bi); if(!L.length) return;
+    for(const [g,m] of [[B.gT,matCasca],[B.gF,matFolha]]){const im=new THREE.InstancedMesh(g,m,L.length);
+      L.forEach((l,i)=>{qq.setFromAxisAngle(Yv,l.rot);mq.compose(new THREE.Vector3(l.x,l.y,l.z),qq,new THREE.Vector3(l.s,l.s,l.s));im.setMatrixAt(i,mq);im.setColorAt(i,cc.setRGB(...l.tom))});
+      im.castShadow=im.receiveShadow=true; scene.add(im); trisViz+=g.index.count/3*L.length}});
+
+  // ---------- chão, água e céu ----------
+  const anel=(y0)=>{const raios=[0]; let r=0; while(r<60){r+=0.5;raios.push(r)} while(r<1500){r*=1.03;raios.push(r)}
+    const S=MOB?192:320, pos=[], idx=[]; pos.push(0,y0?0:terra(0,0),0);
+    for(let i=1;i<raios.length;i++)for(let j=0;j<S;j++){const a=j/S*Math.PI*2, x=Math.cos(a)*raios[i], z=Math.sin(a)*raios[i]; pos.push(x,y0?0:terra(x,z),z)}
+    for(let j=0;j<S;j++)idx.push(0,1+(j+1)%S,1+j);
+    for(let i=1;i<raios.length-1;i++)for(let j=0;j<S;j++){const a=1+(i-1)*S+j,b=1+(i-1)*S+(j+1)%S,c=a+S,d=b+S;idx.push(a,b,c,b,d,c)}
+    const g=new THREE.BufferGeometry(); g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3)); g.setIndex(idx); g.computeVertexNormals();
+    const uvs=new Float32Array(pos.length/3*2); for(let i=0;i<pos.length/3;i++){uvs[i*2]=pos[i*3]/4;uvs[i*2+1]=pos[i*3+2]/4} g.setAttribute('uv',new THREE.BufferAttribute(uvs,2)); return g};
+  const matChao=new THREE.MeshStandardNodeMaterial({roughness:0.95});
+  {const w=positionWorld.xz, c=0.6967, s=0.7174, wB=vec2(w.x.mul(c).add(w.y.mul(s)),w.x.mul(-s).add(w.y.mul(c))).div(3.3).add(vec2(0.37,0.61));
+    const pe=smoothstep(0.38,0.62,sin(w.x.mul(0.071)).mul(sin(w.y.mul(0.093))).mul(0.35).add(sin(w.x.mul(0.23).add(w.y.mul(0.19))).mul(0.15)).add(0.5));
+    const cor=mix(texture(tChao,w.div(4)).rgb,texture(tChao,wB).rgb,pe);
+    const wt=float(1).sub(smoothstep(uNivel.add(0.02),uNivel.add(0.6),positionWorld.y));
+    matChao.colorNode=cor.mul(float(1).sub(wt.mul(0.3)));
+    matChao.normalNode=normalMap(texture(nChao,w.div(4)),vec2(1.2,1.2));
+    matChao.roughnessNode=float(0.95).sub(wt.mul(0.6));}
+  const chao=new THREE.Mesh(anel(false),matChao); chao.receiveShadow=true; scene.add(chao);
+  const matAgua=new THREE.MeshStandardNodeMaterial({transparent:true,roughness:0.1,metalness:0,depthWrite:false});
+  {const fu=uNivel.sub(terraN(positionWorld.xz)); matAgua.colorNode=mix(vec3(0.4,0.36,0.26),vec3(0.2,0.19,0.13),smoothstep(0.0,1.2,fu));
+    matAgua.opacityNode=smoothstep(0.0,0.5,fu).mul(0.72).add(0.12).mul(smoothstep(-0.02,0.04,fu));}
+  const agua=new THREE.Mesh(anel(true),matAgua); agua.position.y=uNivel.value; agua.renderOrder=2; scene.add(agua);
+  const CEU=new THREE.Color('#dfeee9'), TOPO=new THREE.Color('#8fc0e0');
+  const matCeu=new THREE.MeshBasicNodeMaterial({side:THREE.BackSide,fog:false,depthWrite:false});
+  matCeu.colorNode=mix(vec3(CEU.r,CEU.g,CEU.b),vec3(TOPO.r,TOPO.g,TOPO.b),pow(max(normalize(positionLocal).y,0.0),0.5));
+  scene.add(new THREE.Mesh(new THREE.SphereGeometry(1500,32,16),matCeu));
+  scene.fog=new THREE.Fog(CEU,40,700);
+  const hemi=new THREE.HemisphereLight('#eaf3ff','#9c8c72',1.3), sol=new THREE.DirectionalLight('#fff0d2',3.4);
+  const dirSol=new THREE.Vector3(0.45,1,0.3).normalize(); sol.position.copy(dirSol).multiplyScalar(80); sol.castShadow=true;
+  sol.shadow.mapSize.set(MOB?2048:4096,MOB?2048:4096); sol.shadow.bias=-0.0003; sol.shadow.normalBias=0.03;
+  Object.assign(sol.shadow.camera,{left:-26,right:26,top:26,bottom:-26,near:1,far:220}); sol.shadow.camera.updateProjectionMatrix();
+  scene.add(hemi,sol,sol.target);
+
+  // ---------- matte painting: as mesmas 16 placas e imagens da versão WebGL ----------
+  {const NP=16,CW=2,CH=8,R0=250,H0=4,TH=Math.tan(Math.PI/NP),TV=TH*308/2048, pos=[],uvs=[],nr=[],idx=[];
+    for(let k=0;k<NP;k++){const a=k/NP*Math.PI*2, sx=Math.sin(a), sz=Math.cos(a), cx=sx*R0, cz=sz*R0, hw=R0*TH, hh=R0*TV, rx=-sz, rz=sx, u0=(k%CW)/CW, v1=1-Math.floor(k/CW)/CH, du=1/CW, dv=1/CH, b=pos.length/3;
+      for(const [i,j] of [[-1,-1],[1,-1],[1,1],[-1,1]]){pos.push(cx+rx*hw*i,H0+hh*j,cz+rz*hw*i);uvs.push(u0+du*(i+1)/2,v1-dv+dv*(j+1)/2);nr.push(-sx,0,-sz)}
+      idx.push(b,b+1,b+2,b,b+2,b+3)}
+    const g=new THREE.BufferGeometry(); g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3)); g.setAttribute('uv',new THREE.Float32BufferAttribute(uvs,2)); g.setAttribute('normal',new THREE.Float32BufferAttribute(nr,3)); g.setIndex(idx);
+    const ld=new THREE.TextureLoader(), suf=MOB?'-m':'';
+    const pega=(n,srgb)=>new Promise(res=>ld.load('matte-'+n+suf+'.webp',t=>{t.colorSpace=srgb?THREE.SRGBColorSpace:THREE.NoColorSpace;t.anisotropy=8;res(t)},undefined,()=>res(null)));
+    Promise.all([pega('cor',true),pega('normal',false)]).then(([a,b])=>{if(!a||!b) return;
+      const m=new THREE.MeshStandardNodeMaterial({map:a,normalMap:b,alphaTest:0.5,roughness:0.9}); const me=new THREE.Mesh(g,m); me.frustumCulled=false; scene.add(me)});}
+
+  // ---------- câmera de fora: igual à versão WebGL (de frente, 12° de cima, a árvore enchendo 90% da tela) ----------
+  const camera=new THREE.PerspectiveCamera(35,innerWidth/innerHeight,0.1,4000);
+  const controls=new OrbitControls(camera,renderer.domElement); controls.enableDamping=true; controls.maxPolarAngle=Math.PI*0.495; controls.minDistance=1; controls.maxDistance=900;
+  const am=[]; for(const t of G.tubes){if(t.kind==='plantula')continue;for(let i=0;i<t.pts.length;i+=4){const p=t.pts[i];if(p.y>terra(p.x,p.z)-0.05)am.push(p)}}
+  const lf=0.3*(P.leafScale??1); for(let i=0;i<G.tips.length;i+=Math.max(1,Math.floor(G.tips.length/3000))){const p=G.tips[i].p;am.push(p.clone().add(new THREE.Vector3(0,lf,0)),p.clone().add(new THREE.Vector3(lf,0,0)),p.clone().add(new THREE.Vector3(-lf,0,0)))}
+  const box=new THREE.Box3().setFromPoints(am);
+  const enquadrar=()=>{const c=box.getCenter(new THREE.Vector3()), e=12*Math.PI/180, fr=G.frente;
+    distEnquadrar(camera,c,new THREE.Vector3(Math.cos(fr)*Math.cos(e),Math.sin(e),Math.sin(fr)*Math.cos(e)),am,0.9); controls.target.copy(c); controls.update()};
+  enquadrar();
+  addEventListener('resize',()=>{renderer.setSize(innerWidth,innerHeight);camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix()});
+  $('#enq').onclick=enquadrar;
+
+  // ---------- painel, medidas ----------
+  const trisArv=(gT.index.count+gF.index.count)/3, msGera=performance.now()-t0;
+  $('#info').textContent=`${lugares.length+1} árvores · ${fmtN.format(Math.round((trisArv+trisViz)/1e6))} mi de triângulos na cena`;
+  $('#stats').textContent=`Árvore principal: ${fmtN.format(Math.round(trisArv/1000))} mil triângulos. Vizinhas: ${lugares.length} cópias das 4 árvores-base, ${fmtN.format(Math.round(trisViz/1e6))} milhões no total. Montado em ${Math.round(msGera)} ms.`;
+  $('#abrir').onclick=()=>{const on=$('#painel').classList.toggle('on');$('#abrir').setAttribute('aria-expanded',on);$('#abrir').textContent=on?'×':'⋯'};
+  $('#c-meshlet').onchange=e=>{renderer.drawingPipeline=e.target.checked?meshlet:padrao};
+  $('#c-clusters').onchange=e=>{meshlet.debug=e.target.checked};
+  let quadros=0, janela=performance.now();
+  const quadro=()=>{controls.update(); renderer.render(scene,camera); quadros++; const agora=performance.now();
+    if(agora-janela>=1000){const fps=quadros*1000/(agora-janela); quadros=0; janela=agora;
+      const d=renderer.drawingPipeline===meshlet?meshlet.info.triangles:0;
+      $('#hud').textContent=`${fps.toFixed(0)} quadros/s · `+(renderer.drawingPipeline===meshlet?(d?fmtN.format(Math.round(d/1000))+' mil triângulos desenhados':'montando os clusters…'):'sem meshlets')}};
+  if(!TESTE) renderer.setAnimationLoop(quadro);
+  window.__wg={renderer,meshlet,padrao,scene,camera,controls,lugares,trisArv,trisViz,msGera,enquadrar,
+    passo:n=>{for(let i=0;i<(n||1);i++){controls.update();renderer.render(scene,camera)}},
+    // foto para os testes: desenha num alvo fora da tela, lê os pixels e aplica o mesmo tom (ACES) e o sRGB da tela
+    foto:async(W,H)=>{W=W||innerWidth;H=H||innerHeight;const rt=new THREE.RenderTarget(W,H,{type:THREE.HalfFloatType});controls.update();
+      camera.aspect=W/H;camera.updateProjectionMatrix();renderer.setRenderTarget(rt);renderer.render(scene,camera);renderer.render(scene,camera);
+      const px=await renderer.readRenderTargetPixelsAsync(rt,0,0,W,H);renderer.setRenderTarget(null);rt.dispose();
+      const cv=document.createElement('canvas');cv.width=W;cv.height=H;const x=cv.getContext('2d'),im=x.createImageData(W,H);
+      const h2f=h=>{const s=(h&0x8000)?-1:1,e=(h>>10)&31,f=h&1023;return e===0?s*Math.pow(2,-14)*(f/1024):e===31?(f?NaN:s*Infinity):s*Math.pow(2,e-15)*(1+f/1024)};
+      const aces=v=>{v*=renderer.toneMappingExposure*0.6;return Math.min(1,Math.max(0,(v*(2.51*v+0.03))/(v*(2.43*v+0.59)+0.14)))};
+      const srgb=v=>v<=0.0031308?v*12.92:1.055*Math.pow(v,1/2.4)-0.055;
+      const fl=!renderer.backend.isWebGPUBackend;for(let y=0;y<H;y++)for(let xx=0;xx<W;xx++){const i=y*W+xx,j=(fl?(H-1-y):y)*W+xx;for(let c=0;c<3;c++)im.data[i*4+c]=255*srgb(aces(h2f(px[j*4+c])))}for(let i=0;i<W*H;i++)im.data[i*4+3]=255;
+      x.putImageData(im,0,0);return cv.toDataURL('image/jpeg',0.9)},
+    info:()=>({tris:meshlet.info.triangles,clusters:meshlet.info.clusters,obj:meshlet.info.objects,render:renderer.info.render})};
+}
+iniciar().catch(e=>{console.error(e);aviso('Não consegui iniciar: '+(e&&e.message||e))});
+
+</script>
+</body>
+</html>
