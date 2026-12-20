@@ -44,6 +44,14 @@ export async function baixar(url, aoProgresso) {
   }
   // O servidor pode já ter descomprimido (Content-Encoding): só abre se for gzip.
   if (dados[0] === 0x1f && dados[1] === 0x8b) return await gunzip(dados);
+  // .zip com um arquivo só (a prévia no Claude guarda os dados assim)
+  if (dados[0] === 0x50 && dados[1] === 0x4b && dados[2] === 3 && dados[3] === 4) {
+    const {unzipSync} = await import('three/addons/libs/fflate.module.js');
+    const arquivos = Object.values(unzipSync(dados));
+    if (arquivos.length !== 1) throw new Error('O .zip devia ter um arquivo só.');
+    const a = arquivos[0];
+    return a.buffer.slice(a.byteOffset, a.byteOffset + a.byteLength);
+  }
   return dados.buffer;
 }
 

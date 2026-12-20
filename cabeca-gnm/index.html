@@ -131,7 +131,16 @@ import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js';
 import {CabecaGNM, Amostrador, calcularNormais} from './gnm-modelo.js';
 {
 const $ = (s) => document.querySelector(s);
-const NO_ARTEFATO = !!window.claude || /claude\.ai$|claudeusercontent\.com$/.test(location.hostname);
+const NO_ARTEFATO = typeof window.claude?.use === 'function'; // prévia publicada no Claude
+// no site os dados ficam em dados/; na prévia, fontes.json aponta para os arquivos guardados lá
+let mapaFontes = null;
+async function fonte(nome) {
+  if (mapaFontes === null) {
+    mapaFontes = {};
+    if (NO_ARTEFATO) { try { const r = await fetch('fontes.json'); if (r.ok) mapaFontes = await r.json(); } catch {} }
+  }
+  return typeof mapaFontes[nome] === 'string' && mapaFontes[nome].startsWith('/_blob/') ? mapaFontes[nome] : `dados/${nome}`;
+}
 const TAMANHOS = {completa: 9866598, leve: 5162353, amostrador: 1281914}; // bytes .gz, se o servidor não informar
 const EXPR = {surprise: 'Surpresa', disgust: 'Nojo', suck: 'Sugar', compress_face: 'Franzir', stretch_face: 'Esticar', happy: 'Alegria',
   squint: 'Apertar olhos', platysma: 'Pescoço tenso', blow: 'Soprar', funneler: 'Funil', smile_wide: 'Sorriso largo', corners_down: 'Cantos p/ baixo',
@@ -236,8 +245,8 @@ async function carregar(modo, motivo) {
     $('#cargaBar').style.width = Math.min(100, (r / t) * 100).toFixed(1) + '%';
   };
   mostrar();
-  const pc = CabecaGNM.carregar(`dados/cabeca-${modo}.gnms.gz`, (r, t) => { prog.cab = r; if (t) tot.cab = t; mostrar(); });
-  const pa = amostra ? Promise.resolve(amostra) : Amostrador.carregar('dados/amostrador.gnms.gz', (r, t) => { prog.amo = r; if (t) tot.amo = t; mostrar(); });
+  const pc = CabecaGNM.carregar(await fonte(`cabeca-${modo}.gnms.gz`), (r, t) => { prog.cab = r; if (t) tot.cab = t; mostrar(); });
+  const pa = amostra ? Promise.resolve(amostra) : Amostrador.carregar(await fonte('amostrador.gnms.gz'), (r, t) => { prog.amo = r; if (t) tot.amo = t; mostrar(); });
   const [c, a] = await Promise.all([pc, pa]);
   $('#cargaTxt').textContent = 'Montando as expressões…';
   await new Promise((r) => setTimeout(r, 20));
@@ -491,11 +500,23 @@ $('#modos').addEventListener('click', async (e) => {
 $('#peleV').style.cssText = `display:inline-block;width:22px;height:14px;border-radius:4px;background:#${tomDePele(0.5).getHexString()}`;
 
 // ---------------------------------------------------------------- exportar
-if (NO_ARTEFATO) {
-  for (const id of ['#expGlb', '#expObj', '#expStl']) $(id).disabled = true;
-  $('#expNota').textContent = 'Nesta prévia o navegador bloqueia downloads; na página do site os três botões baixam o arquivo.';
-}
-function baixarArquivo(dados, nome, tipo) {
+if (NO_ARTEFATO) $('#expNota').textContent = 'Nesta prévia o GLB e o OBJ saem dentro de um .zip; no site saem soltos.';
+async function baixarArquivo(dados, nome, tipo) {
+  if (NO_ARTEFATO) {
+    // a prévia só salva por esta via, e não aceita .glb nem .obj soltos
+    try {
+      const dl = await window.claude.use('downloads');
+      if (!dl) { $('#expNota').textContent = 'Esta prévia não deixa salvar arquivos; abra a página do site para exportar.'; return; }
+      if (!/\.stl$/.test(nome)) {
+        const {zipSync, strToU8} = await import('three/addons/libs/fflate.module.js');
+        const bytes = typeof dados === 'string' ? strToU8(dados) : new Uint8Array(dados.buffer || dados);
+        dados = zipSync({[nome]: bytes}); nome = nome.replace('.', '-') + '.zip';
+      }
+      await dl.save({filename: nome, data: dados});
+      $('#expNota').textContent = `${nome} salvo.`;
+    } catch (e) { $('#expNota').textContent = e?.code === 'declined' ? 'Download cancelado.' : 'Não deu para salvar: ' + (e?.message || e); }
+    return;
+  }
   const url = URL.createObjectURL(new Blob([dados], {type: tipo}));
   const a = document.createElement('a'); a.href = url; a.download = nome; document.body.append(a); a.click(); a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 4000);
