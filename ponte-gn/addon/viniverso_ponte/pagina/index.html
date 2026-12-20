@@ -1,0 +1,207 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ponte Viniverso · Blender ao vivo</title>
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #1b1c1f; color: #e8e6e1;
+    font: 14px/1.4 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  canvas { display: block; }
+  #estado { position: fixed; left: 12px; top: 12px; padding: 6px 12px; border-radius: 999px;
+    background: rgba(20,20,22,.75); backdrop-filter: blur(6px); font-size: 13px; display: flex; gap: 8px; align-items: center; }
+  #estado i { width: 9px; height: 9px; border-radius: 50%; background: #c0573f; display: inline-block; }
+  #estado.ligado i { background: #6dbb6f; }
+  #mais { position: fixed; right: 12px; top: 12px; width: 40px; height: 40px; border-radius: 50%; border: 0;
+    background: rgba(20,20,22,.75); color: #e8e6e1; font-size: 22px; line-height: 1; cursor: pointer; }
+  #painel { position: fixed; right: 12px; top: 60px; width: 280px; max-height: calc(100% - 80px); overflow: auto;
+    background: rgba(20,20,22,.88); backdrop-filter: blur(8px); border-radius: 12px; padding: 12px; display: none; }
+  #painel.aberto { display: block; }
+  #painel h3 { margin: 4px 0 8px; font-size: 13px; font-weight: 600; color: #b9b5ad; }
+  #painel input[type=text] { width: 100%; box-sizing: border-box; background: #2a2b2f; color: inherit; border: 1px solid #3a3b40;
+    border-radius: 6px; padding: 6px 8px; font: inherit; }
+  #painel button { background: #33353a; color: inherit; border: 0; border-radius: 6px; padding: 6px 10px; font: inherit; cursor: pointer; margin: 6px 6px 0 0; }
+  #numeros { font-size: 12px; color: #b9b5ad; margin-top: 8px; }
+  #gui .lil-gui { --width: 256px; margin-top: 8px; }
+</style>
+</head>
+<body>
+<div id="estado"><i></i><span>procurando o Blender…</span></div>
+<button id="mais" title="Opções">…</button>
+<div id="painel">
+  <h3>Conexão</h3>
+  <input id="endereco" type="text" spellcheck="false">
+  <button id="conectar">Conectar</button><button id="enquadrar">Enquadrar</button><button id="reenviar">Reenviar tudo</button>
+  <div id="numeros"></div>
+  <div id="gui"></div>
+</div>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import GUI from 'three/addons/libs/lil-gui.module.min.js';
+import { PonteCena } from './ponte-cliente.js';
+
+// ---------- cena
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.setSize(innerWidth, innerHeight);
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+document.body.appendChild(renderer.domElement);
+const cena = new THREE.Scene();
+cena.background = new THREE.Color(0x1b1c1f);
+cena.environment = new THREE.PMREMGenerator(renderer).fromScene(new RoomEnvironment(), 0.04).texture;
+const sol = new THREE.DirectionalLight(0xffffff, 1.6);
+sol.position.set(3, 6, 4);
+cena.add(sol, new THREE.HemisphereLight(0xdfe8ff, 0x3a3226, 0.5));
+const camera = new THREE.PerspectiveCamera(40, innerWidth / innerHeight, 0.01, 2000);
+camera.position.set(0, 2, 8);
+const controles = new OrbitControls(camera, renderer.domElement);
+controles.enableDamping = true;
+
+const raiz = new THREE.Group();
+cena.add(raiz);
+const ponte = new PonteCena(raiz);
+
+// enquadra de frente, com a cena ocupando cerca de 90% da tela.
+// Cena achatada (um chão, por exemplo) ganha 30 graus de altura, senão viraria uma linha.
+function enquadrar() {
+  const caixa = ponte.caixa();
+  if (caixa.isEmpty()) return false;
+  const centro = caixa.getCenter(new THREE.Vector3());
+  const tam = caixa.getSize(new THREE.Vector3());
+  const achatada = tam.y < 0.3 * Math.max(tam.x, tam.z);
+  const alt = THREE.MathUtils.degToRad(achatada ? 30 : 0);
+  const dir = new THREE.Vector3(0, Math.sin(alt), Math.cos(alt)); // de frente: Blender -Y vira three +Z
+  const frente = dir.clone().negate();
+  const direita = new THREE.Vector3().crossVectors(frente, new THREE.Vector3(0, 1, 0)).normalize();
+  const cima = new THREE.Vector3().crossVectors(direita, frente);
+  const t = Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2) * 0.9;
+  let d = 0;
+  for (let i = 0; i < 8; i++) {
+    const canto = new THREE.Vector3(i & 1 ? caixa.max.x : caixa.min.x, i & 2 ? caixa.max.y : caixa.min.y, i & 4 ? caixa.max.z : caixa.min.z).sub(centro);
+    const z = canto.dot(dir);
+    d = Math.max(d, z + Math.abs(canto.dot(direita)) / (t * camera.aspect), z + Math.abs(canto.dot(cima)) / t);
+  }
+  camera.position.copy(centro).addScaledVector(dir, d);
+  camera.near = Math.max(d / 1000, 0.001);
+  camera.far = d * 100 + tam.length() * 10;
+  camera.updateProjectionMatrix();
+  controles.target.copy(centro);
+  controles.update();
+  return true;
+}
+let jaEnquadrou = false; // a câmera só se mexe sozinha uma vez; depois, só pelo botão
+
+// ---------- conexão
+const params = new URLSearchParams(location.search);
+const padrao = params.get('ws') || (location.protocol === 'http:' && location.host ? `ws://${location.host}` : 'ws://localhost:8765');
+const campo = document.getElementById('endereco');
+campo.value = padrao;
+const estado = document.getElementById('estado');
+let ws = null, tentativa = null;
+
+function conectar() {
+  clearTimeout(tentativa);
+  if (ws) { ws.onclose = null; ws.close(); }
+  ws = new WebSocket(campo.value.trim());
+  ws.binaryType = 'arraybuffer';
+  ws.onopen = () => { estado.classList.add('ligado'); estado.lastChild.textContent = 'ligado ao Blender'; };
+  ws.onmessage = (ev) => {
+    if (typeof ev.data === 'string') return;
+    const cab = ponte.aplicar(ev.data);
+    if (cab.tipo === 'ola') estado.lastChild.textContent = `Blender ${cab.blender} · ${cab.arquivo}`;
+    if (cab.tipo === 'entradas' && !jaEnquadrou) jaEnquadrou = enquadrar();
+    mostrarNumeros();
+  };
+  ws.onclose = () => {
+    estado.classList.remove('ligado');
+    estado.lastChild.textContent = 'procurando o Blender…';
+    tentativa = setTimeout(conectar, 1500);
+  };
+}
+
+function mandar(obj) { if (ws && ws.readyState === 1) ws.send(JSON.stringify(obj)); }
+
+// ---------- painel e controles do Geometry Nodes
+const painel = document.getElementById('painel');
+document.getElementById('mais').onclick = () => painel.classList.toggle('aberto');
+document.getElementById('conectar').onclick = conectar;
+document.getElementById('enquadrar').onclick = enquadrar;
+document.getElementById('reenviar').onclick = () => mandar({ tipo: 'reenviar' });
+
+function mostrarNumeros() {
+  const n = ponte.numeros();
+  document.getElementById('numeros').textContent =
+    `${n.objetos} objeto(s) · ${n.instancias.toLocaleString('pt-BR')} instâncias · ${Math.round(n.triangulos).toLocaleString('pt-BR')} triângulos`;
+}
+
+let gui = null, assinaturaGui = '', controles_gn = new Map(), ultimoToque = new Map();
+ponte.aoReceberEntradas = (objetos) => {
+  const assinatura = JSON.stringify(objetos.map(o => [o.objeto, o.modificador, o.entradas.map(e => [e.id, e.tipo])]));
+  if (assinatura !== assinaturaGui) {
+    assinaturaGui = assinatura;
+    if (gui) gui.destroy();
+    controles_gn.clear();
+    gui = new GUI({ container: document.getElementById('gui'), title: 'Geometry Nodes' });
+    for (const o of objetos) {
+      const pasta = gui.addFolder(`${o.objeto} · ${o.modificador}`);
+      for (const e of o.entradas) criarControle(pasta, o, e);
+    }
+  }
+  // atualiza valores, menos o que a pessoa está mexendo agora
+  const agora = performance.now();
+  for (const o of objetos) for (const e of o.entradas) {
+    const chave = `${o.objeto}|${o.modificador}|${e.id}`;
+    const c = controles_gn.get(chave);
+    if (!c || agora - (ultimoToque.get(chave) || 0) < 600) continue;
+    c.alvo.v = Array.isArray(e.valor) ? [...e.valor] : e.valor;
+    c.controle.updateDisplay();
+  }
+};
+
+function criarControle(pasta, o, e) {
+  const chave = `${o.objeto}|${o.modificador}|${e.id}`;
+  const alvo = { v: Array.isArray(e.valor) ? [...e.valor] : e.valor };
+  let espera = 0;
+  const enviar = () => {
+    ultimoToque.set(chave, performance.now());
+    const agora = performance.now();
+    if (agora - espera < 40) return; // no máximo 25 envios por segundo
+    espera = agora;
+    mandar({ tipo: 'definir', objeto: o.objeto, modificador: o.modificador, id: e.id, valor: alvo.v });
+  };
+  const fim = () => mandar({ tipo: 'definir', objeto: o.objeto, modificador: o.modificador, id: e.id, valor: alvo.v });
+  let controle;
+  if (e.tipo === 'float' || e.tipo === 'int') {
+    const min = e.min ?? 0, max = e.max ?? Math.max(10, Math.abs(e.valor) * 4);
+    const largo = Math.abs(max - min) > 1e6;
+    controle = largo ? pasta.add(alvo, 'v') : pasta.add(alvo, 'v', min, max, e.tipo === 'int' ? 1 : (max - min) / 1000);
+  } else if (e.tipo === 'bool') {
+    controle = pasta.add(alvo, 'v');
+  } else if (e.tipo === 'cor') {
+    controle = pasta.addColor(alvo, 'v');
+  } else { // vetor: um campo por eixo
+    const sub = pasta.addFolder(e.nome);
+    ['x', 'y', 'z'].forEach((eixo, i) => {
+      const proxy = { get [eixo]() { return alvo.v[i]; }, set [eixo](x) { alvo.v[i] = x; } };
+      sub.add(proxy, eixo).onChange(enviar).onFinishChange(fim);
+    });
+    controles_gn.set(chave, { alvo, controle: { updateDisplay: () => sub.controllersRecursive().forEach(c => c.updateDisplay()) } });
+    return;
+  }
+  controle.name(e.nome).onChange(enviar).onFinishChange(fim);
+  controles_gn.set(chave, { alvo, controle });
+}
+
+addEventListener('resize', () => {
+  camera.aspect = innerWidth / innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(innerWidth, innerHeight);
+});
+renderer.setAnimationLoop(() => { controles.update(); renderer.render(cena, camera); });
+conectar();
+</script>
+</body>
+</html>

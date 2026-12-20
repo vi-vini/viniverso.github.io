@@ -1,0 +1,17 @@
+schema_version = "1.0.0"
+
+id = "viniverso_ponte"
+version = "0.1.0"
+name = "Ponte Viniverso"
+tagline = "Manda o Geometry Nodes ao vivo para uma pagina three.js"
+maintainer = "Viniverso"
+type = "add-on"
+
+blender_version_min = "4.2.0"
+
+license = ["SPDX:GPL-3.0-or-later"]
+
+tags = ["Import-Export", "Geometry Nodes"]
+
+[permissions]
+network = "Servidor WebSocket local (127.0.0.1) para a pagina three.js"
