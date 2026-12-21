@@ -55,7 +55,14 @@ Medido:
 - Contêiner (Chrome por software): exportações conferidas: GLB com 20 alvos e 4 canais de animação, CSV com 63 colunas iguais às do Live Link Face, JSON e WAV.
 - Na prévia do Claude o MediaPipe não carrega (ela bloqueia arquivos de fora); no navegador na nuvem sem WebGL também não.
 
-Falta medir: vídeo real do rosto dele, celular, e o CSV importado de fato no Faceit.
+Correção de 21/12/2026, depois de um teste dele no iPhone ("todo bugado": a cabeça girava e virava de cabeça para baixo):
+- A opção de vídeo espelhado espelhava os pontos do rosto, o que vira um rosto impossível; o ajuste girava a cabeça ~170° e levava os coeficientes ao limite (reproduzido com rosto sintético). Agora o espelho desvira a imagem antes da leitura.
+- Cada quadro é desenhado numa tela própria (até 960 px), o que garante o mesmo tamanho para o MediaPipe e para a conta (vídeo de celular em pé). Com o tamanho trocado a conta também estourava.
+- Quadro com pose acima de ~70° ou com mais de 35% dos coeficientes no limite fica de fora, e a página avisa quantos.
+- O olhar vertical estava invertido. Agora mistura a íris com os pesos eyeLook do MediaPipe (na vertical vale mais o peso).
+- Medido no PC do laboratório (RTX 4060 Ti, Chrome), vídeo de exemplo refeito com olhar conhecido: rosto em 236 de 236 quadros, 0 descartados; boca x JawOpen 0,92; giro da cabeça 1,00; olhar para os lados 0,89; olhar para cima 0,77; piscar 0,79. Com a cópia espelhada e a opção de desvirar ligada: os mesmos números.
+
+Falta medir: vídeo real do rosto dele depois da correção, celular, e o CSV importado de fato no Faceit.
 
 ## Limites
 
