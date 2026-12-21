@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="referrer" content="strict-origin-when-cross-origin">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval' 'sha256-c5xfGFh3e5IK9EvF7Th7hXycHbeRqfjkDHkbb67k1JY='; style-src 'self'; connect-src 'self' blob: data:; worker-src 'self' blob:; img-src 'self' blob: data:; object-src 'none'; base-uri 'none'; form-action 'none'; frame-src 'none'">
+  <title>Gaussian Splat Lite · Viniverso</title>
+  <link rel="stylesheet" href="../estilo.css">
+  <link rel="stylesheet" href="./estilo.css">
+  <script type="importmap">{
+    "imports": {
+      "three": "./vendor/three-0.188.0/build/three.module.js",
+      "three/webgpu": "./vendor/three-0.188.0/build/three.webgpu.js",
+      "three/tsl": "./vendor/three-0.188.0/build/three.tsl.js",
+      "three/addons/": "./vendor/three-0.188.0/addons/",
+      "gaussian-splat-lite": "./vendor/gaussian-splat-lite-2.0.0/gaussian-splat-lite.module.min.js"
+    }
+  }</script>
+  <script type="module" src="./inicio.js"></script>
+</head>
+<body>
+  <header>
+    <a class="marca" href="../../">Viniverso</a>
+    <a id="comparar" href="../">Visualizador original</a>
+  </header>
+  <main>
+    <div class="titulo">
+      <h1>Gaussian Splat Lite</h1>
+      <p>Explore os scans do Viniverso com o visualizador experimental.</p>
+    </div>
+    <div class="controles controles-lite">
+      <label for="scan">Scan
+        <select id="scan">
+          <option value="apartamento-rad">Apartamento · RAD progressivo</option>
+          <option value="apartamento-sog">Apartamento · SOG</option>
+          <option value="grand-courts-rad">Grand Courts · RAD progressivo</option>
+        </select>
+      </label>
+      <label for="motor">Renderização
+        <select id="motor">
+          <option value="auto">Automática (WebGPU / WebGL 2)</option>
+          <option value="webgl">WebGL 2</option>
+        </select>
+      </label>
+      <button id="abrir" type="button" disabled>Carregar scan</button>
+      <button id="reiniciar" type="button" disabled>Repor câmera</button>
+    </div>
+    <section id="visor" class="visor" data-scan="apartamento" aria-label="Visualizador 3D">
+      <div id="abertura" class="abertura" aria-hidden="true"></div>
+    </section>
+    <p id="estado" role="status">Escolha um scan e selecione “Carregar scan”.</p>
+    <p id="instrucoes" hidden>Arraste para girar. Use a roda ou dois dedos para aproximar. Use o botão direito, dois dedos ou as setas para deslocar.</p>
+    <noscript><p>Ative o JavaScript para abrir o visualizador.</p></noscript>
+    <p class="credito" id="credito-apartamento">Scan de <a href="https://sa3d.fr/">Stephane Agullo</a>. <a href="https://github.com/playcanvas/engine/blob/main/examples/assets/splats/apartment.sog">Original em SOG</a> sob <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>. Versão RAD convertida do original.</p>
+    <p class="credito" id="credito-grand-courts" hidden><a href="https://superspl.at/scene/4fc17f06">Grand Courts, Art Gallery of NSW</a>, captura de <a href="https://superspl.at/user/eggman">eggman</a> sob <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>. Versão RAD com compressão e níveis de detalhe.</p>
+    <p class="credito">Motor <a href="https://github.com/WilliamLiu-1997/Gaussian-Splat-Lite/tree/main/examples/examples/basic-viewer">Gaussian Splat Lite</a>.</p>
+  </main>
+</body>
+</html>
