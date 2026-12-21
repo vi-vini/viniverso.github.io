@@ -419,7 +419,7 @@ bGy.onclick=async()=>{if(gyro){gyroOff();dragYaw=0;dragPitch=0;setMode("Modo toq
 bPlay.onclick=()=>{playing=!playing;bPlay.textContent=playing?"Pausar":"Continuar";bPlay.setAttribute("aria-pressed",String(playing));request()};
 $("#jprev").onclick=()=>goRoute(ri-1);$("#jnext").onclick=()=>goRoute(ri+1);
 bSp.onclick=()=>{si=(si+1)%speeds.length;bSp.textContent="Velocidade "+["0,6","1","2"][si]+"×"};
-const CREDITOS=[["Um jogo de","Vinícius Fernandes"],["Direção de arte","Vinícius Fernandes"],["Ajuda na programação","Ellison"],["Pesquisa histórica","Vinícius Fernandes"]];
+const CREDITOS=[["Um jogo de","Vinícius Fernandes"],["Direção de arte","Vinícius Fernandes"],["Ajuda na programação","Wellyson"],["Pesquisa histórica","Vinícius Fernandes"]];
 function creditos(){const el=$("#jcred"),sm=el.querySelector("small"),nm=el.querySelector("b");let i=0;host.classList.add("creditos");
  const prox=()=>{el.classList.remove("on");if(i>=CREDITOS.length){setTimeout(()=>{host.classList.remove("creditos");if(DATA&&ci>=0)showCard(DATA.cenas[ci].sub,DATA.cenas[ci].titulo)},950);return}
   const [a,b]=CREDITOS[i++];setTimeout(()=>{sm.textContent=a;nm.textContent=b;el.classList.add("on");setTimeout(prox,2600)},i===1?500:950)};prox()}
