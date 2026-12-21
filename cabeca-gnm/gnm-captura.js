@@ -34,10 +34,7 @@ export const ARKIT = ['EyeBlinkLeft', 'EyeLookDownLeft', 'EyeLookInLeft', 'EyeLo
   'BrowDownLeft', 'BrowDownRight', 'BrowInnerUp', 'BrowOuterUpLeft', 'BrowOuterUpRight', 'CheekPuff', 'CheekSquintLeft',
   'CheekSquintRight', 'NoseSneerLeft', 'NoseSneerRight', 'TongueOut'];
 const INDICE_ARKIT = new Map(ARKIT.map((n, i) => [n.toLowerCase(), i]));
-const TROCA_LADO = ARKIT.map((n) => {
-  const t = n.endsWith('Left') ? n.slice(0, -4) + 'Right' : n.endsWith('Right') ? n.slice(0, -5) + 'Left' : n;
-  return ARKIT.indexOf(t);
-});
+const BS = (n) => INDICE_ARKIT.get(n.toLowerCase());
 
 // Constantes medidas no projeto de origem (ver os comentários de FaceFit.js no XR Blocks).
 const IDENTIDADE = {iteracoes: 4, componentes: 24, ridge: 0.06, pesoProfundidade: 0.1, limite: 3};
@@ -45,15 +42,19 @@ const EXPRESSAO = {ridge: 0.02, pesoProfundidade: 0.1, limite: 3, suavizacao: 0.
   orcamento: {left_eye_region: 8, right_eye_region: 8, lower_face_region: 4, tongue: 0, pupils: 0},
   ganho: {lower_face_region: 1.35}};
 const OLHAR_MAX = 0.5; // radianos
+// Quadro que pede a cabeça girada mais que isso, ou a maioria dos coeficientes no limite,
+// é leitura errada (rosto de lado, espelhado ao contrário, borrado): fica de fora.
+const POSE_MAX = 1.2; // radianos, cerca de 70°
+const SATURADOS_MAX = 0.35;
 const OLHO = {esq: {iris: 468, fora: 33, dentro: 133}, dir: {iris: 473, fora: 263, dentro: 362}};
 
 // ------------------------------------------------------------- álgebra --
 
 /** Pontos do MediaPipe (x, y normalizados pela imagem) nos eixos do GNM. */
-function pontosNoModelo(pontos, indices, aspecto, espelhar, saida) {
+function pontosNoModelo(pontos, indices, aspecto, saida) {
   for (let i = 0; i < indices.length; i++) {
     const p = pontos[indices[i]];
-    saida[i * 3] = (espelhar ? 1 - p.x : p.x) * aspecto;
+    saida[i * 3] = p.x * aspecto;
     saida[i * 3 + 1] = -p.y;
     saida[i * 3 + 2] = -p.z * aspecto;
   }
@@ -176,7 +177,7 @@ function pesosEixos(n, z) {
 // ---------------------------------------------------------- solucionadores --
 
 /** Formato do rosto (primeiros 24 componentes de identidade) a partir de um quadro. */
-export function ajustarIdentidade(cab, pontos, aspecto, espelhar = false, o = {}) {
+export function ajustarIdentidade(cab, pontos, aspecto, o = {}) {
   const {iteracoes, componentes, ridge, pesoProfundidade, limite} = {...IDENTIDADE, ...o};
   const ativos = [];
   for (let i = 0; i < CORR.count; i++) if (CORR.rigid[i]) ativos.push(i);
@@ -188,7 +189,7 @@ export function ajustarIdentidade(cab, pontos, aspecto, espelhar = false, o = {}
   for (let i = 0; i < n; i++) for (let a = 0; a < 3; a++) base[i * 3 + a] = CORR.reference[ativos[i] * 3 + a];
   const pesos = pesosEixos(n, pesoProfundidade);
   const N = normal(design, pesos, linhas, dim, ridge);
-  const obs = pontosNoModelo(pontos, Uint16Array.from(ativos, (i) => CORR.landmarks[i]), aspecto, espelhar, new Float64Array(linhas));
+  const obs = pontosNoModelo(pontos, Uint16Array.from(ativos, (i) => CORR.landmarks[i]), aspecto, new Float64Array(linhas));
   const coef = new Float64Array(dim), atual = new Float64Array(linhas), alinh = new Float64Array(linhas), rhs = new Float64Array(dim);
   const forma = (c) => {
     atual.set(base);
@@ -265,12 +266,16 @@ export class Redirecionador {
 
   reiniciar() { this._comecou = false; this.expr.fill(0); this.rot.fill(0); }
 
-  resolver(pontos, aspecto, espelhar = false) {
+  /** Devolve {expr, rot}, ou null se o quadro não parece um rosto possível. */
+  resolver(pontos, aspecto) {
     if (pontos.length < REQUIRED_LANDMARKS) throw new Error('O quadro tem menos pontos que o esperado.');
-    pontosNoModelo(pontos, this.indTodos, aspecto, espelhar, this._obs);
-    pontosNoModelo(pontos, this.indRigidos, aspecto, espelhar, this._obsRig);
+    pontosNoModelo(pontos, this.indTodos, aspecto, this._obs);
+    pontosNoModelo(pontos, this.indRigidos, aspecto, this._obsRig);
     // alinha só pelos pontos fixos no crânio, para a boca aberta não puxar a pose
     const T = ajustarSimilaridade(this._obsRig, this._baseRig);
+    const r = T.rotacao, inv = Float64Array.from([r[0], r[3], r[6], r[1], r[4], r[7], r[2], r[5], r[8]]);
+    const rot = matrizParaEixoAngulo(inv, new Float32Array(3));
+    if (Math.hypot(rot[0], rot[1], rot[2]) > POSE_MAX) return null;
     aplicarSimilaridade(this._obs, T, this._alinh);
     const dim = this.dim, rhs = this._rhs;
     rhs.fill(0);
@@ -281,23 +286,41 @@ export class Redirecionador {
     }
     const x = cholesky(this.N, rhs, dim);
     const {limite, suavizacao} = this.op, alfa = this._comecou ? 1 - suavizacao : 1;
+    let saturados = 0;
+    for (let k = 0; k < dim; k++) if (Math.abs(x[k] * this.ganho[k]) >= limite) saturados++;
+    if (saturados > dim * SATURADOS_MAX) return null;
     for (let k = 0; k < dim; k++) {
       const v = Math.max(-limite, Math.min(limite, x[k] * this.ganho[k]));
       this.expr[k] += (v - this.expr[k]) * alfa;
     }
-    const r = T.rotacao, inv = Float64Array.from([r[0], r[3], r[6], r[1], r[4], r[7], r[2], r[5], r[8]]);
-    const rot = matrizParaEixoAngulo(inv, new Float32Array(3));
     for (let i = 0; i < 3; i++) this.rot[i] += (rot[i] - this.rot[i]) * alfa;
     this._comecou = true;
     return {expr: this.expr, rot: this.rot};
   }
 }
 
+/** Íris em relação aos cantos do olho: x para a direita da imagem, y para baixo. */
 function olharDoOlho(p, o) {
   const iris = p[o.iris], fora = p[o.fora], dentro = p[o.dentro];
   const mx = (fora.x + dentro.x) / 2, my = (fora.y + dentro.y) / 2;
   const meia = Math.hypot(fora.x - dentro.x, fora.y - dentro.y) / 2 || 1;
   return {x: (iris.x - mx) / meia, y: (iris.y - my) / (meia * 0.5)};
+}
+
+/**
+ * Para onde a pessoa olha, de -1 a 1: x positivo é para a esquerda dela (que no
+ * vídeo fica à direita da imagem), y positivo é para cima. Mistura a posição da
+ * íris com os pesos eyeLook* do MediaPipe; na vertical a íris engana (a pálpebra
+ * cobre), então vale mais o peso.
+ */
+function olharDoRosto(pts, bs) {
+  const e = olharDoOlho(pts, OLHO.esq), d = olharDoOlho(pts, OLHO.dir);
+  const clamp = (v) => Math.max(-1, Math.min(1, v));
+  const irisX = clamp((e.x + d.x) / 2), irisY = clamp(-(e.y + d.y) / 2);
+  const b = (n) => bs[BS(n)] || 0;
+  const pesoX = ((b('EyeLookOutLeft') - b('EyeLookInLeft')) + (b('EyeLookInRight') - b('EyeLookOutRight'))) / 2;
+  const pesoY = ((b('EyeLookUpLeft') - b('EyeLookDownLeft')) + (b('EyeLookUpRight') - b('EyeLookDownRight'))) / 2;
+  return {x: clamp(0.5 * irisX + 0.5 * pesoX), y: clamp(0.3 * irisY + 0.7 * pesoY)};
 }
 
 // --------------------------------------------------------------- MediaPipe --
@@ -324,8 +347,10 @@ let _relogio = 0; // o MediaPipe exige tempos sempre crescentes, mesmo entre ví
 
 /**
  * Passa o vídeo inteiro pelo leitor de rosto. O vídeo toca mudo (em meia velocidade
- * se o aparelho for lento) e cada quadro mostrado é lido.
- * Devolve {quadros, duracao, largura, altura, ativos, identidade}.
+ * se o aparelho for lento) e cada quadro mostrado é desenhado numa tela nossa e lido.
+ * Desenhar antes garante o tamanho certo (vídeo de celular em pé) e permite
+ * desvirar um vídeo espelhado na imagem, que é onde o espelho precisa ser desfeito.
+ * Devolve {quadros, duracao, largura, altura, ativos, identidade, descartados}.
  */
 export async function analisarVideo(video, cab, {espelhar = false, copiarRosto = false, aoProgresso, sinal, aoStatus} = {}) {
   const {lm} = await carregarMediaPipe(aoStatus);
@@ -339,9 +364,16 @@ export async function analisarVideo(video, cab, {espelhar = false, copiarRosto =
       setTimeout(r, 4000);
     });
   }
-  const largura = video.videoWidth, altura = video.videoHeight, aspecto = largura / altura;
+  const largura = video.videoWidth, altura = video.videoHeight;
   const duracao = video.duration;
   if (!largura || !Number.isFinite(duracao)) throw new Error('Não deu para ler o tamanho ou a duração do vídeo.');
+  const esc = Math.min(1, 960 / Math.max(largura, altura));
+  const tela = document.createElement('canvas');
+  tela.width = Math.round(largura * esc); tela.height = Math.round(altura * esc);
+  const ctx = tela.getContext('2d');
+  if (espelhar) { ctx.translate(tela.width, 0); ctx.scale(-1, 1); }
+  const aspecto = tela.width / tela.height;
+  let descartados = 0;
   const red = new Redirecionador(cab);
   let identidade = null, rmsId = null;
   const quadros = [];
@@ -361,23 +393,25 @@ export async function analisarVideo(video, cab, {espelhar = false, copiarRosto =
     if (ts <= _relogio) return;
     _relogio = ts;
     const t0 = performance.now();
-    const res = lm.detectForVideo(video, ts);
+    ctx.drawImage(video, 0, 0, tela.width, tela.height);
+    const res = lm.detectForVideo(tela, ts);
     const pts = res.faceLandmarks?.[0];
     if (!pts || pts.length < REQUIRED_LANDMARKS) { quadros.push({t, ok: false}); return; }
+    const sol = red.resolver(pts, aspecto);
+    if (!sol) { descartados++; quadros.push({t, ok: false}); return; }
     if (copiarRosto && !identidade) {
-      const f = ajustarIdentidade(cab, pts, aspecto, espelhar);
+      const f = ajustarIdentidade(cab, pts, aspecto);
       identidade = f.identidade; rmsId = f.rms;
       red.definirIdentidade(identidade);
     }
-    const {expr, rot} = red.resolver(pts, aspecto, espelhar);
-    const e = olharDoOlho(pts, OLHO.esq), d = olharDoOlho(pts, OLHO.dir);
-    const gx = Math.max(-1, Math.min(1, (e.x + d.x) / 2)) * (espelhar ? -1 : 1), gy = Math.max(-1, Math.min(1, (e.y + d.y) / 2));
-    olharS.x += (gx - olharS.x) * 0.25; olharS.y += (gy - olharS.y) * 0.25;
+    const {expr, rot} = sol;
     const bs = new Float32Array(52);
     for (const c of res.faceBlendshapes?.[0]?.categories ?? []) {
       const i = INDICE_ARKIT.get(c.categoryName.toLowerCase());
-      if (i !== undefined) bs[espelhar ? TROCA_LADO[i] : i] = c.score;
+      if (i !== undefined) bs[i] = c.score;
     }
+    const g = olharDoRosto(pts, bs);
+    olharS.x += (g.x - olharS.x) * 0.35; olharS.y += (g.y - olharS.y) * 0.35;
     quadros.push({t, ok: true, ex: Float32Array.from(expr), rot: Float32Array.from(rot), olhar: [olharS.x * OLHAR_MAX, olharS.y * OLHAR_MAX], bs});
     tempos += performance.now() - t0; nTempos++;
     // aparelho rápido: passa a ler em velocidade normal
@@ -401,7 +435,7 @@ export async function analisarVideo(video, cab, {espelhar = false, copiarRosto =
   });
   video.pause();
   video.playbackRate = 1;
-  return {quadros, duracao, largura, altura, ativos: red.ativos, identidade, rmsId};
+  return {quadros, duracao, largura, altura, ativos: red.ativos, identidade, rmsId, descartados};
 }
 
 // ------------------------------------------------------------ fala pronta --

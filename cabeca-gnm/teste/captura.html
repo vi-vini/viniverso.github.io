@@ -31,11 +31,13 @@ try {
   escreve(`MediaPipe pronto em ${Math.round(performance.now() - t1)} ms (${mp.gpu ? 'GPU' : 'CPU'}).`);
   const ref = await (await fetch('fala-sintetica.json')).json();
   const v = document.getElementById('v');
-  v.src = URL.createObjectURL(await (await fetch('fala-sintetica.mp4')).blob());
+  const espelho = location.search.includes('espelho');
+  escreve(espelho ? 'Vídeo espelhado, com a opção de desvirar ligada.' : 'Vídeo normal.');
+  v.src = URL.createObjectURL(await (await fetch(espelho ? 'fala-sintetica-espelhada.mp4' : 'fala-sintetica.mp4')).blob());
   const t2 = performance.now();
-  const take = await analisarVideo(v, cab, {aoProgresso: (p) => { saida.dataset.p = Math.round(p * 100); }});
+  const take = await analisarVideo(v, cab, {espelhar: espelho, aoProgresso: (p) => { saida.dataset.p = Math.round(p * 100); }});
   const ok = take.quadros.filter((q) => q.ok).length;
-  escreve(`Vídeo lido em ${((performance.now() - t2) / 1000).toFixed(1)} s: rosto em ${ok} de ${take.quadros.length} quadros.`);
+  escreve(`Vídeo lido em ${((performance.now() - t2) / 1000).toFixed(1)} s: rosto em ${ok} de ${take.quadros.length} quadros; ${take.descartados} descartados.`);
   const u = uniformizar(take, ref.fps), nA = u.ativos.length;
   const serie = (f) => Array.from({length: u.n}, (_, i) => f(i));
   const iB = Array.from(u.ativos).indexOf(200);
@@ -47,6 +49,10 @@ try {
   escreve(`Giro da cabeça x guinada achada: r = ${corr(ref.giro, serie((i) => u.rot[i * 3 + 1])).toFixed(2)}`);
   escreve(`Piscar x EyeBlink do MediaPipe: r = ${corr(ref.piscar, serie((i) => u.bs[i * 52] + u.bs[i * 52 + 7])).toFixed(2)}`);
   escreve(`Piscar x 1º componente dos olhos do GNM: r = ${corr(ref.piscar, serie((i) => u.ex[i * nA + Array.from(u.ativos).indexOf(0)] + u.ex[i * nA + Array.from(u.ativos).indexOf(100)])).toFixed(2)}`);
+  escreve(`Olhar para os lados x olhar achado: r = ${corr(ref.olharX, serie((i) => u.olhar[i * 2])).toFixed(2)}`);
+  escreve(`Olhar para cima x olhar achado: r = ${corr(ref.olharY, serie((i) => u.olhar[i * 2 + 1])).toFixed(2)}`);
+  const piscaE = serie((i) => u.bs[i * 52]), piscaD = serie((i) => u.bs[i * 52 + 7]);
+  escreve(`Piscar: esquerdo r = ${corr(ref.piscar, piscaE).toFixed(2)}, direito r = ${corr(ref.piscar, piscaD).toFixed(2)}`);
   escreve('FIM');
 } catch (e) {
   escreve('ERRO: ' + (e?.stack || e));

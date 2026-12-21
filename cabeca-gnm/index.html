@@ -109,7 +109,7 @@ select{font:inherit;font-size:16px;width:100%;min-height:44px;padding:6px 10px;b
 <p>Grave ou escolha um vídeo seu falando, de frente, com o rosto todo à mostra e boa luz. A página lê o rosto quadro a quadro e a cabeça repete a fala, com o som.</p>
 <div class="row"><label class="botao" id="escolherVideo" for="arqVideo" tabindex="0">Escolher vídeo</label><input id="arqVideo" type="file" accept="video/*" hidden><button id="gravar">Gravar com a câmera</button><button id="exemplo">Vídeo de exemplo</button></div>
 <div class="chk"><input id="chkRosto" type="checkbox"><label for="chkRosto" style="margin:0">Copiar também o formato do rosto do vídeo</label></div>
-<div class="chk"><input id="chkEspelho" type="checkbox"><label for="chkEspelho" style="margin:0">O vídeo está espelhado (selfie invertida)</label></div>
+<div class="chk"><input id="chkEspelho" type="checkbox"><label for="chkEspelho" style="margin:0">Desvirar o vídeo (só se ele saiu espelhado, com letras ao contrário)</label></div>
 <p id="capStatus" aria-live="polite"></p><i id="capBarra" hidden><u id="capBarraU"></u></i>
 <div id="capPlayer" hidden>
 <div class="row"><button id="capTocar">Tocar</button><button id="capFechar">Fechar a fala</button></div>
@@ -643,7 +643,7 @@ async function processarVideo(blob, nome) {
 
 function usarFala(take, blob, url, nome, t0 = performance.now()) {
   const achados = take.quadros.filter((q) => q.ok).length;
-  if (!achados) throw new Error('O rosto não apareceu no vídeo. Tente de frente, com mais luz.');
+  if (!achados) throw new Error((take.descartados ? 'A leitura do rosto não fechou em nenhum quadro. ' : 'O rosto não apareceu no vídeo. ') + 'Tente de frente, com o rosto maior e mais luz.');
   if (take.identidade) {
     est.identidade = take.identidade; cab.definirIdentidade(est.identidade); baseMudou(false); lerFormas();
   }
@@ -653,7 +653,10 @@ function usarFala(take, blob, url, nome, t0 = performance.now()) {
   montarMalha();
   definirVivo(false);
   const seg = ((performance.now() - t0) / 1000).toLocaleString('pt-BR', {maximumFractionDigits: 1});
-  capStatus(`Pronto: rosto achado em ${achados} de ${take.quadros.length} quadros lidos, em ${seg} s.` + (take.identidade ? ` Formato do rosto copiado (resto de ${take.rmsId.toFixed(1)} mm nos pontos fixos).` : ''));
+  const desc = take.descartados || 0;
+  capStatus(`Pronto: rosto achado em ${achados} de ${take.quadros.length} quadros lidos, em ${seg} s.`
+    + (desc ? ` ${desc} quadros com leitura impossível ficaram de fora${desc > (achados + desc) * 0.3 ? ': o rosto pode estar de lado demais, borrado ou com pouca luz' : ''}.` : '')
+    + (take.identidade ? ` Formato do rosto copiado (resto de ${take.rmsId.toFixed(1)} mm nos pontos fixos).` : ''));
   $('#capPlayer').hidden = false;
   capVideo.hidden = !$('#chkVerVideo').checked;
   capVideo.muted = false; capVideo.loop = $('#chkRepetir').checked; capVideo.currentTime = 0;
@@ -789,7 +792,8 @@ async function conferirExemplo() {
   const boca0 = Array.from({length: u.n}, (_, i) => u.ex[i * nA + iBoca]);
   const giro = Array.from({length: u.n}, (_, i) => u.rot[i * 3 + 1]);
   const pisca = Array.from({length: u.n}, (_, i) => u.bs[i * 52] + u.bs[i * 52 + 7]);
-  capStatus($('#capStatus').textContent + ` Teste: boca aberta x JawOpen do MediaPipe r=${corr(ref.boca, jawMP).toFixed(2)}; x 1º componente da boca do GNM r=${corr(ref.boca, boca0).toFixed(2)}; giro da cabeça r=${corr(ref.giro, giro).toFixed(2)}; piscar r=${corr(ref.piscar, pisca).toFixed(2)}.`);
+  const ox = Array.from({length: u.n}, (_, i) => u.olhar[i * 2]), oy = Array.from({length: u.n}, (_, i) => u.olhar[i * 2 + 1]);
+  capStatus($('#capStatus').textContent + ` Teste: boca aberta x JawOpen do MediaPipe r=${corr(ref.boca, jawMP).toFixed(2)}; x 1º componente da boca do GNM r=${corr(ref.boca, boca0).toFixed(2)}; giro da cabeça r=${corr(ref.giro, giro).toFixed(2)}; piscar r=${corr(ref.piscar, pisca).toFixed(2)}; olhar para os lados r=${corr(ref.olharX, ox).toFixed(2)}; para cima r=${corr(ref.olharY, oy).toFixed(2)}.`);
 }
 const ARKIT_JAW = 17;
 
