@@ -1,0 +1,15 @@
+<!DOCTYPE html>
+<html lang="pt-BR"><head><meta charset="utf-8"><title>Teste de rede</title></head>
+<body style="font:15px system-ui;background:#111;color:#eee"><pre id="s">…</pre>
+<script type="module">
+const s = document.getElementById('s'), e = (t) => { s.textContent += '\n' + t; };
+for (const u of ['fala-sintetica.json', 'fala-sintetica.mp4', '../dados/amostrador.gnms.gz', '../dados/cabeca-leve.gnms.gz', '../gnm-modelo.js']) {
+  try {
+    const r = await fetch(u, {cache: 'no-store'});
+    const h = ['content-type', 'content-encoding', 'content-length', 'location'].map((k) => k + '=' + r.headers.get(k)).join(' ');
+    const b = new Uint8Array(await r.arrayBuffer());
+    e(`${u}: ${r.status} ${r.redirected ? 'redirecionado ' + r.url : ''} ${h} recebidos=${b.length} início=${Array.from(b.slice(0, 4)).join(',')}`);
+  } catch (x) { e(`${u}: ERRO ${x.name} ${x.message}`); }
+}
+e('FIM');
+</script></body></html>
