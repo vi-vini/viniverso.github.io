@@ -4,6 +4,9 @@ gnm-modelo.js e os arquivos em dados/ usam código e dados de terceiros sob a Ap
 - XR Blocks, Google LLC (samples/avatar_lab/gnm/GNMModel.js e SemanticSampler.js): https://github.com/google/xrblocks
 - assets-gnm, XR Blocks (gnm_head_web.bin e gnm_samplers_web.bin, commit 134feb0): https://github.com/xrblocks/assets-gnm
 
+- gnm-captura.js e gnm-correspondencia.js: solucionador e correspondência de pontos do rosto de samples/avatar_lab/gnm/FaceFit.js, FaceTracking.js e FaceCorrespondence.js do XR Blocks, que portam https://github.com/edualvarado/gnm-webcam-puppet (Eduardo Alvarado, Apache-2.0)
+- O leitor de rosto, MediaPipe Face Landmarker (Google, Apache-2.0), não vem neste repositório: a página o baixa do jsdelivr (@mediapipe/tasks-vision 0.10.34) e o modelo do armazenamento oficial do Google.
+
 Alterações no viniverso: dados convertidos para um formato esparso comprimido (cabeca-completa, cabeca-leve) e pesos do amostrador em float16; código reescrito em português com alvos de expressão para a GPU.
 
 Texto da licença:

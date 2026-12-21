@@ -118,6 +118,8 @@ export class CabecaGNM {
     // onde fica cada componente de identidade (índice completo → bloco, posição)
     this._ondeId = new Int32Array(this.dimId).fill(-1);
     this.blocosId.forEach((b, bi) => b.indice.forEach((full, k) => { this._ondeId[full] = (bi << 16) | k; }));
+    this._ondeEx = new Int32Array(this.dimEx).fill(-1);
+    this.blocosEx.forEach((b, bi) => b.indice.forEach((full, k) => { this._ondeEx[full] = (bi << 16) | k; }));
 
     const v3 = this.V * 3;
     this.identidade = new Float32Array(this.dimId);
@@ -183,6 +185,40 @@ export class CabecaGNM {
     // de tempos em tempos refaz a soma inteira para não acumular erro de arredondamento
     if (++this._passos > 1500) return this.definirIdentidade(this.identidade);
     this._atualizaBase();
+  }
+
+  /**
+   * Valores da base (já com a escala) só nos vértices pedidos, para o ajuste ao rosto filmado.
+   * tipo 'id' ou 'ex'; linhas = vértice × 3 + eixo, colunas = componentes (índices completos).
+   * Componente que este arquivo não tem (modo leve) fica com coluna zero.
+   */
+  baseNosVertices(tipo, componentes, vertices) {
+    const blocos = tipo === 'id' ? this.blocosId : this.blocosEx;
+    const onde = tipo === 'id' ? this._ondeId : this._ondeEx;
+    const dim = componentes.length;
+    const saida = new Float64Array(vertices.length * 3 * dim);
+    componentes.forEach((full, c) => {
+      const o = onde[full];
+      if (o < 0) return;
+      const b = blocos[o >> 16], k = o & 0xffff, mapa = this._mapaVertices(b);
+      const esc = b.escalas[k], ini = k * b.nv * 3;
+      for (let i = 0; i < vertices.length; i++) {
+        const l = mapa[vertices[i]];
+        if (l < 0) continue;
+        for (let a = 0; a < 3; a++) saida[(i * 3 + a) * dim + c] = b.basis[ini + l * 3 + a] * esc;
+      }
+    });
+    return saida;
+  }
+
+  temComponente(tipo, full) { return (tipo === 'id' ? this._ondeId : this._ondeEx)[full] >= 0; }
+
+  _mapaVertices(b) {
+    if (!b._mapa) {
+      b._mapa = new Int32Array(this.V).fill(-1);
+      for (let i = 0; i < b.nv; i++) b._mapa[b.verts[i]] = i;
+    }
+    return b._mapa;
   }
 
   /** Deslocamento dos vértices para um vetor de expressão (383 números). */

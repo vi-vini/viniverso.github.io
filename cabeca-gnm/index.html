@@ -3,9 +3,9 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net/npm/three@0.170.0/; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src 'self' data: blob: https://cdn.jsdelivr.net/npm/three@0.170.0/; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' https://cdn.jsdelivr.net/npm/three@0.170.0/ https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.34/; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src 'self' data: blob: https://cdn.jsdelivr.net/npm/three@0.170.0/ https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.34/ https://storage.googleapis.com/mediapipe-models/; media-src 'self' blob:; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'none'">
 <title>Cabeça GNM</title>
-<meta name="claude:search" content="Experimento 3D de uma cabeça humana paramétrica (modelo GNM Head) rodando no navegador com three.js. Dá para sortear rostos, misturar vinte expressões, fazer o rosto piscar e seguir o ponteiro com o olhar, trocar tom de pele e cor dos olhos e exportar a cabeça em GLB, OBJ ou STL. Mostra quadros por segundo, tempo de quadro e a GPU, e escolhe sozinho entre um modo completo e um leve.">
+<meta name="claude:search" content="Experimento 3D de uma cabeça humana paramétrica (modelo GNM Head) rodando no navegador com three.js. Dá para sortear rostos, misturar vinte expressões, animar a cabeça com um vídeo do próprio rosto falando (captura facial com MediaPipe) e exportar a fala em GLB animado ou CSV do Live Link Face para outros bonecos, além de GLB, OBJ ou STL da cabeça. Mostra quadros por segundo, tempo de quadro e a GPU, e escolhe sozinho entre um modo completo e um leve.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;600;800&display=swap" rel="stylesheet">
 <style>
@@ -32,7 +32,21 @@ h1{font-size:clamp(26px,4vw,40px);line-height:1.05;margin:0;font-weight:800}
 </style>
 <header><h1>Cabeça GNM</h1><p id="info">Rosto paramétrico do Google no navegador · experimento</p></header>
 <button id="abrir" aria-label="Abrir controles" aria-expanded="false">☰</button>
-<nav id="barra"><button id="sortear">Sortear rosto</button><button id="expr">Expressão</button><button id="vivo" aria-pressed="true">Vivo</button></nav>
+<nav id="barra"><button id="sortear">Sortear</button><button id="expr">Expressão</button><button id="vivo" aria-pressed="true">Vivo</button><button id="video">Vídeo</button></nav>
+<style>
+#capVideo{position:fixed;right:14px;top:72px;width:min(180px,32vw);max-height:40vh;border-radius:12px;background:#000;z-index:2;box-shadow:0 4px 18px rgba(0,0,0,.45);object-fit:cover}
+#capVideo.espelho{transform:scaleX(-1)}
+#capVideo[hidden],#capBarra[hidden]{display:none}
+body:has(aside.on) #capVideo{right:calc(min(360px,100vw) + 14px)}
+@media(max-width:600px){#capVideo{top:auto;bottom:76px;width:30vw}body:has(aside.on) #capVideo{display:none}}
+@media(max-width:420px){#barra button{padding:0 13px}}
+.botao{display:inline-flex;align-items:center;min-height:44px;padding:0 18px;border-radius:999px;background:var(--claro);color:var(--tinta);font-weight:600;cursor:pointer}
+.botao[aria-disabled=true],.row button:disabled{opacity:.45;cursor:not-allowed}
+#capStatus{color:#f2c79a}
+#capBarra{display:block;height:6px;border-radius:6px;background:rgba(255,255,255,.15);overflow:hidden;margin:6px 0}
+#capBarra u{display:block;height:100%;width:0;background:var(--barro);text-decoration:none}
+</style>
+<video id="capVideo" playsinline hidden></video>
 
 <style>
 #hud{position:fixed;left:10px;bottom:70px;z-index:2;background:rgba(18,14,12,.72);border-radius:12px;padding:8px 12px;font-size:13px;line-height:1.45;font-variant-numeric:tabular-nums;max-width:min(330px,calc(100vw - 20px));pointer-events:none}
@@ -91,6 +105,23 @@ select{font:inherit;font-size:16px;width:100%;min-height:44px;padding:6px 10px;b
 <p>Forma à mão (os componentes que mais mudam o rosto):</p>
 <div id="formas"></div>
 </details>
+<details class="no" id="secVideo"><summary><h2>Vídeo do rosto</h2><span class="ver">a cabeça repete você</span></summary>
+<p>Grave ou escolha um vídeo seu falando, de frente, com o rosto todo à mostra e boa luz. A página lê o rosto quadro a quadro e a cabeça repete a fala, com o som.</p>
+<div class="row"><label class="botao" id="escolherVideo" for="arqVideo" tabindex="0">Escolher vídeo</label><input id="arqVideo" type="file" accept="video/*" hidden><button id="gravar">Gravar com a câmera</button><button id="exemplo">Vídeo de exemplo</button></div>
+<div class="chk"><input id="chkRosto" type="checkbox"><label for="chkRosto" style="margin:0">Copiar também o formato do rosto do vídeo</label></div>
+<div class="chk"><input id="chkEspelho" type="checkbox"><label for="chkEspelho" style="margin:0">O vídeo está espelhado (selfie invertida)</label></div>
+<p id="capStatus" aria-live="polite"></p><i id="capBarra" hidden><u id="capBarraU"></u></i>
+<div id="capPlayer" hidden>
+<div class="row"><button id="capTocar">Tocar</button><button id="capFechar">Fechar a fala</button></div>
+<label for="capTempo"><span class="lin"><span>Tempo</span><output id="capTempoV">0,0 s</output></span></label><input id="capTempo" type="range" min="0" max="1" step="0.001" value="0">
+<div class="chk"><input id="chkVerVideo" type="checkbox" checked><label for="chkVerVideo" style="margin:0">Mostrar o vídeo no canto</label></div>
+<div class="chk"><input id="chkRepetir" type="checkbox" checked><label for="chkRepetir" style="margin:0">Repetir</label></div>
+<p>Levar a fala para outro lugar:</p>
+<div class="row"><button id="expAnim">GLB animado</button><button id="expCsv">CSV Live Link Face</button><button id="expJson">JSON</button><button id="expWav">Som WAV</button></div>
+<p>O GLB animado é esta cabeça com a fala (para o three.js e o jogo). Para um boneco seu, use o CSV: no Blender, o add-on Faceit cria as 52 formas ARKit no boneco e importa esse CSV; o Unreal também lê. O JSON traz as mesmas 52 curvas para tocar no three.js em bonecos com morph targets de nomes ARKit. O som vai à parte, no WAV.</p>
+</div>
+<p id="capNota"></p>
+</details>
 <details class="no"><summary><h2>Expressão</h2><span class="ver">20 alvos na GPU</span></summary>
 <div class="row"><button id="exprSort">Sortear</button><button id="neutro">Neutro</button><button id="variar">Variar alvos</button></div>
 <div id="expressoes" class="grade"></div>
@@ -129,6 +160,7 @@ import * as THREE from 'three';
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
 import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js';
 import {CabecaGNM, Amostrador, calcularNormais} from './gnm-modelo.js';
+import {analisarVideo, uniformizar, amostrar, csvLiveLinkFace, jsonFala, wav} from './gnm-captura.js';
 {
 const $ = (s) => document.querySelector(s);
 const NO_ARTEFATO = typeof window.claude?.use === 'function'; // prévia publicada no Claude
@@ -216,6 +248,8 @@ function aplicarVista() {
 // ------------------------------------------------------------------ estado
 const est = {identidade: null, genero: -1, grupo: -1, sigma: 1, tomPele: 0.5, iris: 0, giro: 0, incl: 0, vivo: true, olhar: true};
 let cab, amostra, malha, geo, ossos, alvos = [], nomesAlvo = [], normaisBase, pesosManuais, pesosAuto, iPiscar;
+let fala = null, alvosCap = [], nomesCap = []; // fala lida de um vídeo e seus alvos (componentes do GNM)
+const todosAlvos = () => alvos.concat(alvosCap);
 let modoAtual = null;
 
 function escolherModo() {
@@ -255,6 +289,7 @@ async function carregar(modo, motivo) {
   if (est.identidade) cab.definirIdentidade(est.identidade);
   const t1 = performance.now();
   montarAlvos(0);
+  if (fala) montarAlvosCap();
   montarMalha();
   const tMontar = performance.now() - t1;
   $('#modoHud').textContent = `Modo: ${modo === 'leve' ? 'leve' : 'completo'} · ${motivo}` + (TEM_FLOAT ? '' : ' · sem float: luz simples');
@@ -321,8 +356,9 @@ function montarMalha() {
   geo.setAttribute('skinIndex', new THREE.BufferAttribute(si, 4));
   geo.setAttribute('skinWeight', new THREE.BufferAttribute(Float32Array.from(cab.pesosPele), 4));
   geo.morphTargetsRelative = true;
-  geo.morphAttributes.position = alvos.map((a, k) => { const b = new THREE.BufferAttribute(a, 3); b.name = nomesAlvo[k]; return b; });
-  geo.morphAttributes.normal = alvos.map(() => new THREE.BufferAttribute(new Float32Array(V * 3), 3));
+  const nomes = nomesAlvo.concat(nomesCap);
+  geo.morphAttributes.position = todosAlvos().map((a, k) => { const b = new THREE.BufferAttribute(a, 3); b.name = nomes[k]; return b; });
+  geo.morphAttributes.normal = todosAlvos().map(() => new THREE.BufferAttribute(new Float32Array(V * 3), 3));
   normaisDosAlvos();
 
   ossos = cab.meta.jointNames.map((n) => { const b = new THREE.Bone(); b.name = n; return b; });
@@ -352,8 +388,9 @@ const tmpPos = {a: null, n: null};
 function normaisDosAlvos() {
   const n3 = cab.V * 3;
   if (!tmpPos.a || tmpPos.a.length !== n3) { tmpPos.a = new Float32Array(n3); tmpPos.n = new Float32Array(n3); }
+  const lista = todosAlvos();
   geo.morphAttributes.normal.forEach((attr, k) => {
-    const a = tmpPos.a, al = alvos[k];
+    const a = tmpPos.a, al = lista[k];
     for (let i = 0; i < n3; i++) a[i] = cab.base[i] + al[i];
     calcularNormais(a, cab.triangulos, tmpPos.n);
     const d = attr.array;
@@ -458,7 +495,7 @@ $('#neutro').addEventListener('click', () => { pesosManuais.fill(0); mostrarPeso
 $('#variar').addEventListener('click', () => {
   if (!cab) return;
   montarAlvos(0.8);
-  geo.morphAttributes.position.forEach((a, k) => a.array.set(alvos[k]));
+  geo.morphAttributes.position.forEach((a, k) => { if (k < alvos.length) a.array.set(alvos[k]); });
   normaisDosAlvos(); geo.dispose();
 });
 $('#genero').addEventListener('change', (e) => { est.genero = Number(e.target.value); });
@@ -507,7 +544,7 @@ async function baixarArquivo(dados, nome, tipo) {
     try {
       const dl = await window.claude.use('downloads');
       if (!dl) { $('#expNota').textContent = 'Esta prévia não deixa salvar arquivos; abra a página do site para exportar.'; return; }
-      if (!/\.stl$/.test(nome)) {
+      if (!/\.(stl|csv|json|txt)$/.test(nome)) {
         const {zipSync, strToU8} = await import('three/addons/libs/fflate.module.js');
         const bytes = typeof dados === 'string' ? strToU8(dados) : new Uint8Array(dados.buffer || dados);
         dados = zipSync({[nome]: bytes}); nome = nome.replace('.', '-') + '.zip';
@@ -545,6 +582,217 @@ $('#expStl').addEventListener('click', async () => {
   baixarArquivo(new STLExporter().parse(malhaAssada(1000), {binary: true}), 'cabeca-gnm.stl', 'model/stl');
 });
 
+
+// ------------------------------------------------------------ vídeo do rosto
+// A fala lida de um vídeo vira 20 alvos novos (os componentes de expressão que o
+// solucionador usa) e curvas no tempo; os ossos da cabeça e dos olhos seguem o vídeo.
+const capVideo = $('#capVideo');
+const REGIAO = {left_eye_region: 'olho_esq', right_eye_region: 'olho_dir', lower_face_region: 'boca', tongue: 'lingua', pupils: 'pupilas'};
+function montarAlvosCap() {
+  alvosCap = []; nomesCap = [];
+  for (const k of fala.u.ativos) {
+    const v = new Float32Array(cab.dimEx); v[k] = 1;
+    alvosCap.push(cab.deltaExpressao(v));
+    const b = cab.meta.blocks.expression.find((x) => k >= x.range[0] && k < x.range[1]);
+    nomesCap.push(`gnm_${REGIAO[b.name] || b.name}_${k - b.range[0]}`);
+  }
+}
+const amostraFala = {ex: new Float32Array(64), rot: new Float32Array(3), olhar: new Float32Array(2)};
+const eixo = new THREE.Vector3();
+function tocarFala(inf, nS) {
+  const a = amostrar(fala.u, capVideo.currentTime || 0, amostraFala), nA = fala.u.ativos.length;
+  for (let j = 0; j < nA; j++) inf[nS + j] = a.ex[j];
+  ossos[0].rotation.set(0, 0, 0);
+  const ang = Math.hypot(a.rot[0], a.rot[1], a.rot[2]);
+  if (ang > 1e-6) ossos[1].quaternion.setFromAxisAngle(eixo.set(a.rot[0] / ang, a.rot[1] / ang, a.rot[2] / ang), ang);
+  else ossos[1].quaternion.identity();
+  ossos[2].rotation.set(-a.olhar[1], a.olhar[0], 0);
+  ossos[3].rotation.set(-a.olhar[1], a.olhar[0], 0);
+  if (!capVideo.paused) { $('#capTempo').value = capVideo.currentTime / (capVideo.duration || 1); mostrarTempo(); }
+}
+function mostrarTempo() { $('#capTempoV').textContent = (capVideo.currentTime || 0).toLocaleString('pt-BR', {minimumFractionDigits: 1, maximumFractionDigits: 1}) + ' s'; }
+const capStatus = (t) => { $('#capStatus').textContent = t; };
+let analisando = null;
+
+async function processarVideo(blob, nome) {
+  if (NO_ARTEFATO) return;
+  if (analisando) analisando.abort();
+  const controle = new AbortController(); analisando = controle;
+  fecharFala(true);
+  const url = URL.createObjectURL(blob);
+  capVideo.src = url; capVideo.hidden = !$('#chkVerVideo').checked; capVideo.classList.toggle('espelho', false);
+  $('#capBarra').hidden = false; $('#capBarraU').style.width = '0';
+  const t0 = performance.now();
+  try {
+    const take = await analisarVideo(capVideo, cab, {
+      espelhar: $('#chkEspelho').checked, copiarRosto: $('#chkRosto').checked, sinal: controle.signal,
+      aoStatus: capStatus,
+      aoProgresso: (p, q) => { $('#capBarraU').style.width = (p * 100).toFixed(1) + '%'; capStatus(`Lendo o rosto: ${Math.round(p * 100)}% (${q.length} quadros)`); },
+    });
+    if (controle.signal.aborted) return;
+    usarFala(take, blob, url, nome, t0);
+  } catch (e) {
+    console.error(e);
+    capStatus(/storage\.googleapis|Failed to fetch|NetworkError|import/i.test(String(e?.message)) ? 'Não deu para baixar o leitor de rosto (MediaPipe). Confira a conexão e tente de novo.' : 'Não deu para ler o vídeo: ' + (e?.message || e));
+    URL.revokeObjectURL(url); capVideo.removeAttribute('src'); capVideo.hidden = true;
+  } finally {
+    $('#capBarra').hidden = true;
+    if (analisando === controle) analisando = null;
+  }
+}
+
+function usarFala(take, blob, url, nome, t0 = performance.now()) {
+  const achados = take.quadros.filter((q) => q.ok).length;
+  if (!achados) throw new Error('O rosto não apareceu no vídeo. Tente de frente, com mais luz.');
+  if (take.identidade) {
+    est.identidade = take.identidade; cab.definirIdentidade(est.identidade); baseMudou(false); lerFormas();
+  }
+  if (capVideo.src !== url) capVideo.src = url;
+  fala = {u: uniformizar(take, 30), take, url, blob, nome};
+  montarAlvosCap();
+  montarMalha();
+  definirVivo(false);
+  const seg = ((performance.now() - t0) / 1000).toLocaleString('pt-BR', {maximumFractionDigits: 1});
+  capStatus(`Pronto: rosto achado em ${achados} de ${take.quadros.length} quadros lidos, em ${seg} s.` + (take.identidade ? ` Formato do rosto copiado (resto de ${take.rmsId.toFixed(1)} mm nos pontos fixos).` : ''));
+  $('#capPlayer').hidden = false;
+  capVideo.hidden = !$('#chkVerVideo').checked;
+  capVideo.muted = false; capVideo.loop = $('#chkRepetir').checked; capVideo.currentTime = 0;
+  capVideo.play().catch(() => {});
+  $('#capTocar').textContent = 'Pausar';
+  if (location.hash === '#teste' && nome === 'exemplo') conferirExemplo();
+}
+
+function fecharFala(manterStatus) {
+  capVideo.pause();
+  if (fala) {
+    URL.revokeObjectURL(fala.url);
+    fala = null; alvosCap = []; nomesCap = [];
+    if (cab) montarMalha();
+  }
+  capVideo.removeAttribute('src'); capVideo.load(); capVideo.hidden = true;
+  $('#capPlayer').hidden = true;
+  if (!manterStatus) capStatus('');
+}
+
+$('#video').addEventListener('click', () => {
+  if (!$('#painel').classList.contains('on')) $('#abrir').click();
+  $('#secVideo').open = true; $('#secVideo').scrollIntoView({behavior: 'smooth', block: 'start'});
+});
+$('#arqVideo').addEventListener('change', (e) => { const f = e.target.files[0]; if (f) processarVideo(f, f.name); e.target.value = ''; });
+$('#escolherVideo').addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); $('#arqVideo').click(); } });
+$('#exemplo').addEventListener('click', async () => {
+  capStatus('Baixando o vídeo de exemplo…');
+  try { const r = await fetch('teste/fala-sintetica.mp4'); if (!r.ok) throw new Error(r.status); processarVideo(await r.blob(), 'exemplo'); }
+  catch (e) { capStatus('Não deu para baixar o vídeo de exemplo.'); }
+});
+$('#capTocar').addEventListener('click', () => {
+  if (!fala) return;
+  if (capVideo.paused) { if (capVideo.ended) capVideo.currentTime = 0; capVideo.play().catch(() => {}); $('#capTocar').textContent = 'Pausar'; }
+  else { capVideo.pause(); $('#capTocar').textContent = 'Tocar'; }
+});
+capVideo.addEventListener('ended', () => { $('#capTocar').textContent = 'Tocar'; });
+$('#capFechar').addEventListener('click', () => fecharFala(false));
+$('#capTempo').addEventListener('input', (e) => { if (!fala) return; capVideo.pause(); $('#capTocar').textContent = 'Tocar'; capVideo.currentTime = Number(e.target.value) * (capVideo.duration || 0); mostrarTempo(); });
+$('#chkVerVideo').addEventListener('change', (e) => { if (capVideo.src || capVideo.srcObject) capVideo.hidden = !e.target.checked; });
+$('#chkRepetir').addEventListener('change', (e) => { capVideo.loop = e.target.checked; });
+
+// gravar pela câmera (no site; a prévia do Claude não libera a câmera)
+let gravador = null;
+$('#gravar').addEventListener('click', async () => {
+  if (gravador) { gravador.stop(); return; }
+  let fluxo;
+  try { fluxo = await navigator.mediaDevices.getUserMedia({video: {facingMode: 'user', width: {ideal: 1280}, height: {ideal: 720}}, audio: true}); }
+  catch (e) { capStatus('A câmera não abriu: ' + (e?.message || e)); return; }
+  fecharFala(true);
+  capVideo.srcObject = fluxo; capVideo.muted = true; capVideo.hidden = false; capVideo.classList.add('espelho');
+  capVideo.play().catch(() => {});
+  const tipo = ['video/mp4', 'video/webm;codecs=vp9,opus', 'video/webm'].find((t) => window.MediaRecorder?.isTypeSupported?.(t)) || '';
+  const pedacos = [];
+  gravador = new MediaRecorder(fluxo, tipo ? {mimeType: tipo} : undefined);
+  gravador.ondataavailable = (e) => { if (e.data.size) pedacos.push(e.data); };
+  gravador.onstop = () => {
+    fluxo.getTracks().forEach((t) => t.stop());
+    capVideo.srcObject = null; capVideo.classList.remove('espelho');
+    gravador = null; $('#gravar').textContent = 'Gravar com a câmera';
+    processarVideo(new Blob(pedacos, {type: tipo || 'video/webm'}), 'gravacao');
+  };
+  gravador.start(500);
+  $('#gravar').textContent = 'Parar a gravação';
+  capStatus('Gravando. Fale de frente para a câmera e toque em "Parar a gravação" no fim.');
+});
+
+if (NO_ARTEFATO) {
+  for (const id of ['#gravar', '#exemplo']) $(id).disabled = true;
+  $('#escolherVideo').setAttribute('aria-disabled', 'true'); $('#arqVideo').disabled = true;
+  $('#capNota').textContent = 'Nesta prévia o leitor de rosto (MediaPipe, do Google) não carrega, porque ela bloqueia arquivos de fora. Na página do site funciona.';
+} else if (!navigator.mediaDevices?.getUserMedia || !window.MediaRecorder) {
+  $('#gravar').disabled = true;
+}
+
+// exportar a fala
+function malhaDaFala() {
+  // a mesma cabeça, só com os alvos da fala, e esqueleto próprio para o GLB
+  const g = new THREE.BufferGeometry();
+  g.setIndex(geo.index);
+  for (const n of ['position', 'normal', 'color', 'skinIndex', 'skinWeight']) g.setAttribute(n, geo.getAttribute(n));
+  for (const gr of geo.groups) g.addGroup(gr.start, gr.count, gr.materialIndex);
+  g.morphTargetsRelative = true;
+  g.morphAttributes.position = geo.morphAttributes.position.slice(alvos.length);
+  g.morphAttributes.normal = geo.morphAttributes.normal.slice(alvos.length);
+  const os = cab.meta.jointNames.map((n, i) => { const b = new THREE.Bone(); b.name = n; b.position.copy(ossos[i].position); return b; });
+  cab.pais.forEach((p, j) => { if (p >= 0) os[p].add(os[j]); });
+  const m = new THREE.SkinnedMesh(g, malha.material);
+  m.name = 'cabeca_gnm_fala';
+  m.add(os[0]);
+  m.bind(new THREE.Skeleton(os, malha.skeleton.boneInverses.map((x) => x.clone())), new THREE.Matrix4());
+  return m;
+}
+function clipeDaFala() {
+  const u = fala.u, nA = u.ativos.length, tempos = Float32Array.from({length: u.n}, (_, i) => i / u.fps);
+  const trilhas = nomesCap.map((nome, j) => new THREE.NumberKeyframeTrack(`cabeca_gnm_fala.morphTargetInfluences[${nome}]`, tempos, Float32Array.from({length: u.n}, (_, i) => u.ex[i * nA + j])));
+  const q = new THREE.Quaternion(), qc = new Float32Array(u.n * 4), qo = new Float32Array(u.n * 4), e = new THREE.Euler();
+  for (let i = 0; i < u.n; i++) {
+    const x = u.rot[i * 3], y = u.rot[i * 3 + 1], z = u.rot[i * 3 + 2], ang = Math.hypot(x, y, z);
+    if (ang > 1e-6) q.setFromAxisAngle(eixo.set(x / ang, y / ang, z / ang), ang); else q.identity();
+    q.toArray(qc, i * 4);
+    q.setFromEuler(e.set(-u.olhar[i * 2 + 1], u.olhar[i * 2], 0)).toArray(qo, i * 4);
+  }
+  trilhas.push(new THREE.QuaternionKeyframeTrack('head.quaternion', tempos, qc));
+  trilhas.push(new THREE.QuaternionKeyframeTrack('left_eye.quaternion', tempos, qo));
+  trilhas.push(new THREE.QuaternionKeyframeTrack('right_eye.quaternion', tempos, qo.slice()));
+  return new THREE.AnimationClip('fala', u.duracao, trilhas);
+}
+$('#expAnim').addEventListener('click', async () => {
+  if (!fala) return;
+  const {GLTFExporter} = await import('three/addons/exporters/GLTFExporter.js');
+  new GLTFExporter().parse(malhaDaFala(), (r) => baixarArquivo(r, 'fala-gnm.glb', 'model/gltf-binary'), erro, {binary: true, animations: [clipeDaFala()]});
+});
+$('#expCsv').addEventListener('click', () => { if (fala) baixarArquivo(csvLiveLinkFace(uniformizar(fala.take, 60)), 'fala-live-link-face.csv', 'text/csv'); });
+$('#expJson').addEventListener('click', () => { if (fala) baixarArquivo(jsonFala(fala.u), 'fala.json', 'application/json'); });
+$('#expWav').addEventListener('click', async () => {
+  if (!fala) return;
+  try {
+    const ctx = new (window.AudioContext || window.webkitAudioContext)();
+    const audio = await ctx.decodeAudioData(await fala.blob.arrayBuffer());
+    ctx.close();
+    baixarArquivo(wav(audio), 'fala.wav', 'audio/wav');
+  } catch { capStatus('O navegador não conseguiu ler o som deste vídeo.'); }
+});
+
+// só com #teste no endereço: compara o vídeo de exemplo com a fala que o gerou
+async function conferirExemplo() {
+  const ref = await (await fetch('teste/fala-sintetica.json')).json();
+  const u = uniformizar(fala.take, ref.fps), nA = u.ativos.length, jaw = ARKIT_JAW;
+  const corr = (a, b) => { const n = Math.min(a.length, b.length); let ma = 0, mbb = 0; for (let i = 0; i < n; i++) { ma += a[i]; mbb += b[i]; } ma /= n; mbb /= n; let sab = 0, saa = 0, sbb = 0; for (let i = 0; i < n; i++) { sab += (a[i] - ma) * (b[i] - mbb); saa += (a[i] - ma) ** 2; sbb += (b[i] - mbb) ** 2; } return sab / Math.sqrt(saa * sbb); };
+  const jawMP = Array.from({length: u.n}, (_, i) => u.bs[i * 52 + jaw]);
+  const iBoca = Array.from(u.ativos).indexOf(200);
+  const boca0 = Array.from({length: u.n}, (_, i) => u.ex[i * nA + iBoca]);
+  const giro = Array.from({length: u.n}, (_, i) => u.rot[i * 3 + 1]);
+  const pisca = Array.from({length: u.n}, (_, i) => u.bs[i * 52] + u.bs[i * 52 + 7]);
+  capStatus($('#capStatus').textContent + ` Teste: boca aberta x JawOpen do MediaPipe r=${corr(ref.boca, jawMP).toFixed(2)}; x 1º componente da boca do GNM r=${corr(ref.boca, boca0).toFixed(2)}; giro da cabeça r=${corr(ref.giro, giro).toFixed(2)}; piscar r=${corr(ref.piscar, pisca).toFixed(2)}.`);
+}
+const ARKIT_JAW = 17;
+
 // --------------------------------------------------------- olhar e ponteiro
 const ponteiro = {x: 0, y: 0, t: -10};
 renderer.domElement.addEventListener('pointermove', (e) => { ponteiro.x = (e.clientX / innerWidth) * 2 - 1; ponteiro.y = -(e.clientY / innerHeight) * 2 + 1; ponteiro.t = performance.now() / 1000; });
@@ -569,8 +817,10 @@ function animar(dt, t) {
     const s = Math.min(1, dt * 2.5);
     for (let k = 0; k < 20; k++) pesosAuto[k] += ((k === vivo.alvo ? vivo.peso : 0) - pesosAuto[k]) * s;
   }
-  const inf = malha.morphTargetInfluences;
-  for (let k = 0; k < inf.length; k++) inf[k] = Math.min(1.2, pesosManuais[k] + pesosAuto[k]);
+  const inf = malha.morphTargetInfluences, nS = alvos.length;
+  for (let k = 0; k < nS; k++) inf[k] = Math.min(1.2, pesosManuais[k] + (fala ? 0 : pesosAuto[k]));
+  if (fala) { tocarFala(inf, nS); return; }
+  for (let k = nS; k < inf.length; k++) inf[k] = 0;
 
   // olhar: segue o ponteiro; parado, faz pequenas sacadas
   const usaPonteiro = est.olhar && t - ponteiro.t < 3;
@@ -646,7 +896,7 @@ renderer.setAnimationLoop((agora) => {
 });
 
 // para os testes: conferir a GPU contra a conta da CPU
-window.__gnm = {get cab() { return cab; }, get malha() { return malha; }, get ossos() { return ossos; }, get alvos() { return alvos; }, pesosManuais: () => pesosManuais, definirVivo, enquadrar, renderer};
+window.__gnm = {get cab() { return cab; }, get malha() { return malha; }, get ossos() { return ossos; }, get alvos() { return alvos; }, get fala() { return fala; }, pesosManuais: () => pesosManuais, definirVivo, enquadrar, renderer, cena, camera, processarVideo, usarFala, get geo() { return geo; }, calcularNormais};
 
 // numa prévia que recarrega sozinha, volta com o mesmo rosto, expressão e cores
 window.claude?.hot?.snapshot?.(() => ({id: est.identidade ? Array.from(est.identidade) : null, w: pesosManuais ? Array.from(pesosManuais) : null, pele: est.tomPele, iris: est.iris}));
