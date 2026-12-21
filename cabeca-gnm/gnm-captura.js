@@ -354,6 +354,7 @@ export async function analisarVideo(video, cab, {espelhar = false, copiarRosto =
   video.currentTime = 0;
   await new Promise((r) => { if (video.seeking) video.onseeked = r; else r(); });
   const base = _relogio + 100;
+  let porImagem = false, tela = null, ctx2d = null;
 
   const ler = (t) => {
     if (sinal?.aborted) return;
@@ -361,7 +362,24 @@ export async function analisarVideo(video, cab, {espelhar = false, copiarRosto =
     if (ts <= _relogio) return;
     _relogio = ts;
     const t0 = performance.now();
-    const res = lm.detectForVideo(video, ts);
+    let res;
+    if (!porImagem) {
+      try { res = lm.detectForVideo(video, ts); }
+      catch (e) {
+        // sem WebGL o MediaPipe não lê o vídeo direto: passa a mandar a imagem do quadro
+        if (!/activeTexture|webgl|getContext/i.test(String(e?.message))) throw e;
+        porImagem = true;
+      }
+    }
+    if (porImagem) {
+      if (!tela) {
+        const esc = Math.min(1, 640 / Math.max(largura, altura));
+        tela = Object.assign(document.createElement('canvas'), {width: Math.round(largura * esc), height: Math.round(altura * esc)});
+        ctx2d = tela.getContext('2d', {willReadFrequently: true});
+      }
+      ctx2d.drawImage(video, 0, 0, tela.width, tela.height);
+      res = lm.detectForVideo(ctx2d.getImageData(0, 0, tela.width, tela.height), ts);
+    }
     const pts = res.faceLandmarks?.[0];
     if (!pts || pts.length < REQUIRED_LANDMARKS) { quadros.push({t, ok: false}); return; }
     if (copiarRosto && !identidade) {
@@ -401,7 +419,7 @@ export async function analisarVideo(video, cab, {espelhar = false, copiarRosto =
   });
   video.pause();
   video.playbackRate = 1;
-  return {quadros, duracao, largura, altura, ativos: red.ativos, identidade, rmsId};
+  return {quadros, duracao, largura, altura, ativos: red.ativos, identidade, rmsId, porImagem};
 }
 
 // ------------------------------------------------------------ fala pronta --
