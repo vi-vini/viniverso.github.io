@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' https://cdn.jsdelivr.net/npm/three@0.170.0/ https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.34/; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' data: blob: https://cdn.jsdelivr.net/npm/three@0.170.0/ https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.34/ https://storage.googleapis.com/mediapipe-models/; media-src 'self' blob:; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'none'">
+<title>Teste da captura de rosto</title>
+<style>body{font:16px/1.5 system-ui,sans-serif;margin:16px;background:#1b1512;color:#f1e7da}video{width:240px;border-radius:8px}pre{white-space:pre-wrap}</style>
+</head>
+<body>
+<h1>Teste da captura de rosto (sem 3D)</h1>
+<p>Lê o vídeo de exemplo com o MediaPipe e compara com a fala que gerou o vídeo. Serve para conferir a leitura em navegadores sem WebGL.</p>
+<video id="v" playsinline muted></video>
+<pre id="saida">Começando…</pre>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
+<script type="module">
+import {CabecaGNM} from '../gnm-modelo.js';
+import {analisarVideo, uniformizar, carregarMediaPipe} from '../gnm-captura.js';
+{
+const saida = document.getElementById('saida');
+const escreve = (t) => { saida.textContent += '\n' + t; };
+const corr = (a, b) => { const n = Math.min(a.length, b.length); let ma = 0, mb = 0; for (let i = 0; i < n; i++) { ma += a[i]; mb += b[i]; } ma /= n; mb /= n; let ab = 0, aa = 0, bb = 0; for (let i = 0; i < n; i++) { ab += (a[i] - ma) * (b[i] - mb); aa += (a[i] - ma) ** 2; bb += (b[i] - mb) ** 2; } return ab / Math.sqrt(aa * bb); };
+const csp = [];
+document.addEventListener('securitypolicyviolation', (e) => csp.push(e.violatedDirective + ' ' + e.blockedURI));
+try {
+  const t0 = performance.now();
+  const cab = await CabecaGNM.carregar('../dados/cabeca-leve.gnms.gz');
+  escreve(`Cabeça carregada em ${Math.round(performance.now() - t0)} ms.`);
+  const t1 = performance.now();
+  const mp = await carregarMediaPipe(escreve);
+  escreve(`MediaPipe pronto em ${Math.round(performance.now() - t1)} ms (${mp.gpu ? 'GPU' : 'CPU'}).`);
+  const ref = await (await fetch('fala-sintetica.json')).json();
+  const v = document.getElementById('v');
+  v.src = URL.createObjectURL(await (await fetch('fala-sintetica.mp4')).blob());
+  const t2 = performance.now();
+  const take = await analisarVideo(v, cab, {aoProgresso: (p) => { saida.dataset.p = Math.round(p * 100); }});
+  const ok = take.quadros.filter((q) => q.ok).length;
+  escreve(`Vídeo lido em ${((performance.now() - t2) / 1000).toFixed(1)} s: rosto em ${ok} de ${take.quadros.length} quadros.`);
+  const u = uniformizar(take, ref.fps), nA = u.ativos.length;
+  const serie = (f) => Array.from({length: u.n}, (_, i) => f(i));
+  const iB = Array.from(u.ativos).indexOf(200);
+  escreve(`Boca aberta x JawOpen do MediaPipe: r = ${corr(ref.boca, serie((i) => u.bs[i * 52 + 17])).toFixed(2)}`);
+  escreve(`Boca aberta x 1º componente da boca do GNM: r = ${corr(ref.boca, serie((i) => u.ex[i * nA + iB])).toFixed(2)}`);
+  let melhor = 0, qual = -1;
+  for (let k = 0; k < nA; k++) { const r = Math.abs(corr(ref.boca, serie((i) => u.ex[i * nA + k]))); if (r > melhor) { melhor = r; qual = u.ativos[k]; } }
+  escreve(`Componente do GNM que mais segue a boca: ${qual} (|r| = ${melhor.toFixed(2)})`);
+  escreve(`Giro da cabeça x guinada achada: r = ${corr(ref.giro, serie((i) => u.rot[i * 3 + 1])).toFixed(2)}`);
+  escreve(`Piscar x EyeBlink do MediaPipe: r = ${corr(ref.piscar, serie((i) => u.bs[i * 52] + u.bs[i * 52 + 7])).toFixed(2)}`);
+  escreve(`Piscar x 1º componente dos olhos do GNM: r = ${corr(ref.piscar, serie((i) => u.ex[i * nA + Array.from(u.ativos).indexOf(0)] + u.ex[i * nA + Array.from(u.ativos).indexOf(100)])).toFixed(2)}`);
+  escreve('FIM');
+} catch (e) {
+  escreve('ERRO: ' + (e?.stack || e));
+}
+escreve('CSP: ' + (csp.join(' | ') || 'sem bloqueio'));
+}
+</script>
+</body>
+</html>
