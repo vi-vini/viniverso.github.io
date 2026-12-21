@@ -39,6 +39,24 @@ Tudo aqui foi medido no contêiner do Claude (2 núcleos, sem GPU). Quadros por 
 - p50/p95 de tempo de quadro, chamadas e memória no PC do laboratório (RTX 4060 Ti) e no celular.
 - Tempo de download real pelo GitHub Pages.
 
+## Vídeo do rosto (20/12/2026)
+
+Pedido: gravar vídeos do próprio rosto falando e levar a animação para um boneco.
+
+- Leitura: MediaPipe Face Landmarker (Google, Apache-2.0), carregado na hora do jsdelivr (`@mediapipe/tasks-vision@0.10.34`) e do armazenamento do Google; precisa de WebGL. 478 pontos e 52 pesos ARKit por quadro.
+- Ajuste ao GNM: solucionador do XR Blocks (`samples/avatar_lab/gnm/FaceFit.js`, que porta edualvarado/gnm-webcam-puppet), portado para o formato esparso em `cabeca-gnm/gnm-captura.js`. Orçamento: 8 componentes por olho e 4 da boca. Opcional: copiar o formato do rosto (24 componentes de identidade).
+- Na cabeça: os 20 componentes viram morph targets, a cabeça e os olhos viram rotações de osso; toca junto com o vídeo e o som.
+- Saídas: GLB animado (cabeça com 20 alvos, esqueleto e clipe "fala"), CSV no formato do Live Link Face (cabeçalho conferido com um CSV real do app; serve para o Faceit no Blender e para o Unreal), JSON (52 curvas ARKit, cabeça, olhos e coeficientes do GNM) e WAV.
+- Entrada: vídeo escolhido, gravação pela câmera (no site) ou o vídeo de exemplo `teste/fala-sintetica.mp4` (a própria cabeça GNM falando, gerada aqui, com a fala conhecida em `fala-sintetica.json`).
+
+Medido:
+- Porte do solucionador contra o original do XR Blocks, com rostos sintéticos: diferença zero nos coeficientes e na rotação, nos dois modos.
+- PC do laboratório (RTX 4060 Ti, Chrome), página completa pelo githack: rosto achado em 220 de 220 quadros do vídeo de exemplo, lido em 16,4 s (8 s de vídeo, em meia velocidade). Correlação com a fala que gerou o vídeo: boca aberta x JawOpen 0,90; x 1º componente da boca do GNM 0,78 (sinal invertido); giro da cabeça 1,00; piscar 0,87. Tocando a fala: 60 quadros/s, p50 16,7 ms, p95 16,8 ms, 3 chamadas.
+- Contêiner (Chrome por software): exportações conferidas: GLB com 20 alvos e 4 canais de animação, CSV com 63 colunas iguais às do Live Link Face, JSON e WAV.
+- Na prévia do Claude o MediaPipe não carrega (ela bloqueia arquivos de fora); no navegador na nuvem sem WebGL também não.
+
+Falta medir: vídeo real do rosto dele, celular, e o CSV importado de fato no Faceit.
+
 ## Limites
 
 - O amostrador foi treinado com gênero binário e quatro grupos (Oriente Médio, asiático, branco, negro). Não há grupo indígena: para o Felipe Camarão e os Potiguara o rosto precisa ser ajustado nos controles de forma ou esculpido depois.

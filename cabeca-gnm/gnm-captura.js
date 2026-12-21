@@ -381,7 +381,7 @@ export async function analisarVideo(video, cab, {espelhar = false, copiarRosto =
     quadros.push({t, ok: true, ex: Float32Array.from(expr), rot: Float32Array.from(rot), olhar: [olharS.x * OLHAR_MAX, olharS.y * OLHAR_MAX], bs});
     tempos += performance.now() - t0; nTempos++;
     // aparelho rápido: passa a ler em velocidade normal
-    if (nTempos === 20 && tempos / nTempos < 14) video.playbackRate = 1;
+    if (nTempos === 20 && tempos / nTempos < 25) video.playbackRate = 1;
     aoProgresso?.(t / duracao, quadros);
   };
 
