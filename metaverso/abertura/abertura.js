@@ -294,7 +294,7 @@ for (const nome of ["logos-realizacao", "logos-apoio"]) { const im = new Image()
 let painelAtual = null, paginaExtras = 0, itensPainel = [];
 const CREDITOS = [
   ["Coordenação", "Aquiles Medeiros Filgueira Burlamaqui", "Laurita Ricardo de Salles"],
-  ["Programação", "Francisco Wellynson Caminha Ferreira", "Emanuel Alisson Meneses Pereira"],
+  ["Programação", "Francisco Wellyson Caminha Ferreira", "Emanuel Alisson Meneses Pereira"],
   ["Direção de arte e generalista 3D", "Vinícius Fernandes Camilo de Lima"],
   ["Modelagem 3D", "Carlos Garibaldi Soares de Araújo", "Giulia Sampaio de Souza", "Leandro Augusto Saldanha de Azevedo", "Luana de Carvalho Alves", "Maria Luiza Souza de Sá", "Samirah Soares Noga"],
   ["Ilustração de conceito", "Matheus Vinícius Lemos de Souza"],
