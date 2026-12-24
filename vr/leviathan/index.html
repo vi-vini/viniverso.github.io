@@ -1,0 +1,297 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Leviathan em VR: teste de quadros</title>
+<meta name="claude:search" content="Página de teste de desempenho em realidade virtual: uma escultura 3D de uma criatura marinha aparece de frente, e um painel mostra quadros por segundo, triângulos e chamadas de desenho. Dá para multiplicar as cópias, ligar o nível de detalhe automático e a sombra, e rodar um teste que sobe a carga até a taxa de quadros cair. Funciona como um benchmark WebXR para óculos de VR.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@300;500;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#0a2540;--ink:#f4f8fb;--sky:#8fd3ff;--pink:#ff5c8a;--panel:rgba(10,37,64,.86)}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:16px/1.45 "Hanken Grotesk",system-ui,sans-serif;overflow:hidden}
+canvas{display:block;position:fixed;inset:0;width:100%;height:100%;touch-action:none}
+#hud{position:fixed;top:12px;left:12px;display:flex;gap:14px;align-items:baseline;background:var(--panel);padding:8px 14px;border-radius:10px;pointer-events:none}
+#fps{font-size:34px;font-weight:700;line-height:1}
+#fps.bom{color:var(--sky)}#fps.mau{color:var(--pink)}
+#hud small{font-size:13px;opacity:.85}
+#abre{position:fixed;top:12px;right:12px;width:48px;height:48px;border-radius:50%;border:0;background:var(--panel);color:var(--ink);font-size:24px;cursor:pointer}
+#painel{position:fixed;top:70px;right:12px;width:min(340px,calc(100vw - 24px));max-height:calc(100vh - 84px);overflow:auto;background:var(--panel);border-radius:12px;padding:16px;display:none}
+#painel.on{display:block}
+h1{font-size:22px;font-weight:500;line-height:1.1;margin:0 0 10px}
+p{margin:6px 0;font-size:14px}
+.linha{display:flex;gap:8px;align-items:center;margin:10px 0;flex-wrap:wrap}
+.linha label{flex:1 1 120px;font-size:14px}
+button,select{font:inherit;font-size:16px;min-height:44px;border-radius:8px;border:1px solid rgba(255,255,255,.25);background:#123a60;color:var(--ink);padding:0 12px;cursor:pointer}
+button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid var(--sky);outline-offset:2px}
+#vr{width:100%;background:var(--pink);border:0;font-weight:700;margin-top:6px}
+#vr:disabled{opacity:.55;cursor:default}
+input[type=checkbox]{width:22px;height:22px;accent-color:var(--pink)}
+#copias{min-width:3ch;text-align:center;font-size:20px;font-weight:700}
+dl{display:grid;grid-template-columns:auto 1fr;gap:4px 12px;margin:10px 0;font-size:14px}
+dd{margin:0;text-align:right;font-weight:500}
+#aviso{color:var(--sky)}
+#res{color:var(--sky);font-weight:500}
+#carga{position:fixed;inset:auto 0 50% 0;text-align:center;font-size:18px}
+</style>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
+</head>
+<body>
+<div id="carga">Carregando o Leviathan…</div>
+<div id="hud"><span id="fps">--</span><small id="hudtx">quadros/s</small></div>
+<button id="abre" aria-label="Abrir controles" aria-expanded="false">…</button>
+<section id="painel" aria-label="Controles do teste">
+  <h1>Leviathan em VR: teste de quadros</h1>
+  <p>Meta: 72 quadros por segundo no Quest 3. Aumente as cópias até o contador ficar rosa.</p>
+  <div class="linha"><label>Cópias do Leviathan</label><button id="menos" aria-label="Menos cópias">−</button><span id="copias">1</span><button id="mais" aria-label="Mais cópias">+</button></div>
+  <div class="linha"><label for="lod">Detalhe Nanite-like (LOD por blocos)</label><input type="checkbox" id="lod"></div>
+  <div class="linha"><label for="sombra">Sombra em tempo real</label><input type="checkbox" id="sombra"></div>
+  <div class="linha"><label for="escala">Resolução no óculos</label><select id="escala"><option value="0.8">80%</option><option value="1" selected>100% (padrão)</option><option value="1.2">120%</option></select></div>
+  <dl>
+    <dt>Quadros por segundo</dt><dd id="d-fps">--</dd>
+    <dt>Tempo do quadro</dt><dd id="d-ms">--</dd>
+    <dt>Triângulos desenhados</dt><dd id="d-tri">--</dd>
+    <dt>Chamadas de desenho</dt><dd id="d-dc">--</dd>
+    <dt>Texturas na memória</dt><dd id="d-tex">--</dd>
+  </dl>
+  <button id="auto" style="width:100%">Teste automático: subir até cair</button>
+  <p id="res"></p>
+  <button id="vr" disabled>Entrar em VR</button>
+  <p id="aviso"></p>
+  <p>No óculos: botão A sobe as cópias, B desce, X liga o detalhe Nanite-like, Y liga a sombra, e o gatilho do controle direito começa o teste automático. Os números contam os dois olhos.</p>
+</section>
+<script type="module">
+{
+const THREE = await import('three');
+const { GLTFLoader } = await import('three/addons/loaders/GLTFLoader.js');
+const { MeshoptDecoder } = await import('three/addons/libs/meshopt_decoder.module.js');
+const { RoomEnvironment } = await import('three/addons/environments/RoomEnvironment.js');
+const { OrbitControls } = await import('three/addons/controls/OrbitControls.js');
+const $ = id => document.getElementById(id);
+
+const PASSOS = [1, 2, 3, 4, 6, 8, 12, 16, 24, 32, 48];
+let passo = 0, nanite = null, MS = null;
+
+// cena
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.setSize(innerWidth, innerHeight);
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.xr.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+document.body.prepend(renderer.domElement);
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x0a2540);
+const pmrem = new THREE.PMREMGenerator(renderer);
+scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+const sol = new THREE.DirectionalLight(0xffffff, 1.6);
+sol.position.set(2, 5, 3); sol.shadow.mapSize.set(2048, 2048);
+scene.add(sol, sol.target);
+const chao = new THREE.Mesh(new THREE.CircleGeometry(14, 64).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0x123a60, roughness: .9 }));
+chao.receiveShadow = true; scene.add(chao);
+
+const camera = new THREE.PerspectiveCamera(40, innerWidth / innerHeight, .05, 100);
+scene.add(camera);
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.enableDamping = true;
+
+// modelo
+const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
+const gltf = await loader.loadAsync('../../modelos/leviathan-pbr-1k.glb.wasm', e => { if (e.total) $('carga').textContent = `Carregando o Leviathan… ${Math.round(e.loaded / e.total * 100)}%`; });
+const base = gltf.scene;
+// posições quantizadas (int16) viram Float32, que o Nanite-like precisa
+base.traverse(o => {
+  if (!o.isMesh) return;
+  const P = o.geometry.attributes.position;
+  if (!(P.array instanceof Float32Array)) {
+    const f = new Float32Array(P.count * 3);
+    for (let i = 0; i < P.count; i++) { f[i * 3] = P.getX(i); f[i * 3 + 1] = P.getY(i); f[i * 3 + 2] = P.getZ(i); }
+    o.geometry.setAttribute('position', new THREE.BufferAttribute(f, 3));
+    o.geometry.computeBoundingSphere(); o.geometry.computeBoundingBox();
+  }
+  o.frustumCulled = true;
+});
+// altura de 1,7 m, pés no chão, de frente para +Z
+const cx = new THREE.Box3().setFromObject(base), tam = cx.getSize(new THREE.Vector3());
+const esc = 1.7 / tam.y; base.scale.multiplyScalar(esc);
+const cx2 = new THREE.Box3().setFromObject(base), ctr = cx2.getCenter(new THREE.Vector3());
+base.position.sub(new THREE.Vector3(ctr.x, cx2.min.y, ctr.z));
+const T = cx2.getSize(new THREE.Vector3());
+const raiz = new THREE.Group(); raiz.add(base);
+const Z0 = -2.2, ESP = Math.max(T.x, T.z) * 1.25 + .3;
+const triBase = (() => { let n = 0; base.traverse(o => { if (o.isMesh) n += o.geometry.index.count / 3; }); return n; })();
+
+// lugares das cópias: o primeiro na frente, depois fileiras para os lados e para trás
+const lugares = [];
+for (let r = 0; r < 8; r++) for (const c of [0, -1, 1, -2, 2, -3, 3]) lugares.push([c * ESP, Z0 - r * ESP * 1.1, r, Math.abs(c)]);
+lugares.sort((a, b) => a[2] - b[2] || a[3] - b[3]);
+const copias = [];
+function montaCopias() {
+  const n = PASSOS[passo];
+  while (copias.length < n) { const k = copias.length, o = k === 0 ? raiz : raiz.clone(); o.position.set(lugares[k][0], 0, lugares[k][1]); scene.add(o); copias.push(o); }
+  copias.forEach((o, k) => o.visible = k < n);
+  $('copias').textContent = n;
+  sombra();
+}
+function sombra() {
+  const on = $('sombra').checked;
+  renderer.shadowMap.enabled = on; sol.castShadow = on;
+  copias.forEach(o => o.traverse(m => { if (m.isMesh) m.castShadow = on; }));
+  scene.traverse(m => { if (m.material) m.material.needsUpdate = true; });
+}
+
+// enquadramento frontal, Leviathan da frente ocupando ~90% da tela
+function enquadra() {
+  camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix();
+  const t = Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2);
+  const d = Math.max(T.y / .9, (T.x / .9) / camera.aspect) / 2 / t + T.z / 2;
+  camera.position.set(0, T.y / 2, Z0 + d);
+  controls.target.set(0, T.y / 2, Z0); controls.update();
+}
+enquadra(); montaCopias();
+$('carga').remove();
+
+// Nanite-like: o índice dos blocos muda com a distância do Leviathan da frente (as cópias usam a mesma malha)
+async function ligaLod(on) {
+  if (on && !nanite) {
+    $('res').textContent = 'Preparando os blocos de detalhe…';
+    const mod = await import('https://cdn.jsdelivr.net/npm/meshoptimizer@0.22.0/meshopt_simplifier.module.js');
+    MS = mod.MeshoptSimplifier; await MS.ready;
+    const { naniteLike } = await import('./modelos/nanite-like.js');
+    nanite = naniteLike(THREE, raiz, MS);
+    $('res').textContent = '';
+  }
+  if (nanite) nanite.travar(!on);
+}
+const _p = new THREE.Vector3(), proxy = { matrixWorld: new THREE.Matrix4(), fov: 40 };
+function atualizaLod() {
+  if (!nanite || nanite.travado) return;
+  const xr = renderer.xr.isPresenting, cam = xr ? renderer.xr.getCamera().cameras[0] || camera : camera;
+  proxy.matrixWorld.copy(cam.matrixWorld);
+  proxy.fov = xr ? THREE.MathUtils.radToDeg(2 * Math.atan(1 / cam.projectionMatrix.elements[5])) : camera.fov;
+  const L = renderer.xr.getSession?.()?.renderState?.baseLayer;
+  nanite.atualiza(proxy, xr && L ? L.framebufferHeight : renderer.domElement.height);
+}
+
+// placar dentro do VR
+const cv = document.createElement('canvas'); cv.width = 512; cv.height = 256;
+const cx2d = cv.getContext('2d'), texHud = new THREE.CanvasTexture(cv);
+const placa = new THREE.Mesh(new THREE.PlaneGeometry(.32, .16), new THREE.MeshBasicMaterial({ map: texHud, transparent: true, depthTest: false }));
+placa.renderOrder = 999; placa.position.set(-.16, -.14, -.6); placa.visible = false; camera.add(placa);
+function desenhaHud(f, ms, tri, dc) {
+  cx2d.clearRect(0, 0, 512, 256);
+  cx2d.fillStyle = 'rgba(10,37,64,.85)'; cx2d.beginPath(); cx2d.roundRect(0, 0, 512, 256, 24); cx2d.fill();
+  cx2d.fillStyle = f >= 70 ? '#8fd3ff' : '#ff5c8a'; cx2d.font = '700 92px sans-serif'; cx2d.fillText(f.toFixed(0), 24, 100);
+  cx2d.fillStyle = '#f4f8fb'; cx2d.font = '500 30px sans-serif';
+  cx2d.fillText(`quadros/s · ${ms.toFixed(1)} ms`, 170, 90);
+  cx2d.fillText(`${PASSOS[passo]} cópias · ${(tri / 1e3).toFixed(0)} mil triângulos`, 24, 150);
+  cx2d.fillText(`${dc} chamadas · LOD ${nanite && !nanite.travado ? 'ligado' : 'desligado'} · sombra ${$('sombra').checked ? 'sim' : 'não'}`, 24, 192);
+  cx2d.fillText(autoMsg || 'A/B cópias · X LOD · Y sombra · gatilho: teste', 24, 236);
+  texHud.needsUpdate = true;
+}
+
+// medição
+let quadros = 0, t0 = performance.now(), fpsAtual = 0, msAtual = 0, triAtual = 0, dcAtual = 0;
+let auto = null, autoMsg = '';
+function mede(agora) {
+  quadros++;
+  const dt = agora - t0;
+  if (dt < 500) return;
+  fpsAtual = quadros * 1000 / dt; msAtual = dt / quadros; quadros = 0; t0 = agora;
+  const f = $('fps'); f.textContent = fpsAtual.toFixed(0); f.className = fpsAtual >= 70 ? 'bom' : 'mau';
+  $('hudtx').textContent = `quadros/s · ${(triAtual / 1e3).toFixed(0)} mil tri · ${dcAtual} chamadas`;
+  $('d-fps').textContent = fpsAtual.toFixed(1); $('d-ms').textContent = msAtual.toFixed(1) + ' ms';
+  $('d-tri').textContent = triAtual.toLocaleString('pt-BR'); $('d-dc').textContent = dcAtual;
+  $('d-tex').textContent = renderer.info.memory.textures;
+  if (renderer.xr.isPresenting) desenhaHud(fpsAtual, msAtual, triAtual, dcAtual);
+  if (auto) passoAuto(agora);
+}
+
+// teste automático: a cada 4 s sobe um passo enquanto segura 70+ quadros
+function iniciaAuto() {
+  passo = 0; montaCopias(); auto = { desde: performance.now(), amostras: [], melhor: null };
+  autoMsg = 'Teste: subindo as cópias…'; $('res').textContent = autoMsg;
+}
+function passoAuto(agora) {
+  if (agora - auto.desde < 1500) return; // espera estabilizar
+  auto.amostras.push(fpsAtual);
+  if (agora - auto.desde < 4000) return;
+  const media = auto.amostras.reduce((a, b) => a + b, 0) / auto.amostras.length;
+  if (media >= 70) {
+    auto.melhor = { n: PASSOS[passo], tri: triAtual, dc: dcAtual };
+    if (passo < PASSOS.length - 1) { passo++; montaCopias(); auto.desde = agora; auto.amostras = []; return; }
+  }
+  const m = auto.melhor;
+  autoMsg = m ? `Segurou 72 com ${m.n} cópias: ${(m.tri / 1e3).toFixed(0)} mil triângulos, ${m.dc} chamadas` : 'Não segurou 72 nem com 1 cópia';
+  $('res').textContent = autoMsg + '.';
+  if (m) { passo = PASSOS.indexOf(m.n); montaCopias(); }
+  auto = null;
+}
+
+// controles da página
+$('abre').onclick = () => { const on = $('painel').classList.toggle('on'); $('abre').setAttribute('aria-expanded', on); };
+$('mais').onclick = () => { if (passo < PASSOS.length - 1) { passo++; montaCopias(); } };
+$('menos').onclick = () => { if (passo > 0) { passo--; montaCopias(); } };
+$('lod').onchange = e => ligaLod(e.target.checked);
+$('sombra').onchange = sombra;
+$('auto').onclick = iniciaAuto;
+addEventListener('resize', () => { renderer.setSize(innerWidth, innerHeight); if (!renderer.xr.isPresenting) enquadra(); });
+
+// VR
+let sessao = null;
+async function preparaVr() {
+  const b = $('vr');
+  try {
+    if (!navigator.xr) throw new Error('sem xr');
+    const ok = await navigator.xr.isSessionSupported('immersive-vr');
+    if (!ok) { $('aviso').textContent = 'Este navegador não oferece VR. No Quest 3, abra a página no navegador do óculos.'; return; }
+    b.disabled = false;
+  } catch (e) { $('aviso').textContent = 'Este navegador não consegue pedir o modo VR. No Quest 3, abra a página no navegador do óculos.'; }
+  b.onclick = async () => {
+    if (sessao) { sessao.end(); return; }
+    try {
+      renderer.xr.setFramebufferScaleFactor(+$('escala').value);
+      renderer.xr.setReferenceSpaceType('local-floor');
+      sessao = await navigator.xr.requestSession('immersive-vr', { optionalFeatures: ['local-floor'] });
+      await renderer.xr.setSession(sessao);
+      placa.visible = true; b.textContent = 'Sair do VR';
+      sessao.addEventListener('end', () => { sessao = null; placa.visible = false; b.textContent = 'Entrar em VR'; enquadra(); });
+    } catch (e) { $('aviso').textContent = 'O VR foi recusado (' + (e.name || 'erro') + '). Tente de novo no navegador do Quest.'; }
+  };
+}
+preparaVr();
+
+// botões dos controles: A/B (direito) cópias, X (esquerdo) LOD, Y (esquerdo) sombra, gatilho direito: teste
+const antes = new Map();
+function lerControles() {
+  const s = renderer.xr.getSession(); if (!s) return;
+  for (const src of s.inputSources) {
+    const g = src.gamepad; if (!g) continue;
+    const lado = src.handedness, prev = antes.get(src) || [];
+    const apertou = i => g.buttons[i]?.pressed && !prev[i];
+    if (lado === 'right') {
+      if (apertou(4)) $('mais').onclick();
+      if (apertou(5)) $('menos').onclick();
+      if (apertou(0) && !auto) iniciaAuto();
+    } else if (lado === 'left') {
+      if (apertou(4)) { $('lod').checked = !$('lod').checked; ligaLod($('lod').checked); }
+      if (apertou(5)) { $('sombra').checked = !$('sombra').checked; sombra(); }
+    }
+    antes.set(src, g.buttons.map(b => b.pressed));
+  }
+}
+
+renderer.setAnimationLoop(agora => {
+  if (!renderer.xr.isPresenting) controls.update();
+  lerControles();
+  atualizaLod();
+  renderer.render(scene, camera);
+  triAtual = renderer.info.render.triangles; dcAtual = renderer.info.render.calls;
+  mede(agora);
+});
+}
+</script>
+</body>
+</html>
