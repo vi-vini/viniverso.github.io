@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' https://cdn.jsdelivr.net/npm/three@0.170.0/; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' data: blob: https://cdn.jsdelivr.net/npm/three@0.170.0/; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'none'; frame-src 'none'">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<meta name="theme-color" content="#0e0202">
+<title>Pedro Poti · Vinícius Fernandes</title>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
+<style>
+/* Mesma abertura do Felipe Camarão: só a escultura, fundo liso, sem barra nem botões */
+html,body{margin:0;height:100%;background:#0e0202;color:#f3e7d8;overflow:hidden;font:15px/1.4 system-ui,-apple-system,sans-serif}
+#viewer{position:fixed;inset:0;overflow:hidden}
+#stage{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none;outline:none}
+#vstatus{position:absolute;left:24px;right:24px;top:50%;transform:translateY(-50%);text-align:center}
+#vstatus[hidden]{display:none}
+#vstatus button{display:block;margin:14px auto 0;padding:10px 16px;background:transparent;border:1px solid currentColor;color:inherit;font:inherit;cursor:pointer}
+</style>
+</head>
+<body>
+<main id="viewer" aria-label="Visualizador 3D da escultura de Pedro Poti">
+<canvas id="stage" role="img" aria-label="Escultura de Pedro Poti, de pé, segurando uma lança. Arraste para girar."></canvas>
+<div id="vstatus" role="status" aria-live="polite">Carregando a escultura…</div>
+</main>
+<script type="module" src="pedro.js"></script>
+<noscript>Este visualizador precisa de JavaScript para mostrar a escultura em 3D.</noscript>
+</body>
+</html>
