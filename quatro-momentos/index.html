@@ -215,6 +215,11 @@ body{margin:0;overflow:hidden}
 #jinicio{position:absolute;inset:0;z-index:6;display:flex;align-items:center;justify-content:center;overflow:auto;padding:calc(28px + env(safe-area-inset-top,0px)) max(16px,env(safe-area-inset-right,0px)) calc(28px + env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px));background:linear-gradient(180deg,rgba(26,10,5,.42) 0%,rgba(26,10,5,.8) 46%,rgba(26,10,5,.96) 100%);color:#fff;transition:opacity .8s ease}
 #jinicio.out{opacity:0;pointer-events:none}
 #jinicio[hidden]{display:none!important}
+#jogo.expo .jcenas,#jogo.expo .vtools,#jogo.expo #jtr,#jogo.expo #jibtn,#jogo.expo #jicenas{display:none!important}
+#jogo.expo #jinicio{cursor:pointer}
+#jexpo{margin:22px 0 0;font:700 17px var(--wide);font-stretch:112%;letter-spacing:.04em;color:var(--sun);animation:jexpo 2.2s ease-in-out infinite}
+#jexpo[hidden]{display:none}
+@keyframes jexpo{50%{opacity:.45}}
 .ji{width:min(760px,100%);margin:auto 0}
 .ji>small{display:block;font:700 13px var(--wide);font-stretch:112%;letter-spacing:.16em;text-transform:uppercase;color:var(--sun)}
 .ji h1{margin:12px 0 0;font:800 clamp(36px,10vw,84px)/.92 var(--wide);font-stretch:125%;letter-spacing:-.03em;text-wrap:balance;text-shadow:0 2px 18px rgba(0,0,0,.45)}
@@ -256,6 +261,7 @@ body{margin:0;overflow:hidden}
 <p class="d">Poti, “camarão” em tupi, foi uma liderança potiguara do século XVII. Você atravessa quatro momentos da sua história, do ritual tupi à Batalha dos Guararapes.</p>
 <ol id="jicenas"></ol>
 <div class="ld" id="jild"><i><u id="jilb"></u></i><span id="jilp">Carregando a primeira cena…</span></div>
+<p id="jexpo" hidden>Toque na tela para começar</p>
 <div class="btnrow" id="jibtn" hidden><button class="add" type="button" id="jgyro">Começar com giroscópio</button><button class="add view" type="button" id="jtouch">Começar com o dedo</button></div>
 <p class="cr" id="jicr">Um jogo de Vinícius Fernandes. Música: <span id="jimus">trilha original de Vinícius Fernandes</span>. <span id="jicomo">Olhe ao redor movendo o celular ou arrastando o dedo.</span></p>
 </div></section>
@@ -274,6 +280,9 @@ import * as THREE from "three";
 import {GLTFLoader} from "three/addons/loaders/GLTFLoader.js";
 import {MeshoptDecoder} from "three/addons/libs/meshopt_decoder.module.js";
 const host=$("#jogo"),canvas=$("#stage3");
+// versão de exposição (endereço do QR do Paço Imperial e da Galeria da FAV/UFG): só a Cena 1, em loop, sem botões nem menus; toca-se a tela para começar.
+// a cópia com o jogo inteiro e todos os botões, para o site, fica em quatro-momentos/?site
+const EXPO=!/[?&]site(=|&|$)/.test(location.search);if(EXPO){host.classList.add("expo");$("#jinicio .ji>small").textContent="Cena 1 · O Ritual Antropofágico Tupi";$("#jinicio .ji>.d").textContent="Poti, “camarão” em tupi, foi uma liderança potiguara do século XVII. Nesta primeira cena: a colheita do caju, o preparo do cauim e o ritual tupi.";$("#jicomo").textContent="Olhe ao redor arrastando o dedo."}
 function jstatus(msg,retry){const el=$("#jstatus");el.hidden=!msg;el.replaceChildren();if(!msg)return;const p=document.createElement("span");p.textContent=msg;el.append(p);if(retry){const b=document.createElement("button");b.className="add";b.type="button";b.textContent="Tentar de novo";b.onclick=retry;el.append(b)}}
 let renderer;
 try{renderer=new THREE.WebGLRenderer({canvas,antialias:false,powerPreference:"high-performance"})}catch(e){jstatus("Este aparelho ou navegador não conseguiu iniciar o gráfico 3D. Tente abrir o link no Chrome ou no Safari.")}
@@ -342,7 +351,7 @@ function labelRoute(){const c=DATA.cenas[ci],r=route();title.textContent=c.sub.r
 function startRoute(i,fresh){const c=DATA.cenas[ci];ri=(i+c.rotas.length)%c.rotas.length;const r=c.rotas[ri];prepRoute(r);tR=0;durR=r.dur;if(fresh){dragYaw=0;dragPitch=0}
  setObj();holdT=caju?(ci===0&&ri===1?NUCLEO1_PAUSA:PAUSA_CAJU):0;if(!holdT)foc=0;gid=null;grabbed=false;if(MONTA_ATIVA&&ci===0&&ri===0)montaStart();else montaStop();bandejaStop();labelRoute();hdsUpdate();request()}
 let fading=false;
-function goRoute(i){if(fading||busy)return;if(i>=DATA.cenas[ci].rotas.length){return goScene((ci+1)%DATA.cenas.length,0)}if(i<0){return startRoute(DATA.cenas[ci].rotas.length-1,true)}
+function goRoute(i){if(fading||busy)return;if(i>=DATA.cenas[ci].rotas.length){return goScene(EXPO?0:(ci+1)%DATA.cenas.length,0)}if(i<0){return startRoute(DATA.cenas[ci].rotas.length-1,true)}
  fading=true;fade.classList.remove("off");setTimeout(()=>{startRoute(i,true);fade.classList.add("off");setTimeout(()=>{fading=false},650)},620)}
 function applyCam(){if(window.__dbgCam){const d=window.__dbgCam;camera.position.set(d[0],d[1],d[2]);eul.set(d[4],d[3],0,'YXZ');camera.quaternion.setFromEuler(eul);sky.position.copy(camera.position);return}const r=route();if(!r)return;const u=Math.min(1,tR/durR);
  if(r.stub){const p0=r.pts[0],p1=r.pts[r.pts.length-1],k=r.comp>.2?u:0;P.set(p0[0]+(p1[0]-p0[0])*k,p0[1]+(p1[1]-p0[1])*k,p0[2]+(p1[2]-p0[2])*k);P.x+=Math.sin(T*.31)*.07;P.y+=Math.sin(T*.43)*.03;P.z+=Math.cos(T*.27)*.07}
@@ -625,7 +634,7 @@ function hdsUpdate(){if(!hdsAtivo())return;const keep=hdsAlvo(),ks=new Set(keep.
  for(const l of [...HDS.nuc.keys()])if(!ks.has(l))hdsFree(l);
  HDS.fila=keep.filter(h=>!HDS.nuc.has(h.g)).map(h=>h.g);hdsNext();
  // última parada da cena: adianta o download da versão leve da próxima
- const c=DATA.cenas[ci];if(ri===c.rotas.length-1){const nx=DATA.cenas[(ci+1)%DATA.cenas.length];if(!nx._pf){nx._pf=1;fetch(nx.glb).catch(()=>{});fetch(nx.glb.replace(/\.glb\.wasm$/,".ao.wasm")).catch(()=>{})}}}
+ const c=DATA.cenas[ci];if(ri===c.rotas.length-1&&!EXPO){const nx=DATA.cenas[(ci+1)%DATA.cenas.length];if(!nx._pf){nx._pf=1;fetch(nx.glb).catch(()=>{});fetch(nx.glb.replace(/\.glb\.wasm$/,".ao.wasm")).catch(()=>{})}}}
 function hdsMat(src,hasAO,lab){const key=src.name+"|"+hasAO+"|"+!!src.vertexColors+"|"+lab;let L=HDS.mats.get(key);if(L)return L;
  const prm={name:src.name,color:src.color.clone(),vertexColors:src.vertexColors,side:src.side};if(SKIN_HQ){prm.roughness=.82;prm.metalness=0}
  L=SKIN_HQ?new THREE.MeshStandardMaterial(prm):new THREE.MeshLambertMaterial(prm);if(hasAO)L.defines={HAS_AO:''};
@@ -1985,7 +1994,9 @@ async function boot(){
  try{DATA=await fetch("jogo/cenas.json").then(r=>{if(!r.ok)throw new Error(r.status);return r.json()})}catch(e){jstatus("Não foi possível carregar os dados do jogo.",boot);return}window.__showQual&&window.__showQual();
  const lst=$("#jicenas");DATA.cenas.forEach((c,i)=>{const li=document.createElement("li"),b=document.createElement("b");b.textContent=String(i+1);li.append(b,document.createTextNode(c.titulo));lst.append(li)});
  const nav=$("#jcenas");DATA.cenas.forEach((c,i)=>{const b=document.createElement("button");b.type="button";b.textContent=String(i+1);b.title=c.sub+" · "+c.titulo;b.setAttribute("aria-label",c.sub+": "+c.titulo);b.onclick=()=>{if(i!==ci)goScene(i,0)};nav.append(b)});
- await goScene(0,0);$("#jild").hidden=true;$("#jibtn").hidden=false;try{$("#jibtn button:not([hidden])").focus({preventScroll:true})}catch(_){}}
+ await goScene(0,0);$("#jild").hidden=true;
+ if(EXPO){$("#jexpo").hidden=false;const ini=$("#jinicio"),vai=e=>{if(started)return;e.preventDefault();ini.removeEventListener("click",vai);$("#jtouch").onclick()};ini.addEventListener("click",vai);return}
+ $("#jibtn").hidden=false;try{$("#jibtn button:not([hidden])").focus({preventScroll:true})}catch(_){}}
 window.__jogo={get band(){return BAND},bandejaJa(){tR=durR},bandProj(i){const c=BAND.cajus[i];BAND.G.updateMatrixWorld(true);const v=c.g.getWorldPosition(new THREE.Vector3()).project(camera),r=canvas.getBoundingClientRect();return[r.left+(v.x+1)/2*r.width,r.top+(1-v.y)/2*r.height]},get monta(){return MONTA},get rota(){return [ci,ri,+tR.toFixed(2),+holdT.toFixed(2),started]},montaProj(k){const p=MONTA.parts.find(q=>q.k===k);if(!p)return null;MONTA.G.updateMatrixWorld(true);const a=p.piv.getWorldPosition(new THREE.Vector3()).project(camera),b=MONTA.fig.localToWorld(p.home.clone()).project(camera),r=canvas.getBoundingClientRect();const f=v=>[r.left+(v.x+1)/2*r.width,r.top+(1-v.y)/2*r.height];return{de:f(a),para:f(b),placed:p.placed}},hEx:(x,z)=>hEx(x,z),scene,camera,renderer,get ready(){return ready},get ald(){return aldeia},get port(){return{oca,oca2,cajueiro,folhas:cajueiro&&cajueiro.userData.folhas,aldeia,regiao,treeGrp,cajuTree}},get aves(){return aves.map(a=>a.b.getWorldPosition(new THREE.Vector3()).toArray().map(v=>+v.toFixed(2)))},get cells(){return cellList.map(m=>{const b=m.userData.wb;return [b.min.toArray().map(Math.round),b.max.toArray().map(Math.round),m.geometry.index.count/3|0]})},jumpSky(){skyP=-1},get matte(){return matte},rotaGo(i){startRoute(i,true)},get hds(){return{on:Array.from(HDS.on.slice(0,24)),nuc:[...HDS.nuc.values()].map(n=>[n.l,n.st,n.pend.length,n.ok]),fade:Array.from(HDS.fade.value.slice(0,24)).map(v=>+v.toFixed(2)),fila:HDS.fila,busy:HDS.busy}},get hdsD(){return{cam:camera.position.toArray().map(v=>+v.toFixed(1)),ri,d:[...HDS.nuc.values()].map(n=>[n.l,n.st,n.r.join(","),+hdsPerto(n).toFixed(1),n.box?n.box.min.toArray().concat(n.box.max.toArray()).map(v=>+v.toFixed(0)).join(" "):""])}},get imp(){return IMP},get nuv(){return NUV},setTR(v){tR=v*durR},bg:bgScene,probe(cx,cz,R,n){const rc=new THREE.Raycaster(),o=[];for(let i=0;i<n;i++)for(let j=0;j<n;j++){const x=cx-R+2*R*i/(n-1),z=cz-R+2*R*j/(n-1);rc.set(new THREE.Vector3(x,-30,z),new THREE.Vector3(0,-1,0));const h=rc.intersectObjects(cellList,false);o.push([+x.toFixed(2),+z.toFixed(2),h.length?+h[0].point.y.toFixed(2):null,+hAt(x,z).toFixed(2)])}return o},pick(x,y){camera.updateMatrixWorld();const rc=new THREE.Raycaster();rc.setFromCamera(new THREE.Vector2(x,y),camera);const hs=rc.intersectObjects(cellList,false);return hs.length?[hs[0].point.toArray().map(v=>+v.toFixed(2)),hs[0].object.name]:null},set occ(v){OCC_ON=!!v;lastCP.set(1e9,0,0);lastTP.set(1e9,0,0)},go:(i,r)=>goScene(i,r),get caju(){return caju},get hold(){return holdT},info0:()=>0,get info(){return{ci,ri,tris:renderer.info.render.triangles,calls:renderer.info.render.calls,trees:treeSets.map(s=>s.N),occ:occStat,ald:aldeia?aldeia.children.length:-1,fog:fogos.length,cav:cavalo?cavalo.holder.position.toArray().map(v=>+v.toFixed(1)):null,owl:owls?owls.list.map(o=>[+o.x.toFixed(1),+o.y.toFixed(1),+o.z.toFixed(1)]):null,lz0:liz&&liz.list[0].ok?[liz.list[0].x,liz.list[0].z]:null,liz:liz?liz.list.filter(l=>l.ok).length:-1,fum:[fumAmt,!!fum,fum&&fum.visible,fum&&fum.material.uniforms.uC.value.toArray()]}}};
 boot();
 }

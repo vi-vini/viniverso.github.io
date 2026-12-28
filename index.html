@@ -198,9 +198,10 @@ section h2.gt{color:var(--ink);-webkit-text-stroke:0;font:800 clamp(28px,7.5vw,6
 </style>
 
 <style>
-/* Felipe Camarão (#modelo-felipe-camarao): só a escultura, sem barra nem botões; a página fica escura */
+/* Felipe Camarão: a página fica escura (#modelo-felipe-camarao, a versão de exposição, sem barra nem botões; #ver-felipe-camarao, a cópia do site, com os botões) */
 html:has(body[data-modelo="felipe-camarao"]),body[data-modelo="felipe-camarao"]{background:#0e0202}
-body[data-modelo="felipe-camarao"] #viewer .vbar,body[data-modelo="felipe-camarao"] #viewer .vtools,body[data-modelo="felipe-camarao"] #viewer .vinfo,body[data-modelo="felipe-camarao"] #viewer .vhint,body[data-modelo="felipe-camarao"] #vmostra{display:none!important}
+/* versão de exposição (endereços dos QR): só a escultura, sem barra, botões, menus nem textos; gira com o dedo, aproxima com dois dedos, dois toques voltam à vista de frente e remontam */
+body[data-expo="1"] #viewer .vbar,body[data-expo="1"] #viewer .vtools,body[data-expo="1"] #viewer .vinfo,body[data-expo="1"] #viewer .vhint,body[data-expo="1"] #vmostra,body[data-expo="1"] #vmenu,body[data-expo="1"] #viewer .vtex,body[data-expo="1"] #fsom,body[data-expo="1"] #fsommenu{display:none!important}
 body:not([data-modelo="felipe-camarao"]) #fsom,body:not([data-modelo="felipe-camarao"]) #fsommenu,body:not([data-modelo="felipe-camarao"]) #fsomdica{display:none!important}
 /* Leviathan (#modelo-leviathan): abertura limpa, fundo todo preto, sem chão nem horizonte; só o ⋯ fica na tela e abre o resto */
 html:has(body[data-modelo="leviathan"]),body[data-modelo="leviathan"],body[data-modelo="leviathan"] #viewer{background:#000}
@@ -228,7 +229,7 @@ body[data-modelo="leviathan"] #vmenu{display:block}
 <div><p>→ Natal, Rio Grande do Norte. Nascido em Jaboatão dos Guararapes (PE), 1998.</p><p>→ Blender, Maya, ZBrush e Substance Painter.</p></div>
 <div><p>→ Diretor de arte do Metaverso V, jogo multiplayer para web e VR.</p><p>→ Pedidos e orçamentos pelo WhatsApp.</p></div>
 </div>
-<div class="btnrow"><a class="btn" href="#loja">Ver a loja</a><a class="btn alt" href="#trabalhos">Ver trabalhos</a><a class="btn alt" href="#gameplay">Ver gameplay em VR</a><a class="btn alt" href="quatro-momentos/">Jogar Quatro Momentos</a></div>
+<div class="btnrow"><a class="btn" href="#loja">Ver a loja</a><a class="btn alt" href="#trabalhos">Ver trabalhos</a><a class="btn alt" href="#gameplay">Ver gameplay em VR</a><a class="btn alt" href="quatro-momentos/?site">Jogar Quatro Momentos</a></div>
 </div>
 </div>
 
@@ -381,7 +382,7 @@ function carrinhoValido(c){const o={};if(c&&typeof c==="object"&&!Array.isArray(
 try{cart=carrinhoValido(JSON.parse(localStorage.getItem("cart")||"{}"))}catch(e){cart={}}
 const save=()=>{try{localStorage.setItem("cart",JSON.stringify(cart))}catch(e){}};
 function tabs(){const ks=["Tudo",...new Set(PRODUCTS.map(p=>p.k))];$("#tabs").innerHTML=ks.map(k=>`<button aria-pressed="${k===filter}" data-k="${k}">${k}</button>`).join("")}
-function grid(){$("#grid").innerHTML=PRODUCTS.filter(p=>filter==="Tudo"||p.k===filter).map(p=>`<article class="item"><a class="thumb" href="#galeria-${p.id}" aria-label="Ver fotos de ${p.t}"><img src="${p.img}" alt="${p.t}" loading="lazy"></a><div><small>${p.k}</small><h3>${p.t}</h3><p>${p.d}</p></div><div class="buy"><span class="price">${p.p?brl(p.p):"Sob consulta"}</span><span class="btns">${p.m?`<a class="add view" href="#modelo-${p.m}">Ver em 3D</a><a class="add view" href="#imerso-${p.m}">Ver Imerso</a>`:""}<button class="add" data-id="${p.id}">${p.p?"Adicionar":"Pedir orçamento"}</button></span></div></article>`).join("")}
+function grid(){$("#grid").innerHTML=PRODUCTS.filter(p=>filter==="Tudo"||p.k===filter).map(p=>`<article class="item"><a class="thumb" href="#galeria-${p.id}" aria-label="Ver fotos de ${p.t}"><img src="${p.img}" alt="${p.t}" loading="lazy"></a><div><small>${p.k}</small><h3>${p.t}</h3><p>${p.d}</p></div><div class="buy"><span class="price">${p.p?brl(p.p):"Sob consulta"}</span><span class="btns">${p.m?`<a class="add view" href="#ver-${p.m}">Ver em 3D</a><a class="add view" href="#imerso-${p.m}">Ver Imerso</a>`:""}<button class="add" data-id="${p.id}">${p.p?"Adicionar":"Pedir orçamento"}</button></span></div></article>`).join("")}
 function render(){const ids=Object.keys(cart);$("#n").textContent=ids.reduce((a,i)=>a+cart[i],0);
 $("#items").innerHTML=ids.length?ids.map(i=>{const p=PRODUCTS.find(x=>x.id===i);return `<div class="row"><span>${cart[i]}× ${p.t}<br><small>${p.p?brl(p.p*cart[i]):"Sob consulta"}</small></span><button data-rm="${i}">Remover</button></div>`}).join(""):"<p>O carrinho está vazio. Escolha um item na loja.</p>";
 $("#total").textContent=brl(ids.reduce((a,i)=>a+(PRODUCTS.find(x=>x.id===i).p||0)*cart[i],0));save()}
@@ -455,14 +456,17 @@ if(p.video){
  const show=mode=>{const isV=mode==="video";vbox.hidden=!isV;box.hidden=isV;tabsEl.querySelectorAll("button").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.mode===mode)));if(isV){if(calm){v.controls=true}else{v.play().catch(()=>{v.controls=true})}}else v.pause()};
  [["video","Giro"],["fotos","Fotos"]].forEach(([m,t])=>{const b=document.createElement("button");b.type="button";b.dataset.mode=m;b.textContent=t;b.onclick=()=>show(m);tabsEl.append(b)});
  tabsEl.hidden=false;show("video")}
-g.querySelector(".gbuy").innerHTML=`<span class="price">${p.p?brl(p.p):"Sob consulta"}</span>${p.m?`<a class="add view" href="#modelo-${p.m}">Ver em 3D</a><a class="add view" href="#imerso-${p.m}">Ver Imerso</a>`:""}<button class="add" data-id="${p.id}">${p.p?"Adicionar":"Pedir orçamento"}</button>`}
+g.querySelector(".gbuy").innerHTML=`<span class="price">${p.p?brl(p.p):"Sob consulta"}</span>${p.m?`<a class="add view" href="#ver-${p.m}">Ver em 3D</a><a class="add view" href="#imerso-${p.m}">Ver Imerso</a>`:""}<button class="add" data-id="${p.id}">${p.p?"Adicionar":"Pedir orçamento"}</button>`}
 const GPV=["video/gameplay-1.mp4","video/gameplay-2.mp4"];let gpi=-1;
 function gpLoad(i,play){const v=$("#gpv");if(gpi!==i){gpi=i;v.src=GPV[i]}$("#gp1").className=i===0?"btn":"btn alt";$("#gp2").className=i===1?"btn":"btn alt";if(play)v.play().catch(()=>{})}
 function gpPause(){const v=document.querySelector("#gpv");if(v)v.pause()}
 function gpInit(){const v=$("#gpv");if(!v.dataset.ok){v.dataset.ok=1;$("#gp1").onclick=()=>gpLoad(0,true);$("#gp2").onclick=()=>gpLoad(1,true);v.addEventListener("ended",()=>{if(gpi===0)gpLoad(1,true)})}if(gpi<0)gpLoad(0,false)}
 const modeloDe=id=>Object.prototype.hasOwnProperty.call(MODELS,id)?MODELS[id]:undefined;
+const EXPO_MODELOS=["felipe-camarao","felipe-clara","clara-camarao"];   // obras nos QR do Paço Imperial e da Galeria da FAV/UFG
 function route(){
 let h="";try{h=decodeURIComponent(location.hash.slice(1))}catch(e){}   // hash malformado (ex.: %E0%A4%A) vira a página inicial
+// #ver-<nome>: cópia do visualizador com todos os botões, para o site; #modelo-<nome> das obras das exposições (endereços dos QR) abre a versão de exposição, sem botões
+if(h.startsWith("ver-"))h="modelo-"+h.slice(4),document.body.dataset.expo="";else document.body.dataset.expo=h.startsWith("modelo-")&&EXPO_MODELOS.includes(h.slice(7))?"1":"";
 const isM=h.startsWith("modelo-"),isI=h.startsWith("imerso-"),isQ=h==="qr-codes",isG=h.startsWith("galeria-"),isP=h==="gameplay";
 document.body.dataset.modelo=isM||isI?h.slice(7):"";   // o visualizador de alguns modelos tem visual próprio (Felipe Camarão, Leviathan)
 $("#site").hidden=isM||isI||isQ||isG||isP;$("#gameplay").hidden=!isP;if(!isP)gpPause();$("#viewer").hidden=!isM;$("#imerso").hidden=!isI;$("#qrview").hidden=!isQ;$("#galeria").hidden=!isG;if(!isG){const vv=document.querySelector("#gal video");if(vv)vv.pause()}
@@ -883,6 +887,17 @@ btnNorm.onclick=()=>{norm=!norm;btnNorm.setAttribute("aria-pressed",String(norm)
 btnWire.onclick=()=>{wire=!wire;btnWire.setAttribute("aria-pressed",String(wire));mats.forEach(m=>{m.wireframe=wire;const n=normDe.get(m);if(n)n.wireframe=wire});if(usaRT())RT.pt.reset();info();request()};
 btnRT.onclick=()=>{rtOn=!rtOn;btnRT.setAttribute("aria-pressed",String(rtOn));rtUI();if(rtOn){vpSai();if(mont&&mont.ativo)montFim();if(controls.autoRotate)setRot(false);rtLiga()}else if(RT)RT.ready=false;info();request()};
 btnReset.onclick=()=>frameCam();
+// exposição: sem botões, dois toques voltam à vista de frente e remontam a peça
+{let ult=0,ux=0,uy=0,toqueT=0;const ativos=new Map();let varios=false;
+ const dois=()=>{if(document.body.dataset.expo!=="1"||!holder)return;vpSai();frameCam();if(mont)montInicia();request()};
+ const st=$("#stage");
+ st.addEventListener("dblclick",()=>{if(performance.now()-toqueT<800)return;dois()});   // mouse
+ st.addEventListener("pointerdown",e=>{if(e.pointerType!=="touch")return;ativos.set(e.pointerId,{x:e.clientX,y:e.clientY,t:performance.now()});if(ativos.size>1)varios=true},{passive:true});
+ const fim=e=>{if(e.pointerType!=="touch")return;const a=ativos.get(e.pointerId);ativos.delete(e.pointerId);toqueT=performance.now();
+  if(!a||e.type!=="pointerup"){if(!ativos.size)varios=false;return}
+  const toque=!varios&&performance.now()-a.t<260&&Math.hypot(e.clientX-a.x,e.clientY-a.y)<12;if(!ativos.size)varios=false;if(!toque)return;   // pinça ou arrasto não contam
+  const t=performance.now();if(t-ult<340&&Math.hypot(e.clientX-ux,e.clientY-uy)<40){ult=0;dois()}else{ult=t;ux=e.clientX;uy=e.clientY}};
+ st.addEventListener("pointerup",fim,{passive:true});st.addEventListener("pointercancel",fim,{passive:true})}
 btnMont.onclick=()=>{vpSai();montInicia()};
 btnPecas.onclick=()=>{if(vp){vpSai();montInicia()}else pecasInicia()};
 // "Modificar textura": ajustes de foto feitos na GPU sobre cada textura de cor (map). O original fica guardado;
@@ -1184,7 +1199,7 @@ posOn=!!cfg.pos;posCfg=cfg;if(posOn)posPrepara().then(P=>{if(meu!==seq)return;co
 if(norm)normAplica();
 girarSempre=cfg.girar===true;if(cfg.girar===false){if(controls.autoRotate){setRot(false);rotParado=true}}else if(girarSempre){if(!controls.autoRotate)setRot(true)}else if(rotParado){rotParado=false;setRot(!calm)}   // o giro parado pelo Felipe volta no modelo seguinte
 size();frameCam();
-if(mont)montFim();   // começa montado; a montagem agora é o fade in pelo botão
+if(mont){montFim();if(document.body.dataset.expo==="1")montInicia()}   // começa montado; a montagem é o fade in pelo botão (na exposição, sozinha ao abrir)
 info();
 if(rtCfg&&rtOn&&!(mont&&mont.ativo)){if(controls.autoRotate)setRot(false);rtLiga()}}
 // ── Felipe Camarão (cfg.pecas, cfg.ps1, camera.encher) ──────────────────────────────────────────────
