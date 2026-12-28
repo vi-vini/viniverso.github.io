@@ -63,10 +63,10 @@ $("entrar").addEventListener("click",async()=>{
  try{await mind.start()}catch(e){console.error(e);mind.video?.remove();aviso.textContent=pediu?"A câmera não está disponível aqui. Abra este link no navegador (Safari ou Chrome), não dentro do app do Claude.":"Se apareceu um pedido de câmera, permita e toque de novo em Abrir câmera.";pediu=true;$("entrar").disabled=false;return}
  if(!mind.video||!mind.video.srcObject){aviso.textContent="A câmera não abriu. Permita a câmera para este site e tente de novo.";$("entrar").disabled=false;return}
  emAR=true;anchor.group.add(base);yaw=pitch=0;gira();posiciona();
- $("baixo").hidden=true;$("mais").hidden=false;aviso.textContent="Aponte para a placa inteira, com as imagens em volta";
+ $("baixo").hidden=true;$("mais").hidden=false;aviso.textContent="Aponte para a placa inteira, com a moldura em volta";
 });
 anchor.onTargetFound=()=>{aviso.textContent=""};
-anchor.onTargetLost=()=>{aviso.textContent="Aponte para a placa inteira, com as imagens em volta"};
+anchor.onTargetLost=()=>{aviso.textContent="Aponte para a placa inteira, com a moldura em volta"};
 
 // girar com o dedo: para o lado gira, para cima e para baixo inclina (para ver o topo)
 let arr=null;
