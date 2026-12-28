@@ -58,6 +58,10 @@ aside a{color:#9fe0c2}
 @media(prefers-reduced-motion:reduce){aside{transition:none}}
 #vrfps,#vraviso{font-size:12px;opacity:.85;margin:2px 0 0}
 </style>
+<!-- versão de exposição (endereço do QR do Paço Imperial): sem botões, menus nem painéis; arrasta-se para olhar e pinça-se para aproximar. No óculos de VR, só o Entrar em VR aparece.
+     a cópia com todos os botões e controles, para o site, fica neste mesmo endereço com ?site no fim -->
+<script>if(!/[?&]site(=|&|$)/.test(location.search)){document.documentElement.classList.add('expo');if(/OculusBrowser|Quest|Pico|Wolvic|Vision/i.test(navigator.userAgent))document.documentElement.classList.add('oculos')}</script>
+<style>html.expo #abrir,html.expo #painel,html.expo #barra>:not(#vr),html.expo #vr:disabled,html.expo:not(.oculos) #vr,html.expo #info,html.expo #vrfps{display:none!important}</style>
 </head>
 <body class="fora">
 <header><h1>Manguezal em VR</h1><p id="info">gerando…</p><p id="dica"></p><p id="vrfps">-- quadros/s</p><p id="vraviso"></p></header>
