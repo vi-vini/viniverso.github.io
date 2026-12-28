@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#1b2430">
+<title>Pedra e tempo</title>
+<style>
+:root{color-scheme:dark;--tinta:#f4ead9;--fundo:rgba(20,24,30,.78);--barro:#e0815a}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%;overflow:hidden;background:#1b2430;color:var(--tinta);font:16px/1.35 Archivo,"Segoe UI",system-ui,sans-serif}
+canvas{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;outline:0}
+#painel{position:fixed;left:0;right:0;bottom:0;padding:10px max(14px,env(safe-area-inset-left)) calc(12px + env(safe-area-inset-bottom));background:var(--fundo)}
+#painel>div{max-width:920px;margin:0 auto}
+#formas{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;padding-bottom:10px}
+#formas::-webkit-scrollbar{display:none}
+button{flex:none;font:inherit;color:inherit;background:transparent;border:1px solid rgba(244,234,217,.32);border-radius:6px;min-height:44px;padding:0 14px;white-space:nowrap;cursor:pointer}
+button[aria-pressed=true]{background:var(--barro);border-color:var(--barro);color:#1d120c;font-weight:600}
+button:focus-visible,input:focus-visible{outline:2px solid var(--tinta);outline-offset:2px}
+.linha{display:flex;gap:12px;align-items:center}
+.linha label{flex:1;display:grid;grid-template-columns:auto 1fr;gap:12px;align-items:center}
+input[type=range]{width:100%;height:44px;accent-color:var(--barro);margin:0}
+#dica{position:fixed;left:0;right:0;margin:0;bottom:calc(144px + env(safe-area-inset-bottom));text-align:center;padding:0 20px;font-size:18px;text-shadow:0 1px 8px rgba(0,0,0,.6);transition:opacity .8s;pointer-events:none}
+#medida{position:fixed;left:10px;top:10px;font:12px/1.4 ui-monospace,Consolas,monospace;background:var(--fundo);padding:6px 8px;border-radius:4px;white-space:pre;pointer-events:none}
+.expo #painel{display:none}.expo #dica{bottom:calc(28px + env(safe-area-inset-bottom))}
+[hidden]{display:none!important}
+@media(max-width:560px){#baixar{display:none}button{padding:0 12px}}
+</style>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
+</head>
+<body>
+<canvas id="c" tabindex="0" aria-label="Rocha em três dimensões. Segure para o tempo passar, arraste para girar."></canvas>
+<p id="dica" role="status">Preparando a pedra…</p>
+<div id="medida" hidden></div>
+<div id="painel">
+  <div id="formas" role="group" aria-label="Tipo de rocha"></div>
+  <div class="linha">
+    <label for="tempo"><span id="rotulo">Tempo</span><input id="tempo" type="range" min="0" max="1" step=".01"></label>
+    <button id="outra">Outra pedra</button>
+    <button id="baixar">Baixar GLB</button>
+  </div>
+</div>
+<script type="module" src="principal.js"></script>
+</body>
+</html>
