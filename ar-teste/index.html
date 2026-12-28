@@ -1,14 +1,14 @@
 <!doctype html>
 <html lang="pt-BR"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval' 'wasm-unsafe-eval' https://cdn.jsdelivr.net/npm/three@0.170.0/; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob: mediastream:; connect-src 'self' data: blob: https://cdn.jsdelivr.net/npm/three@0.170.0/; worker-src 'self' blob: data:; object-src 'none'; base-uri 'self'; form-action 'none'; frame-src 'none'">
 <title>Felipe Camarão em realidade aumentada (teste)</title>
-<meta name="robots" content="noindex">
+<meta name="claude:search" content="Teste de realidade aumentada da escultura digital Felipe Camarão: a câmera do celular reconhece uma placa com um QR e obras em volta, e a escultura aparece na frente dela, maior, sobre fundo preto. Dá para girar com o dedo, ver a sala e trocar entre placa na parede ou na mesa.">
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
 <style>
 /* Teste de realidade aumentada: a placa com o QR é a âncora; a escultura nasce na frente dela, maior que a placa.
    Fundo preto no lugar da imagem da câmera (a câmera continua rastreando por baixo); no menu dá para ver a sala. */
 *{box-sizing:border-box}
+[hidden]{display:none!important}
 html,body{margin:0;height:100%;background:#000;color:#fff;font:16px/1.4 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;overflow:hidden;touch-action:none;-webkit-user-select:none;user-select:none}
 #ar{position:fixed;inset:0;background:#000;overflow:hidden}
 #ar video{transition:opacity .3s}
@@ -38,7 +38,7 @@ button:focus-visible,a:focus-visible{outline:2px solid #fff;outline-offset:2px}
  <button id="modo">Placa na mesa</button>
  <div class="par"><button id="menor" aria-label="Diminuir">Menor</button><button id="maior" aria-label="Aumentar">Maior</button></div>
  <button id="frente">Voltar de frente</button>
- <a id="placa" href="marcador-felipe-camarao.png" target="_blank" rel="noopener">Abrir a placa</a>
+ <a id="placa" href="marcador-felipe-camarao.png" target="_blank">Abrir a placa</a>
 </div>
 <script type="module">
 import * as THREE from "three";
@@ -54,7 +54,7 @@ const CFG={glb:"../modelos/felipe-camarao-pbr-1k.glb.wasm",material:"pla-bege",
  luz:{mapa:"../modelos/felipe-camarao-pbr-1k-luz.jpg",curva:"../modelos/felipe-camarao-pbr-1k-curva.jpg",reflexo:"../modelos/felipe-camarao-pbr-1k-reflexo.jpg",max:2.1620,rmax:0.3178,chao:"../modelos/felipe-camarao-pbr-chao.jpg"}};
 // tamanhos em larguras da placa-marcador (o quadrado de imagens = 1): na parede a escultura tem 2,2 placas de altura
 const ALTURA={parede:2.2,mesa:1.6};
-let modo="parede",fator=1,emAR=false,yaw=0,pitch=0;
+let modo="parede",fator=1,emAR=false,yaw=0,pitch=0,pediu=false;
 
 const mind=new MindARThree({container:box,imageTargetSrc:"felipe-camarao.mind",uiLoading:"no",uiScanning:"no",uiError:"no",warmupTolerance:3,missTolerance:10});
 const {renderer}=mind;
@@ -103,7 +103,7 @@ renderer.setAnimationLoop(()=>{if(emAR)renderer.render(mind.scene,mind.camera);e
 // abrir a câmera
 $("entrar").addEventListener("click",async()=>{
  $("entrar").disabled=true;aviso.textContent="Abrindo a câmera…";
- try{await mind.start()}catch(e){console.error(e);mind.video?.remove();aviso.textContent="A câmera não abriu. Permita a câmera para este site e tente de novo.";$("entrar").disabled=false;return}
+ try{await mind.start()}catch(e){console.error(e);mind.video?.remove();aviso.textContent=pediu?"A câmera não está disponível aqui. Abra este link no navegador (Safari ou Chrome), não dentro do app do Claude.":"Se apareceu um pedido de câmera, permita e toque de novo em Abrir câmera.";pediu=true;$("entrar").disabled=false;return}
  if(!mind.video||!mind.video.srcObject){aviso.textContent="A câmera não abriu. Permita a câmera para este site e tente de novo.";$("entrar").disabled=false;return}
  emAR=true;anchor.group.add(base);yaw=pitch=0;gira();posiciona();
  $("baixo").hidden=true;$("mais").hidden=false;aviso.textContent="Aponte para a placa inteira, com as imagens em volta";
