@@ -25,3 +25,16 @@ Decisão proposta: usar esta. Da FFT vale trazer depois a ondulação de mar abe
 ## Conferido
 Cenas 1, 2 e 3 em sequência, ida e volta repetida (texturas estáveis: 22 na cena 1, 27 na 2), qualidade leve e alta, 1280×720 e 390×844, sem erro de console. **Celular e RTX: não medido.** Cena 4 não foi aberta neste teste.
 O jogo já deixava 6 geometrias na memória a cada volta entre cenas; continua igual.
+
+## Malhas leves da cena 2 (refeitas em 29/12/2026)
+
+A `cena-b.glb.wasm` antiga dividia mal os triângulos: dois bonecos tinham cerca de 390 mil cada, um dos personagens ficou com 1.168
+e o bote com 11. Por isso apareciam rasgados e o bote sumia. Isso já vinha da versão que está na main.
+
+- `ferramentas/malha-leve/refaz.mjs` lê as originais de `jogo/hdn/b/` e reduz cada peça com o meshoptimizer, com orçamento por figura:
+  16 mil no encontro, 30 mil nas duas do bote, até 48 mil para os dois vigias juntos; o bote fica inteiro (15 mil).
+- Cena inteira: de 1,93 milhão para 503 mil triângulos nas figuras e navio; arquivo de 13,9 MB para 4,4 MB.
+- `cena-b.ao.wasm` e `hdn/cena-b.nl.wasm` acompanham a malha nova (dependem da contagem de vértices).
+- Topo da falésia: clareira e chão ajustado em volta dos dois vigias (`VIGIAS` em `baia.js`).
+
+As originais em alta não mudaram.

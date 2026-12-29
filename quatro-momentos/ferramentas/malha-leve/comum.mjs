@@ -1,0 +1,4 @@
+export function pecas(P,ix,q){const nn=P.length/3,mp=new Map(),id=new Uint32Array(nn);let k=0;for(let i=0;i<nn;i++){const c=Math.round(P[i*3]/q)+','+Math.round(P[i*3+1]/q)+','+Math.round(P[i*3+2]/q);let v=mp.get(c);if(v===undefined)mp.set(c,v=k++);id[i]=v}
+ const par=new Uint32Array(k).map((_,i)=>i),r=x=>{while(par[x]!==x)x=par[x]=par[par[x]];return x};for(let i=0;i<ix.length;i+=3){const a=r(id[ix[i]]);par[r(id[ix[i+1]])]=a;par[r(id[ix[i+2]])]=a}
+ const g=new Map();for(let i=0;i<ix.length;i+=3){const c=r(id[ix[i]]);let e=g.get(c);if(!e)g.set(c,e={tri:[],a:[1e9,1e9,1e9],b:[-1e9,-1e9,-1e9]});e.tri.push(i);for(let j=0;j<3;j++)for(let d=0;d<3;d++){const x=P[ix[i+j]*3+d];e.a[d]=Math.min(e.a[d],x);e.b[d]=Math.max(e.b[d],x)}}
+ return{id,k,l:[...g.values()].sort((a,b)=>b.tri.length-a.tri.length)}}

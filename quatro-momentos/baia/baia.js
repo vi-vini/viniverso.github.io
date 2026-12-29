@@ -8,6 +8,8 @@ import PEDRAS from './pedras.js';
 const {MAR}=C,lisa=T.MathUtils.smoothstep;
 export const SOL=new T.Vector3(.62,.62,-.40).normalize(),NEVOA=new T.Color(0xc4d8e0);
 // a chegada: do alto do promontório, a câmera avança devagar até a beira
+// os dois personagens que assistem à chegada, no topo da falésia: clareira no mato e chão na altura da base deles
+export const VIGIAS=[147.5,-38.72,188.4];
 export const CHEGADA={pts:[[148,MAR+22.4,186],[149.3,MAR+20.2,177.6]],yaw:.44,pitch:-.15,dur:26};
 export const NAVIOS=[[97,14,.5],[78,-110,1.3],[150,-40,.2],[104,-240,.9],[250,40,2.4]];
 
@@ -43,7 +45,7 @@ export function criaBaia(r,{leve,chao}){
  /* alto da falésia: chapada com mato, que desce ao longe */
  const alto=(s,b)=>MAR+1.6+C.altura(s)-.12+Math.min(b,3)*.10+(5.5*lisa(b,6,50)-12*lisa(b,70,160))*(.25+C.n2(s/50,33))+.5*(C.n2(s/8,b/7+70)-.5)*Math.min(1,b/3);
  let terra;{const p=[],c=[],bs=[0,1,3,7,14,26,48,90,160],v=new T.Vector3(),ss=passos.filter((_,i)=>i%2===0);
-  for(const s of ss)for(const b of bs){const H=C.altura(s),o=C.parede(s,H,H)[0];C.lugar(s,o-b,v);p.push(v.x,alto(s,b),v.z);const k=C.n2(s/6,b/4+80);c.push(...(b<1?[.24,.13,.07]:[.22+.14*k,.21+.07*k,.075+.03*k]))}
+  for(const s of ss)for(const b of bs){const H=C.altura(s),o=C.parede(s,H,H)[0];C.lugar(s,o-b,v);const w=1-lisa(Math.hypot(v.x-VIGIAS[0],v.z-VIGIAS[2]),2.4,5.5);p.push(v.x,T.MathUtils.lerp(alto(s,b),VIGIAS[1],w),v.z);const k=C.n2(s/6,b/4+80);c.push(...(b<1?[.24,.13,.07]:[.22+.14*k,.21+.07*k,.075+.03*k]))}
   const m=troca(new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide}),s=>{mundo(s);s.fragmentShader=s.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
    {vec3 a=texture2D(G,vM.xz*.06).rgb,b=texture2D(G,vM.xz*.42).rgb,c=texture2D(G,vM.xz*2.3).rgb;float barro=smoothstep(.50,.66,a.r*.7+b.g*.3);
    diffuseColor.rgb=mix(diffuseColor.rgb*(.30+1.0*b.g*c.g*1.6),vec3(.40,.20,.095)*(.55+.8*c.g),barro*.85);}`)});
@@ -106,7 +108,7 @@ export function criaBaia(r,{leve,chao}){
   const inst=(g,m,L)=>{guarda(g);if(!L.length)return;const i=guarda(new T.InstancedMesh(g,m,L.length));L.forEach(([x,c],k)=>{i.setMatrixAt(k,x);i.setColorAt(k,cor.setRGB(...c))});i.frustumCulled=false;i.name='baia-mata';raiz.add(i)};
   const mo=[[],[]],ca=[],verde=()=>{const k=a();return[.72+.45*k,.80+.3*k,.55+.4*a()]},[c0,c1]=CHEGADA.pts;
   // o olhar da chegada fica limpo: nada alto entre a câmera e a beira
-  const tapa=(x,z,t)=>{const d0=Math.hypot(x-c0[0],z-c0[2]),d1=Math.hypot(x-c1[0],z-c1[2]);return z<c0[2]+3&&Math.min(d0,d1)<6+t*2||Math.abs(x-c1[0])<11&&z<c0[2]+4&&z>160};
+  const tapa=(x,z,t)=>{if(Math.hypot(x-VIGIAS[0],z-VIGIAS[2])<3.4+t*1.2)return true;const d0=Math.hypot(x-c0[0],z-c0[2]),d1=Math.hypot(x-c1[0],z-c1[2]);return z<c0[2]+3&&Math.min(d0,d1)<6+t*2||Math.abs(x-c1[0])<11&&z<c0[2]+4&&z>160};
   const poe=(L,x,y,z,sx,sy,c,inc=0)=>{E.set((a()-.5)*inc,a()*6.28,(a()-.5)*inc);Q.setFromEuler(E);v.set(x,y,z);e.set(sx,sy,sx*(.85+a()*.3));L.push([M.compose(v,Q,e).clone(),c])},mata=s=>lisa(C.n2(s/21,95),.38,.64);
   for(let s=4;s<C.S-4;){const pe=C.perto(s),H=C.altura(s),o=C.parede(s,H,H)[0],k=mata(s),n=pe<190?3:2;
    for(let i=0;i<n;i++){if(a()>k*.74+.06)continue;const b=a()**1.2*(pe<190?26:42)-(.1+.6*k*a());C.lugar(s,o-b,p);const t=(.55+a()**1.8*2.3)*(.6+.75*k)*(b>5?1.4:1)*(pe>330?2:pe>190?1.4:1);if(tapa(p.x,p.z,t))continue;poe(mo[i%2],p.x,alto(s,Math.max(b,0))-.25-(b<0?.7:0),p.z,t,t*(.7+a()*.65),verde(),.3)}
