@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="pt-BR">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<link rel="icon" href="data:,">
+<title>1.2 · Colheita do caju — Estudo de pintura</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#322b26;color:#fff9e9;font:14px system-ui}canvas{position:fixed;inset:0;touch-action:none}
+header,footer,#status{position:fixed;left:50%;transform:translateX(-50%);background:#191812ea;border:1px solid #fff2;border-radius:16px;padding:12px 16px;width:min(94%,560px);box-shadow:0 5px 24px #1002}
+header{top:max(12px,env(safe-area-inset-top));display:flex;align-items:center;justify-content:space-between;pointer-events:none}
+small{color:#f7c788;letter-spacing:2px;font-size:10px}footer{bottom:max(12px,env(safe-area-inset-bottom))}#status{top:40%;text-align:center}
+nav,label{display:flex;align-items:center;gap:6px}button,select{min-height:38px;flex:1;cursor:pointer;font:inherit;border:none;background:#ffffff12;color:inherit;padding:6px;border-radius:8px}
+[aria-pressed=true]{background:#f5c185;color:#251a12}option{color:#27211b}input{flex:1;min-width:0;accent-color:#f5c185}label{margin-top:9px}label button{flex:0 0 auto;padding:0 10px}summary{margin-top:10px;cursor:pointer;color:#edcfaa}#line{position:fixed;top:0;bottom:0;width:2px;background:#fff9;pointer-events:none}
+@media(max-width:520px){footer,header{padding:10px;font-size:12px}nav{gap:4px}small{letter-spacing:1px}}
+</style>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.185.1/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.185.1/examples/jsm/"}}</script>
+<canvas></canvas><div id="line" hidden></div>
+<header><small>VINIVERSO  /  1.2</small><strong>Colheita do caju</strong></header>
+<div id="status" role="status">Preparando as pinceladas…</div>
+<footer hidden>
+<nav><button data-mode="base">Natural</button><button data-mode="split">Comparar</button><button data-mode="paint" aria-pressed="true">Pintura</button><button id="reset">Repor</button></nav>
+<label id="divider" style="display:none">Divisão<input id="cut" type="range" min="1" max="99" value="50"></label>
+<label>Percurso<input type="range" id="route" min="0" max="100" value="70"><button id="all">Grupo</button><button id="fruit">Caju</button></label>
+<details><summary>Ajustar pinceladas</summary>
+<label>Tamanho<input id="brush" type="range" min="20" max="250" value="100"></label>
+<label>Pigmento<input id="pigment" type="range" min="0" max="200" value="100"></label>
+<label>Relevo<input id="relief" type="range" min="0" max="200" value="100"></label>
+<p>Arraste para girar. Use a roda ou a pinça para aproximar. Na comparação, a pintura fica à direita.</p>
+</details></footer>
+<script type="module">
+import('./estudo.js').catch(e=>{document.querySelector('#status').textContent='Falha ao iniciar · '+e.message;console.error(e)})
+</script>
+</html>
