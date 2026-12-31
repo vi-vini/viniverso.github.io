@@ -1662,8 +1662,8 @@ for(const a of ARV){const longe=Math.hypot(a.x,a.z)>5.5;const P={...BASE,aDens:l
  const G=gerar(P),F=folhagem(P,G);
  const M=new THREE.Matrix4().makeRotationY(a.rot*Math.PI/180).setPosition(a.x,0,a.z);
  for(const t of G.tubes){if(t.kind==='plantula'||t.kind==='seco')continue;t.pts.forEach(p=>p.applyMatrix4(M));t.arv=a;tubos.push(t)}
- const m=new THREE.Matrix4();for(const mm of F.mats){m.multiplyMatrices(M,mm);cartoes.push({m:m.clone(),arv:a})}
- if(!LEVE)for(const [ip,pm] of F.pmats.entries()){if(ip%3)continue;m.multiplyMatrices(M,pm);props.push(m.clone())}}
+ const m=new THREE.Matrix4();for(const [im,mm] of F.mats.entries()){m.multiplyMatrices(M,mm);cartoes.push({m:m.clone(),arv:a,t:F.tempos[im]})}
+ if(!LEVE)for(const [ip,pm] of F.pmats.entries()){if(ip%3)continue;m.multiplyMatrices(M,pm);const pm2=m.clone();pm2.t=F.ptempos[ip];props.push(pm2)}}
 // menos anéis: ao longo de cada tubo, um ponto a cada 2 (3 nas árvores do fundo na versão leve), sempre com o primeiro e o último
 for(const t of tubos){if(t.kind==='tronco')continue;const L=Math.hypot(t.arv.x,t.arv.z)>5.5,st=LEVE?(L?3:2):(L?2:(t.kind==='galho'?1:2));if(st<2||t.pts.length<5)continue;
  const keep=[];for(let i=0;i<t.pts.length;i++)if(i%st===0||i===t.pts.length-1)keep.push(i);t.pts=keep.map(i=>t.pts[i]);t.rad=keep.map(i=>t.rad[i]);t.tm=keep.map(i=>t.tm[i])}
@@ -1685,7 +1685,7 @@ const pv=new THREE.Vector3(),qv=new THREE.Quaternion(),sv=new THREE.Vector3();
 const cart=cartoes.filter(c=>{c.m.decompose(pv,qv,sv);return !proibido(pv,.3)&&perto(pv)});
 // folha de Rhizophora simples: oval com a nervura dobrada (6 vértices, 4 triângulos), do pecíolo x=0 até a ponta x=1
 const FL=[[0,0,0],[.3,.03,.14],[.7,.02,.12],[1,0,0],[.7,.02,-.12],[.3,.03,-.14]],FT=[[0,1,5],[1,2,4],[1,4,5],[2,3,4]];
-const lp=[],ln=[],lc=[],li=[];const R=rng32(77),rnd=(a,b)=>a+(b-a)*R();
+const lp=[],ln=[],lc=[],li=[],lt=[];const R=rng32(77),rnd=(a,b)=>a+(b-a)*R();
 const e=new THREE.Euler(),q2=new THREE.Quaternion(),mm=new THREE.Matrix4(),mf=new THREE.Matrix4(),v=new THREE.Vector3(),nn=new THREE.Vector3(),nm=new THREE.Matrix3();
 const NF=LEVE?5:7;
 for(const c of cart){c.m.decompose(pv,qv,sv);const sc=sv.x;
@@ -1695,13 +1695,13 @@ for(const c of cart){c.m.decompose(pv,qv,sv);const sc=sv.x;
   const off=new THREE.Vector3(Math.cos(a)*.05*sc,i*.012*sc+.004,Math.sin(a)*.05*sc);
   mf.compose(off,q2,new THREE.Vector3(len,len,len));mm.compose(pv,qv,new THREE.Vector3(1,1,1)).multiply(mf);nm.getNormalMatrix(mm);
   const b=lp.length/3,tom=rnd(.86,1.06);
-  for(const f of FL){v.set(f[0],f[1],f[2]).applyMatrix4(mm);lp.push(v.x,v.y,v.z);lc.push(tom,tom,tom)}
+  for(const f of FL){v.set(f[0],f[1],f[2]).applyMatrix4(mm);lp.push(v.x,v.y,v.z);lc.push(tom,tom,tom);lt.push(c.t)}
   for(const t of FT)li.push(b+t[0],b+t[1],b+t[2])}}
-const lg=new THREE.BufferGeometry();lg.setAttribute('position',new THREE.Float32BufferAttribute(lp,3));lg.setAttribute('color',new THREE.Float32BufferAttribute(lc,3));lg.setIndex(li);lg.computeVertexNormals();
+const lg=new THREE.BufferGeometry();lg.setAttribute('position',new THREE.Float32BufferAttribute(lp,3));lg.setAttribute('color',new THREE.Float32BufferAttribute(lc,3));lg.setAttribute('aT',new THREE.Float32BufferAttribute(lt,1));lg.setIndex(li);lg.computeVertexNormals();
 // propágulos (só na versão cheia)
-let pg=null;if(props.length){const base=geoPropagulo(6),parts=[];for(const m of props){m.decompose(pv,qv,sv);if(proibido(pv,.2)||!perto(pv))continue;const g2=base.clone();g2.applyMatrix4(m);parts.push(g2)}
- if(parts.length){const P2=[],C2=[],I2=[];let o=0;for(const p of parts){const a=p.attributes.position.array;for(let i=0;i<a.length;i++)P2.push(a[i]);for(let i=0;i<p.attributes.position.count;i++)C2.push(.9,.9,.9);const ix=p.index.array;for(const k of ix)I2.push(k+o);o+=p.attributes.position.count}
-  pg=new THREE.BufferGeometry();pg.setAttribute('position',new THREE.Float32BufferAttribute(P2,3));pg.setAttribute('color',new THREE.Float32BufferAttribute(C2,3));pg.setIndex(I2);pg.computeVertexNormals()}}
+let pg=null;if(props.length){const base=geoPropagulo(6),parts=[];for(const m of props){m.decompose(pv,qv,sv);if(proibido(pv,.2)||!perto(pv))continue;const g2=base.clone();g2.applyMatrix4(m);g2.userData.t=m.t;parts.push(g2)}
+ if(parts.length){const P2=[],C2=[],I2=[],T2=[];let o=0;for(const p of parts){const a=p.attributes.position.array;for(let i=0;i<a.length;i++)P2.push(a[i]);for(let i=0;i<p.attributes.position.count;i++)C2.push(.9,.9,.9),T2.push(p.userData.t);const ix=p.index.array;for(const k of ix)I2.push(k+o);o+=p.attributes.position.count}
+  pg=new THREE.BufferGeometry();pg.setAttribute('position',new THREE.Float32BufferAttribute(P2,3));pg.setAttribute('color',new THREE.Float32BufferAttribute(C2,3));pg.setAttribute('aT',new THREE.Float32BufferAttribute(T2,1));pg.setIndex(I2);pg.computeVertexNormals()}}
 // tom: tudo na cor da escultura; o que está longe e perto do chão escurece um pouco, para a figura ler na frente
 function tom(geo,gris){const p=geo.attributes.position,c=geo.attributes.color;for(let i=0;i<p.count;i++){const x=p.getX(i),y=p.getY(i),z=p.getZ(i);
   let k=gris?(c.getX(i)+c.getY(i)+c.getZ(i))/3:c.getX(i);const d=Math.hypot(x,z),lon=Math.min(1,Math.max(0,(d-2)/9));k*=0.78-0.38*lon*lon*(3-2*lon);c.setXYZ(i,k,k,k)}}
@@ -1711,7 +1711,7 @@ function corteChao(geo){const p=geo.attributes.position,ix=geo.index.array,keep=
  for(let i=0;i<p.count;i++)if(p.getY(i)<0)p.setY(i,0);geo.setIndex(keep)}
 corteChao(g);
 
-const sai=geo=>({pos:new Float32Array(geo.attributes.position.array),nor:new Float32Array((geo.attributes.normal||(geo.computeVertexNormals(),geo.attributes.normal)).array),col:new Float32Array(geo.attributes.color.array),idx:new Uint32Array(geo.index.array)});
+const sai=geo=>({pos:new Float32Array(geo.attributes.position.array),nor:new Float32Array((geo.attributes.normal||(geo.computeVertexNormals(),geo.attributes.normal)).array),col:new Float32Array(geo.attributes.color.array),t:new Float32Array(geo.attributes.aT.array),idx:new Uint32Array(geo.index.array)});
 return {galhos:sai(g),folhas:sai(lg),propagulos:pg?sai(pg):null}}
 return {gerarMangue};
 }

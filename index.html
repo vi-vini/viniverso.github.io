@@ -858,7 +858,7 @@ if(mont&&mont.ativo){mont.t+=dt;if(mont.t>=mont.fim)montFim();else{montPose(mont
 if(extraObj&&extraOff&&!vp)extraObj.visible=false;
 if(fade.on){fade.t+=dt;const x=Math.min(1,fade.t/FADE_DUR);PS.uFade.value=eo(x);if(x>=1){fade.on=false;fadeDefine(false)}request()}
 if(mixer&&!(mont&&mont.ativo)&&!usaRT())mixer.update(dt);   // com ray tracing a pose fica parada (o traçador usa a pose do momento em que ligou)
-if(fx)fx.tick(dt,t/1000);jigTick(dt,t/1000);if(pcTick(dt))mais=true;if(PS.uMask.value>.5&&PS.uJit.value>.5)ps1OlhosPos();psTick(t);
+if(fx)fx.tick(dt,t/1000);jigTick(dt,t/1000);if(mangueTick(dt,t))mais=true;if(pcTick(dt))mais=true;if(PS.uMask.value>.5&&PS.uJit.value>.5)ps1OlhosPos();psTick(t);
 const tr=trem&&!calm&&!usaRT();if(tr){trQ0.copy(camera.quaternion);camera.quaternion.multiply(tremorQ(THREE,trem,t/1000,null,trQ));camera.updateMatrixWorld()}
 if(usaRT()){RT.pt.renderSample();if(fx&&fx.grupo&&fx.grupo.visible){   // fogo e fumaça por cima, cortados pela profundidade do modelo
  const ac=renderer.autoClear,bg=scene.background;renderer.autoClear=false;renderer.clearDepth();fx.grupo.visible=false;scene.background=null;scene.overrideMaterial=PROF;renderer.render(scene,camera);scene.overrideMaterial=null;scene.background=bg;fx.grupo.visible=true;renderer.render(fx.grupo,camera);renderer.autoClear=ac}mais=RT.pt.samples<MAXS;if(((t/400)|0)!==((lastT/400)|0))info()}else if(usaPos()){if(POS.ao)POS.ao.enabled=PS.uJit.value<.5&&!(posCfg&&posCfg.ao===false);POS.comp.render(dt)}else renderer.render(scene,camera);if(tr){camera.quaternion.copy(trQ0);camera.updateMatrixWorld()}   // com o tremor PS1 a oclusão sai (a passada dela não treme junto)
@@ -1156,25 +1156,55 @@ let seq=0,fx=null,trem=null;const trQ=new THREE.Quaternion(),trQ0=new THREE.Quat
 // então não entra no enquadramento, no tremor PS1, no arame nem no painel de textura; só ganha a mesma escala e o mesmo deslocamento.
 let mangue=null;
 // tremor PS1 no mangue: o mesmo shader e os mesmos valores da figura (liga e desliga com o botão Tremor PS1); só o rosto, que é da figura, não vale aqui
-function ps1Mangue(m){ps1Patch(m);const f=m.onBeforeCompile,ch=m.customProgramCacheKey;m.onBeforeCompile=(sh,r)=>{f(sh,r);sh.uniforms.uFaceR={value:new THREE.Vector3()};sh.uniforms.uMask={value:0}};m.customProgramCacheKey=()=>ch()+"|mangue"}
+function ps1Mangue(m){ps1Patch(m);const f=m.onBeforeCompile,ch=m.customProgramCacheKey;m.onBeforeCompile=(sh,r)=>{f(sh,r);sh.uniforms.uFaceR={value:new THREE.Vector3()};sh.uniforms.uMask={value:0}};m.customProgramCacheKey=()=>ch.call(m)+"|mangue"}
+// crescimento: cada vértice traz o "tempo" do gerador (aT: tronco primeiro, depois raízes e galhos, folhas por último);
+// durante a animação o que ainda não nasceu é descartado. O descarte só existe no shader enquanto cresce (MANGUE_CRESCE).
+const MC={uCresce:{value:99}};let mcAnim=null,brT=0;
+function cresceMangue(m){const f=m.onBeforeCompile,ch=m.customProgramCacheKey;m.onBeforeCompile=(sh,r)=>{if(f)f.call(m,sh,r);sh.uniforms.uCresce=MC.uCresce;
+ sh.vertexShader=sh.vertexShader.replace("#include <common>","#include <common>\nattribute float aT;\nvarying float vMT;").replace("#include <begin_vertex>","#include <begin_vertex>\nvMT=aT;");
+ sh.fragmentShader=sh.fragmentShader.replace("#include <common>","#include <common>\nuniform float uCresce;\nvarying float vMT;").replace("void main() {","void main() {\n#ifdef MANGUE_CRESCE\nif(vMT>uCresce)discard;\n#endif")};
+ m.customProgramCacheKey=()=>ch.call(m)+"|cresce"}
+function cresceDefine(on){if(!mangue)return;for(const m of [mangue.userData.mats.frente,mangue.userData.mats.dupla]){if(!m)continue;m.defines=m.defines||{};if(on)m.defines.MANGUE_CRESCE="";else delete m.defines.MANGUE_CRESCE;m.needsUpdate=true}}
+function cresceInicia(){if(calm)return;cresceDefine(true);MC.uCresce.value=-.7;mcAnim={t:0,dur:4.2};request()}
+// a raiz que brilha: um rizóforo em arco atrás da perna esquerda dele (direita da tela), fora da área livre da figura;
+// aparece de leve no celular, ao lado do corpo. Tocar nela faz o mangue nascer de novo com outra semente.
+function raizBrilho(grp,cfg){const pts=[[0.35,0,-2.35],[0.42,0.55,-2.3],[0.62,1.08,-2.22],[0.86,1.22,-2.13],[1.08,0.92,-2.04],[1.22,0.42,-1.98],[1.3,0,-1.95]].map(a=>new THREE.Vector3(...a));
+ const cur=new THREE.CatmullRomCurve3(pts),m=materialDe(THREE,cfg.material)||new THREE.MeshStandardMaterial({color:0xc89770,roughness:.5});m.emissive=new THREE.Color(0xffc48a);m.emissiveIntensity=.3;if(cfg.mangue.ps1)ps1Mangue(m);
+ const me=new THREE.Mesh(new THREE.TubeGeometry(cur,48,.045,10,false),m),hit=new THREE.Mesh(new THREE.TubeGeometry(cur,20,.3,6,false),new THREE.MeshBasicMaterial({visible:false}));
+ const cv=document.createElement("canvas");cv.width=cv.height=64;const c=cv.getContext("2d"),gr=c.createRadialGradient(32,32,0,32,32,32);gr.addColorStop(0,"rgba(255,255,255,1)");gr.addColorStop(.35,"rgba(255,255,255,.35)");gr.addColorStop(1,"rgba(255,255,255,0)");c.fillStyle=gr;c.fillRect(0,0,64,64);
+ const tx=new THREE.CanvasTexture(cv),sp=new THREE.Sprite(new THREE.SpriteMaterial({map:tx,color:0xffc48a,transparent:true,opacity:.3,blending:THREE.AdditiveBlending,depthWrite:false}));sp.position.set(.82,1.1,-2.15);sp.scale.setScalar(1.1);
+ for(const o of [me,hit,sp]){o.userData.fixo=true;o.matrixAutoUpdate=false;o.updateMatrix();grp.add(o)}grp.userData.brilho={m,sp,hit,flash:0}}
+function mangueTick(dt,t){if(!mangue)return false;let mais=false;const B=mangue.userData.brilho;
+ if(B){B.flash=Math.max(0,B.flash-dt*.9);const p=calm?.5:.5+.5*Math.sin(t/1000*2.2);B.m.emissiveIntensity=.22+.28*p+1.1*B.flash;B.sp.material.opacity=.16+.2*p+.5*B.flash;if(B.flash>0)mais=true;
+  clearTimeout(brT);if(!calm)brT=setTimeout(request,70)}
+ if(mcAnim){mcAnim.t+=dt;const x=Math.min(1,mcAnim.t/mcAnim.dur),e=1-Math.pow(1-x,2);MC.uCresce.value=-.7+3.1*e;if(x>=1){mcAnim=null;MC.uCresce.value=99;cresceDefine(false)}mais=true}
+ return mais}
+// toque curto na raiz que brilha (a figura na frente tem prioridade)
+{let x0=0,y0=0,t0=0;const rc=new THREE.Raycaster(),nd=new THREE.Vector2();
+ canvas.addEventListener("pointerdown",e=>{x0=e.clientX;y0=e.clientY;t0=performance.now()});
+ canvas.addEventListener("pointerup",e=>{const B=mangue&&mangue.userData.brilho;if(!B||!holder||Math.hypot(e.clientX-x0,e.clientY-y0)>9||performance.now()-t0>450)return;
+  const r=canvas.getBoundingClientRect();nd.set((e.clientX-r.left)/r.width*2-1,-(e.clientY-r.top)/r.height*2+1);rc.setFromCamera(nd,camera);
+  const h=rc.intersectObjects([holder,B.hit],true)[0];if(!h||h.object!==B.hit)return;
+  B.flash=1;const v=1+Math.floor(Math.random()*999);semR.value=String(v);semO.textContent=String(v);semPede(v,true);request()})}
+
 // slider de semente (de baixo para cima): 0 é o GLB que abre a página; outro número gera as árvores de novo, num Worker, nas mesmas posições e com o mesmo corte (nada na frente da figura)
 const semR=$("#vsementeR"),semO=$("#vsementeO"),semBox=$("#vsemente");let semW=null,semId=0,semT=0,semFb=null;
-function semPede(v){const id=++semId,leve=weak||IOS;semO.textContent=v+" …";
- const fim=d=>{if(d.id!==semId||!mangue)return;semO.textContent=String(v);if(d.erro){console.warn("mangue semente:",d.erro);return}mangueTroca(d.r)};
+function semPede(v,cresce){const id=++semId,leve=weak||IOS;semO.textContent=v+" …";
+ const fim=d=>{if(d.id!==semId||!mangue)return;semO.textContent=String(v);if(d.erro){console.warn("mangue semente:",d.erro);return}mangueTroca(d.r);if(cresce)cresceInicia()};
  try{if(!semW){semW=new Worker(new URL("modelos/felipe-mangue-worker.js",location.href),{type:"module"});semW.onmessage=e=>fim(e.data);semW.onerror=e=>{e.preventDefault&&e.preventDefault();semW=null;semFb=semFb||import(new URL("modelos/felipe-mangue-gerador.js",location.href).href).then(md=>md.fazGerador(THREE));semFb.then(G=>fim({id,r:G.gerarMangue(leve,v)}))}}semW&&semW.postMessage({id,leve,semente:v})}
  catch(e){semFb=semFb||import(new URL("modelos/felipe-mangue-gerador.js",location.href).href).then(md=>md.fazGerador(THREE));semFb.then(G=>fim({id,r:G.gerarMangue(leve,v)}))}}
 semR.addEventListener("input",()=>{const v=+semR.value;semO.textContent=String(v);clearTimeout(semT);semT=setTimeout(()=>semPede(v),180)});
-function mangueTroca(r){const M=mangue.userData.mats,velhos=mangue.children.slice();
+function mangueTroca(r){const M=mangue.userData.mats,velhos=mangue.children.filter(o=>!o.userData.fixo);
  for(const o of velhos){mangue.remove(o);o.traverse(c=>{if(c.isMesh){c.geometry.dispose();if(c.material!==M.frente&&c.material!==M.dupla)c.material.dispose()}})}
- for(const [k,o] of Object.entries(r)){if(!o)continue;const g=new THREE.BufferGeometry();g.setAttribute("position",new THREE.BufferAttribute(o.pos,3));g.setAttribute("normal",new THREE.BufferAttribute(o.nor,3));g.setAttribute("color",new THREE.BufferAttribute(o.col,3));g.setIndex(new THREE.BufferAttribute(o.idx,1));g.computeBoundingSphere();
+ for(const [k,o] of Object.entries(r)){if(!o)continue;const g=new THREE.BufferGeometry();g.setAttribute("position",new THREE.BufferAttribute(o.pos,3));g.setAttribute("normal",new THREE.BufferAttribute(o.nor,3));g.setAttribute("color",new THREE.BufferAttribute(o.col,3));if(o.t)g.setAttribute("aT",new THREE.BufferAttribute(o.t,1));g.setIndex(new THREE.BufferAttribute(o.idx,1));g.computeBoundingSphere();
   const me=new THREE.Mesh(g,k==="folhas"?M.dupla:M.frente);me.matrixAutoUpdate=false;mangue.add(me)}
  mangue.updateMatrixWorld(true);if(rtOn&&RT&&RT.ready)rtLiga();request()}
-function mangueTira(){semBox.hidden=true;semId++;if(!mangue)return;scene.remove(mangue);mangue.traverse(o=>{if(o.isMesh){o.geometry.dispose();o.material.dispose()}});mangue=null}
+function mangueTira(){semBox.hidden=true;semId++;mcAnim=null;MC.uCresce.value=99;clearTimeout(brT);if(!mangue)return;scene.remove(mangue);mangue.traverse(o=>{if(o.isMesh){o.geometry.dispose();o.material.dispose()}else if(o.isSprite){o.material.map.dispose();o.material.dispose()}});mangue=null}
 async function mangueCarrega(cfg,meu){const M=cfg.mangue;let g;try{g=await loader.loadAsync((weak||IOS)&&M.leve?M.leve:M.glb)}catch(e){console.warn("mangue:",e);return}
  if(meu!==seq||!holder){g.scene.traverse(o=>{if(o.isMesh){o.geometry.dispose();o.material.dispose()}});return}
  const grp=g.scene,k=holder.scale.x,r=holder.children[0];grp.scale.setScalar(k);grp.position.copy(r.position).multiplyScalar(k).add(holder.position);
- grp.traverse(o=>{if(!o.isMesh)return;o.geometry=floatGeo(THREE,o.geometry);const m=materialDe(THREE,cfg.material)||new THREE.MeshStandardMaterial({color:0xc89770,roughness:.5});m.vertexColors=true;m.side=o.material.side;if(M.ps1)ps1Mangue(m);o.material.dispose();o.material=m});
- grp.updateMatrixWorld(true);grp.traverse(o=>{o.matrixAutoUpdate=false});const ms={};grp.traverse(o=>{if(o.isMesh){if(o.material.side===THREE.DoubleSide)ms.dupla=ms.dupla||o.material;else ms.frente=ms.frente||o.material}});grp.userData.mats=ms;mangue=grp;scene.add(grp);semR.value="0";semO.textContent="0";semBox.hidden=false;if(rtOn&&RT&&RT.ready)rtLiga();request()}
+ grp.traverse(o=>{if(!o.isMesh)return;o.geometry=floatGeo(THREE,o.geometry);const m=materialDe(THREE,cfg.material)||new THREE.MeshStandardMaterial({color:0xc89770,roughness:.5});m.vertexColors=true;m.side=o.material.side;if(M.ps1)ps1Mangue(m);cresceMangue(m);o.material.dispose();o.material=m});
+ grp.updateMatrixWorld(true);grp.traverse(o=>{o.matrixAutoUpdate=false});const ms={};grp.traverse(o=>{if(o.isMesh){if(o.material.side===THREE.DoubleSide)ms.dupla=ms.dupla||o.material;else ms.frente=ms.frente||o.material}});grp.userData.mats=ms;raizBrilho(grp,cfg);mangue=grp;scene.add(grp);semR.value="0";semO.textContent="0";semBox.hidden=false;if(rtOn&&RT&&RT.ready)rtLiga();request()}
 async function show(cfg){const meu=++seq;
 PC=null;clear();mont=null;if(vp){vp=null;controls.enabled=true;btnPecas.textContent="Ver peças"}
 const leve=weak&&!!cfg.leve;if(RT)RT.ready=false;
