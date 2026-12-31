@@ -210,7 +210,6 @@ body[data-modelo="leviathan"] #viewer.menu.ocioso .vbar,body[data-modelo="leviat
 #vmenu{display:none;position:absolute;right:max(10px,env(safe-area-inset-right,0px));top:calc(8px + env(safe-area-inset-top,0px));z-index:7;width:48px;height:44px;padding:0;border:0;border-radius:0;background:transparent;color:#fff;font:700 28px/1 sans-serif;opacity:.6;cursor:pointer}
 body[data-modelo="leviathan"] #vmenu{display:block}
 #vmenu:hover,#vmenu:focus-visible,#viewer.menu #vmenu{opacity:1}
-#vsemente{position:absolute;left:max(4px,env(safe-area-inset-left,0px));top:50%;transform:translateY(-50%);z-index:6;display:flex;flex-direction:column;align-items:center;gap:8px;color:#fff;font:600 12px/1.2 sans-serif;opacity:.8;transition:opacity .4s;text-shadow:0 1px 2px #000}#vsemente[hidden]{display:none}#vsemente .vsr{position:relative;width:36px;height:min(38vh,240px)}#vsemente input{position:absolute;left:50%;top:50%;width:min(38vh,240px);height:36px;margin:0;transform:translate(-50%,-50%) rotate(-90deg);accent-color:#c89770;cursor:pointer}#vsemente output{min-width:3ch;text-align:center}#viewer.ocioso #vsemente{opacity:0;pointer-events:none}body[data-expo="1"] #vsemente{display:none!important}
 #vsomdica{position:absolute;left:0;right:0;bottom:calc(16px + env(safe-area-inset-bottom,0px));margin:0;text-align:center;font-size:13px;color:#fff;opacity:.5;pointer-events:none}
 </style>
 <div id="site">
@@ -296,7 +295,6 @@ body[data-modelo="leviathan"] #vmenu{display:block}
 <div class="vbar"><a class="vback" href="#loja">← Loja</a><div class="vtitle"><b id="vt"></b><span id="vs"></span></div></div>
 <div class="vstatus" id="vstatus" role="status" aria-live="polite" hidden></div>
 <button id="vmenu" type="button" aria-label="Abrir as opções" aria-expanded="false">⋯</button>
-<div id="vsemente" hidden><span>Mangue</span><div class="vsr"><input id="vsementeR" type="range" min="0" max="999" step="1" value="0" aria-label="Semente do mangue: muda as árvores"></div><output id="vsementeO" for="vsementeR">0</output></div>
 <p id="vsomdica" hidden>Toque na tela para ligar o som</p>
 <p class="vhint" id="vhint" hidden>Arraste para girar. Dois dedos: pince para aproximar, arraste para mover.</p>
 <p class="vinfo" id="vinfo"></p>
@@ -417,7 +415,7 @@ const MODELS={
  material:"pla-bege",rt:true,escalaImersa:1.85,
  camera:{az:0,el:3,encher:[.01,.02]},girar:false,   // de frente, a escultura enche a altura da tela (1% de folga em cima, 2% embaixo); começa parada
  ps1:{hz:12,trem:.7,rosto:{c:[-0.06,2.285,-0.07],r:[.12,.14,.12]}},   // tremor PS1 contínuo; o rosto (elipsoide no espaço do GLB) fica de fora
- mangue:{glb:"modelos/felipe-manguezal.glb.wasm",leve:"modelos/felipe-manguezal-leve.glb.wasm",ps1:true},   // manguezal de Rhizophora atrás e dos lados (mesmo gerador de /manguezal/), na cor da escultura; nada na frente dele nem onde as peças deslizam; ps1: o mangue treme junto com a figura (mesma grade e mesmo passo)
+ mangue:{glb:"modelos/felipe-manguezal.glb.wasm",leve:"modelos/felipe-manguezal-leve.glb.wasm",ps1:true,lama:{cheio:{bin:"modelos/felipe-lama.bin.wasm",N:130,M:240},leve:{bin:"modelos/felipe-lama-leve.bin.wasm",N:90,M:150},RM:13,PW:1.9},flores:[[0.66,2.638,-2.054],[-0.889,2.928,-3.238],[2.174,4.035,-8.919],[2.988,3.926,-8.749],[2.979,3.719,-5.9],[4.235,3.314,-4.046],[-0.263,2.939,-2.621],[2.055,2.745,-2.459],[1.436,2.378,-2.024],[3.743,3.601,-5.624],[1.583,4.041,-7.391]]},   // manguezal de Rhizophora atrás e dos lados (mesmo gerador de /manguezal/), na cor da escultura; nada na frente dele nem onde as peças deslizam; ps1: o mangue treme junto com a figura; lama: chão assado com relevo, onde o dedo abre trilhas; flores: botões que abrem ao toque (posições em metros)
  pecas:{cortes:[1.4545,1.926],frase:{0:["ORÉ","RETAMA"],1:["KÓ"]},traducao:{0:["A NOSSA","TERRA"],1:["ESTA É"]},tinta:"#15171b",elevacao:40},   // 3 peças de impressão: cortes na cintura e no peito; "Kó oré retama" (esta é a nossa terra, oré = nós exclusivo) em cima, a tradução nas faces de baixo
  semChao:true,fundo:0x0e0202},   // sem chão, sem sombra no chão e fundo liso (sem linha do horizonte)
 "felipe-clara":{titulo:"Felipe e Clara Camarão",sub:"As Cartas · capa do TCC · PLA cor cobre",glb:"modelos/felipe-clara-pbr.glb.wasm",leve:"modelos/felipe-clara-pbr-1k.glb.wasm",
@@ -1157,37 +1155,53 @@ let seq=0,fx=null,trem=null;const trQ=new THREE.Quaternion(),trQ0=new THREE.Quat
 let mangue=null;
 // tremor PS1 no mangue: o mesmo shader e os mesmos valores da figura (liga e desliga com o botão Tremor PS1); só o rosto, que é da figura, não vale aqui
 function ps1Mangue(m){ps1Patch(m);const f=m.onBeforeCompile,ch=m.customProgramCacheKey;m.onBeforeCompile=(sh,r)=>{f(sh,r);sh.uniforms.uFaceR={value:new THREE.Vector3()};sh.uniforms.uMask={value:0}};m.customProgramCacheKey=()=>ch.call(m)+"|mangue"}
-// crescimento: cada vértice traz o "tempo" do gerador (aT: tronco primeiro, depois raízes e galhos, folhas por último);
-// durante a animação o que ainda não nasceu é descartado. O descarte só existe no shader enquanto cresce (MANGUE_CRESCE).
+// crescimento: o mangue nasce do chão para cima (a altura de cada ponto no mundo); o que ainda não nasceu é descartado.
+// O descarte só existe no shader enquanto cresce (MANGUE_CRESCE). Tocar na raiz que brilha faz o mesmo mangue nascer de novo.
 const MC={uCresce:{value:99}};let mcAnim=null,brT=0;
 function cresceMangue(m){const f=m.onBeforeCompile,ch=m.customProgramCacheKey;m.onBeforeCompile=(sh,r)=>{if(f)f.call(m,sh,r);sh.uniforms.uCresce=MC.uCresce;
- sh.vertexShader=sh.vertexShader.replace("#include <common>","#include <common>\nattribute float aT;\nvarying float vMT;").replace("#include <begin_vertex>","#include <begin_vertex>\nvMT=aT;");
+ sh.vertexShader=sh.vertexShader.replace("#include <common>","#include <common>\nvarying float vMT;").replace("#include <begin_vertex>","#include <begin_vertex>\nvMT=(modelMatrix*vec4(transformed,1.0)).y;");
  sh.fragmentShader=sh.fragmentShader.replace("#include <common>","#include <common>\nuniform float uCresce;\nvarying float vMT;").replace("void main() {","void main() {\n#ifdef MANGUE_CRESCE\nif(vMT>uCresce)discard;\n#endif")};
  m.customProgramCacheKey=()=>ch.call(m)+"|cresce"}
-function cresceDefine(on){if(!mangue)return;for(const m of [mangue.userData.mats.frente,mangue.userData.mats.dupla]){if(!m)continue;m.defines=m.defines||{};if(on)m.defines.MANGUE_CRESCE="";else delete m.defines.MANGUE_CRESCE;m.needsUpdate=true}}
-function cresceInicia(){if(calm)return;cresceDefine(true);MC.uCresce.value=-.7;mcAnim={t:0,dur:4.2};request()}
-// a raiz que brilha: um rizóforo em arco atrás da perna esquerda dele (direita da tela), fora da área livre da figura;
-// aparece de leve no celular, ao lado do corpo. Tocar nela faz o mangue nascer de novo com outra semente.
+function cresceDefine(on){if(!mangue)return;const M=mangue.userData.mats;for(const m of [M.frente,M.dupla,M.flor,M.miolo]){if(!m)continue;m.defines=m.defines||{};if(on)m.defines.MANGUE_CRESCE="";else delete m.defines.MANGUE_CRESCE;m.needsUpdate=true}}
+function cresceInicia(){if(calm||!mangue)return;cresceDefine(true);MC.uCresce.value=-.02;mcAnim={t:0,dur:4.2,max:mangue.userData.topo+.05};request()}
+// a raiz que brilha: um rizóforo em arco atrás da perna esquerda dele (direita da tela), fora da área livre da figura
 function raizBrilho(grp,cfg){const pts=[[0.35,0,-2.35],[0.42,0.55,-2.3],[0.62,1.08,-2.22],[0.86,1.22,-2.13],[1.08,0.92,-2.04],[1.22,0.42,-1.98],[1.3,0,-1.95]].map(a=>new THREE.Vector3(...a));
  const cur=new THREE.CatmullRomCurve3(pts),m=materialDe(THREE,cfg.material)||new THREE.MeshStandardMaterial({color:0xc89770,roughness:.5});m.emissive=new THREE.Color(0xffc48a);m.emissiveIntensity=.3;if(cfg.mangue.ps1)ps1Mangue(m);
  const me=new THREE.Mesh(new THREE.TubeGeometry(cur,48,.045,10,false),m),hit=new THREE.Mesh(new THREE.TubeGeometry(cur,20,.3,6,false),new THREE.MeshBasicMaterial({visible:false}));
  const cv=document.createElement("canvas");cv.width=cv.height=64;const c=cv.getContext("2d"),gr=c.createRadialGradient(32,32,0,32,32,32);gr.addColorStop(0,"rgba(255,255,255,1)");gr.addColorStop(.35,"rgba(255,255,255,.35)");gr.addColorStop(1,"rgba(255,255,255,0)");c.fillStyle=gr;c.fillRect(0,0,64,64);
  const tx=new THREE.CanvasTexture(cv),sp=new THREE.Sprite(new THREE.SpriteMaterial({map:tx,color:0xffc48a,transparent:true,opacity:.3,blending:THREE.AdditiveBlending,depthWrite:false}));sp.position.set(.82,1.1,-2.15);sp.scale.setScalar(1.1);
  for(const o of [me,hit,sp]){o.userData.fixo=true;o.matrixAutoUpdate=false;o.updateMatrix();grp.add(o)}grp.userData.brilho={m,sp,hit,flash:0}}
-function mangueTick(dt,t){if(!mangue)return false;let mais=false;const L=mangue.userData.lama;if(L&&L.sujo){L.sujo=false;L.geo.attributes.position.needsUpdate=true;L.geo.attributes.color.needsUpdate=true;L.geo.computeVertexNormals();L.geo.computeBoundingSphere()}const B=mangue.userData.brilho;
+// flores de Rhizophora (cfg.mangue.flores, metros): botões fechados entre as folhas; um toque abre as quatro pétalas, outro fecha
+function floresPoe(grp,cfg){const L=cfg.mangue.flores;if(!L||!L.length)return;const mf=materialDe(THREE,cfg.material)||new THREE.MeshStandardMaterial({color:0xc89770});mf.color.set(0xf1dcb8);mf.side=THREE.DoubleSide;mf.emissive=new THREE.Color(0xffe2b0);mf.emissiveIntensity=0;
+ const mm=materialDe(THREE,cfg.material)||new THREE.MeshStandardMaterial();mm.color.set(0xe0b860);for(const m of [mf,mm]){if(cfg.mangue.ps1)ps1Mangue(m);cresceMangue(m)}
+ // pétala: lâmina oval levemente côncava de 9 cm, presa pela base; aberta ela deita para fora
+ const pg=new THREE.BufferGeometry(),P=[],I=[];for(let a=0;a<=6;a++)for(let b=0;b<=2;b++){const u=a/6,v=b/2-.5,w=Math.sin(Math.PI*Math.min(1,u*1.15))*.42*(1-.25*u);P.push(v*w*.09,u*.09,-.012*Math.sin(Math.PI*u)-.02*v*v)}for(let a=0;a<6;a++)for(let b=0;b<2;b++){const q=a*3+b;I.push(q,q+3,q+1,q+1,q+3,q+4)}
+ pg.setAttribute("position",new THREE.Float32BufferAttribute(P,3));pg.setIndex(I);pg.computeVertexNormals();
+ const sg=new THREE.SphereGeometry(.018,8,6),hg=new THREE.SphereGeometry(.32,8,6),hm=new THREE.MeshBasicMaterial({visible:false}),cg=new THREE.ConeGeometry(.022,.05,6);const flores=[];
+ L.forEach((c,i)=>{const f=new THREE.Group();f.position.set(c[0],c[1],c[2]);const dir=new THREE.Vector3(-c[0]*.15,-.55,4.4-c[2]).normalize();f.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),dir.negate().multiplyScalar(-1));
+  const pet=[];for(let k=0;k<4;k++){const h=new THREE.Group();h.rotation.y=k*Math.PI/2+i;const pm=new THREE.Mesh(pg,mf);h.add(pm);f.add(h);pet.push(pm)}
+  const mi=new THREE.Mesh(sg,mm);mi.position.y=.012;f.add(mi);const ca=new THREE.Mesh(cg,mm);ca.position.y=-.02;ca.rotation.x=Math.PI;f.add(ca);
+  const hit=new THREE.Mesh(hg,hm);f.add(hit);f.userData={fixo:true,pet,hit,t:0,alvo:0};f.userData.fixo=true;f.traverse(o=>{o.userData.fixo=true});grp.add(f);flores.push(f)});
+ const pose=f=>{const e=f.userData.t,ang=.12+1.25*(1-Math.pow(1-e,3));for(const pm of f.userData.pet)pm.rotation.x=ang};flores.forEach(pose);
+ grp.userData.flores={lista:flores,pose,mf,mm,pg,sg,hg,cg};grp.userData.mats.flor=mf;grp.userData.mats.miolo=mm}
+function florToque(e){const F=mangue&&mangue.userData.flores;if(!F)return false;const r=canvas.getBoundingClientRect(),rc=new THREE.Raycaster();rc.setFromCamera(new THREE.Vector2((e.clientX-r.left)/r.width*2-1,-(e.clientY-r.top)/r.height*2+1),camera);
+ const h=rc.intersectObjects(F.lista.map(f=>f.userData.hit),false)[0];if(!h)return false;const fg=holder&&rc.intersectObject(holder,true)[0];if(fg&&fg.distance<h.distance)return false;
+ const f=F.lista.find(x=>x.userData.hit===h.object);f.userData.alvo=f.userData.alvo?0:1;request();return true}
+function mangueTick(dt,t){if(!mangue)return false;let mais=false;const L=mangue.userData.lama;if(L&&L.sujo){L.sujo=false;L.geo.attributes.position.needsUpdate=true;L.geo.attributes.color.needsUpdate=true;L.geo.computeVertexNormals();L.geo.computeBoundingSphere()}
+ const B=mangue.userData.brilho;
  if(B){B.flash=Math.max(0,B.flash-dt*.9);const p=calm?.5:.5+.5*Math.sin(t/1000*2.2);B.m.emissiveIntensity=.22+.28*p+1.1*B.flash;B.sp.material.opacity=.16+.2*p+.5*B.flash;if(B.flash>0)mais=true;
   clearTimeout(brT);if(!calm)brT=setTimeout(request,70)}
- if(mcAnim){mcAnim.t+=dt;const x=Math.min(1,mcAnim.t/mcAnim.dur),e=1-Math.pow(1-x,2);MC.uCresce.value=-.7+3.1*e;if(x>=1){mcAnim=null;MC.uCresce.value=99;cresceDefine(false)}mais=true}
+ const F=mangue.userData.flores;if(F){let ab=0;for(const f of F.lista){const u=f.userData;if(u.t!==u.alvo){u.t=calm?u.alvo:u.alvo>u.t?Math.min(1,u.t+dt/.9):Math.max(0,u.t-dt/.7);F.pose(f);f.updateMatrixWorld(true);mais=true}ab=Math.max(ab,u.t)}F.mf.emissiveIntensity=.25*ab}
+ if(mcAnim){mcAnim.t+=dt;const x=Math.min(1,mcAnim.t/mcAnim.dur),e=1-Math.pow(1-x,2);MC.uCresce.value=-.02+(mcAnim.max+.02)*e;if(x>=1){mcAnim=null;MC.uCresce.value=99;cresceDefine(false)}mais=true}
  return mais}
-// toque curto na raiz que brilha (a figura na frente tem prioridade)
+// toque curto na raiz que brilha (a figura na frente tem prioridade): o mangue nasce de novo
 {let x0=0,y0=0,t0=0;const rc=new THREE.Raycaster(),nd=new THREE.Vector2();
  canvas.addEventListener("pointerdown",e=>{x0=e.clientX;y0=e.clientY;t0=performance.now()});
  canvas.addEventListener("pointerup",e=>{const B=mangue&&mangue.userData.brilho;if(!B||!holder||Math.hypot(e.clientX-x0,e.clientY-y0)>9||performance.now()-t0>450)return;
   const r=canvas.getBoundingClientRect();nd.set((e.clientX-r.left)/r.width*2-1,-(e.clientY-r.top)/r.height*2+1);rc.setFromCamera(nd,camera);
-  const h=rc.intersectObjects([holder,B.hit],true)[0];if(!h||h.object!==B.hit)return;
-  B.flash=1;const v=1+Math.floor(Math.random()*999);semR.value=String(v);semO.textContent=String(v);semPede(v,true);request()})}
+  const h=rc.intersectObjects([holder,B.hit],true)[0];if(!h||h.object!==B.hit)return;B.flash=1;cresceInicia();request()})}
 
-// lama (cfg.mangue): malha radial do gerador, tesselada mais fina perto da figura, com relevo de verdade; some no fundo da página com a distância
+// lama (cfg.mangue.lama): malha radial assada, tesselada, tesselada mais fina perto da figura, com relevo de verdade; some no fundo da página com a distância
 function fadePatch(m,hex){const f=m.onBeforeCompile,ch=m.customProgramCacheKey,u={value:new THREE.Vector3(((hex>>16)&255)/255,((hex>>8)&255)/255,(hex&255)/255)};
  m.onBeforeCompile=(sh,r)=>{if(f)f.call(m,sh,r);sh.uniforms.uFundo=u;
   sh.vertexShader=sh.vertexShader.replace("#include <common>","#include <common>\nattribute float aFade;\nvarying float vFade;").replace("#include <begin_vertex>","#include <begin_vertex>\nvFade=aFade;");
@@ -1210,39 +1224,31 @@ function lamaMarca(L,px,pz){const {N,M,RM,PW}=L.grade,pos=L.geo.attributes.posit
 function lamaPonto(e){const L=mangue&&mangue.userData.lama;if(!L)return null;const r=canvas.getBoundingClientRect(),nd=new THREE.Vector2((e.clientX-r.left)/r.width*2-1,-(e.clientY-r.top)/r.height*2+1),rc=new THREE.Raycaster();rc.setFromCamera(nd,camera);
  const inv=mangue.matrixWorld.clone().invert(),o=rc.ray.origin.clone().applyMatrix4(inv),d=rc.ray.direction.clone().transformDirection(inv);if(d.y>-1e-4)return null;const t=-o.y/d.y,p=o.addScaledVector(d,t);
  return{p,rc,dist:p.clone().applyMatrix4(mangue.matrixWorld).distanceTo(rc.ray.origin)}}
-host.addEventListener("pointerdown",e=>{if(trilha){trilha=null;return}if(e.button!==0||!e.isPrimary||e.target!==canvas||PC&&PC.cam)return;const h=lamaPonto(e);if(!h)return;const L=mangue.userData.lama,rr=Math.hypot(h.p.x,h.p.z);if(rr<.62||rr>L.grade.RM-.5)return;
+host.addEventListener("pointerdown",e=>{if(trilha){trilha=null;return}if(e.button!==0||!e.isPrimary||e.target!==canvas||PC&&PC.cam)return;if(florToque(e)){e.stopPropagation();e.preventDefault();return}   // flor tocada: abre ou fecha, sem trilha e sem mexer a câmera
+const h=lamaPonto(e);if(!h)return;const L=mangue.userData.lama,rr=Math.hypot(h.p.x,h.p.z);if(rr<.62||rr>L.grade.RM-.5)return;
  const f=holder&&h.rc.intersectObject(holder,true)[0];if(f&&f.distance<h.dist)return;const B=mangue.userData.brilho,hb=B&&h.rc.intersectObject(B.hit,false)[0];if(hb&&hb.distance<h.dist+.02)return;   // a raiz que brilha tem prioridade sobre a lama
  e.stopPropagation();e.preventDefault();trilha={id:e.pointerId,x:h.p.x,z:h.p.z};lamaMarca(L,h.p.x,h.p.z);request()},true);
 host.addEventListener("pointermove",e=>{if(!trilha||e.pointerId!==trilha.id)return;e.stopPropagation();e.preventDefault();const h=lamaPonto(e);if(!h)return;const L=mangue.userData.lama,dx=h.p.x-trilha.x,dz=h.p.z-trilha.z,n=Math.max(1,Math.ceil(Math.hypot(dx,dz)/(TR.rad*.4)));
  if(n>200){trilha.x=h.p.x;trilha.z=h.p.z;return}for(let k=1;k<=n;k++)lamaMarca(L,trilha.x+dx*k/n,trilha.z+dz*k/n);trilha.x=h.p.x;trilha.z=h.p.z;request()},true);
 for(const t of ["pointerup","pointercancel"])host.addEventListener(t,e=>{if(trilha&&e.pointerId===trilha.id){e.stopPropagation();trilha=null}},true);
 
-// slider de semente (de baixo para cima) — os arquivos do gerador levam -v2 no nome: um nome novo a cada mudança, porque o iPhone guarda o Worker antigo em cache: 0 é o GLB que abre a página; outro número gera as árvores de novo, num Worker, nas mesmas posições e com o mesmo corte (nada na frente da figura)
-const semR=$("#vsementeR"),semO=$("#vsementeO"),semBox=$("#vsemente");let semW=null,semId=0,semT=0,semFb=null;
-function semPede(v,cresce){const id=++semId,leve=weak||IOS;semO.textContent=v+" …";semPend.set(id,{v,cresce});
- const local=()=>{semFb=semFb||import(new URL("modelos/felipe-mangue-gerador-v2.js",location.href).href).then(md=>md.fazGerador(THREE));semFb.then(G=>{let r=null,erro=null;try{r=G.gerarMangue(leve,v)}catch(e){erro=String(e)}semFim({id,r,erro})}).catch(e=>semFim({id,erro:String(e)}))};
- if(semSo){local();return}
- try{if(!semW){semW=new Worker(new URL("modelos/felipe-mangue-worker-v2.js",location.href),{type:"module"});semW.onmessage=e=>{semOk=true;semFim(e.data)};semW.onerror=e=>{if(e.preventDefault)e.preventDefault();semVaiLocal()}}
-  semW.postMessage({id,leve,semente:v});if(!semOk)setTimeout(()=>{if(!semOk&&semPend.has(id))semVaiLocal()},3500)}   // Worker que não responde (iPhone em quadro protegido): gera aqui mesmo
- catch(e){semVaiLocal()}}
-// pedidos em aberto por número: cada resposta usa o seu próprio valor e o seu próprio "crescer"
-const semPend=new Map();let semOk=false,semSo=false;
-function semVaiLocal(){if(semSo)return;semSo=true;try{if(semW)semW.terminate()}catch(e){}semW=null;const ult=[...semPend.keys()].pop();semPend.forEach((p,id)=>{if(id!==ult)semPend.delete(id)});if(ult){const p=semPend.get(ult);semPend.delete(ult);semId--;semPede(p.v,p.cresce)}}
-function semFim(d){const p=semPend.get(d.id);semPend.delete(d.id);if(!p||d.id!==semId||!mangue)return;semO.textContent=String(p.v);if(d.erro||!d.r){console.warn("mangue semente:",d.erro);semO.textContent=p.v+" ✕";return}mangueTroca(d.r);if(p.cresce)cresceInicia()}
-semR.addEventListener("input",()=>{const v=+semR.value;semO.textContent=String(v);clearTimeout(semT);semT=setTimeout(()=>semPede(v),180)});
-function mangueTroca(r){const M=mangue.userData.mats,velhos=mangue.children.filter(o=>!o.userData.fixo);
- for(const o of velhos){mangue.remove(o);o.traverse(c=>{if(c.isMesh){c.geometry.dispose();if(c.material!==M.frente&&c.material!==M.dupla&&c.material!==M.chao)c.material.dispose()}})}
- for(const [k,o] of Object.entries(r)){if(!o)continue;const g=new THREE.BufferGeometry();g.setAttribute("position",new THREE.BufferAttribute(o.pos,3));g.setAttribute("normal",new THREE.BufferAttribute(o.nor,3));g.setAttribute("color",new THREE.BufferAttribute(o.col,3));if(o.t)g.setAttribute("aT",new THREE.BufferAttribute(o.t,1));g.setIndex(new THREE.BufferAttribute(o.idx,1));g.computeBoundingSphere();
-  if(k==="chao"){g.setAttribute("uv",new THREE.BufferAttribute(o.uv,2));g.setAttribute("aFade",new THREE.BufferAttribute(o.fade,1));const me=new THREE.Mesh(g,M.chao);me.matrixAutoUpdate=false;mangue.add(me);
-   const n=o.pos.length/3,y0=new Float32Array(n);for(let i=0;i<n;i++)y0[i]=o.pos[i*3+1];mangue.userData.lama={geo:g,grade:o.grade,y0,c0:o.col.slice(),cav:new Float32Array(n),borda:new Float32Array(n),sujo:false};continue}
-  const me=new THREE.Mesh(g,k==="folhas"?M.dupla:M.frente);me.matrixAutoUpdate=false;mangue.add(me)}
- mangue.updateMatrixWorld(true);if(rtOn&&RT&&RT.ready)rtLiga();request()}
-function mangueTira(){semBox.hidden=true;semId++;mcAnim=null;MC.uCresce.value=99;clearTimeout(brT);if(!mangue)return;scene.remove(mangue);mangue.traverse(o=>{if(o.isMesh){o.geometry.dispose();o.material.dispose()}else if(o.isSprite){o.material.map.dispose();o.material.dispose()}});const mc=mangue.userData.mats&&mangue.userData.mats.chao;if(mc){if(mc.normalMap)mc.normalMap.dispose();mc.dispose()}trilha=null;mangue=null}
+// lama assada (seed fixa): o arquivo traz a altura (float) e o tom (byte) de cada vértice da grade radial; x, z, UV e o sumiço no fundo saem da grade
+async function lamaCarrega(cfg,meu){const A=cfg.mangue.lama,V=(weak||IOS)?A.leve:A.cheio;let b;try{const r=await fetch(new URL(V.bin,location.href));if(!r.ok)throw new Error(r.status);b=await r.arrayBuffer()}catch(e){console.warn("lama:",e);return}
+ if(meu!==seq||!mangue)return;const {N,M}=V,RM=A.RM,PW=A.PW,n=(N+1)*(M+1);if(b.byteLength<n*5){console.warn("lama: arquivo curto");return}
+ const ya=new Float32Array(b,0,n),ka=new Uint8Array(b,n*4,n),pos=new Float32Array(n*3),col=new Float32Array(n*3),uv=new Float32Array(n*2),fade=new Float32Array(n),idx=new Uint32Array(N*M*6);
+ for(let i=0;i<=N;i++){const r=RM*Math.pow(i/N,PW);for(let j=0;j<=M;j++){const a=j/M*Math.PI*2,x=Math.cos(a)*r,z=Math.sin(a)*r,v=i*(M+1)+j;pos[v*3]=x;pos[v*3+1]=ya[v];pos[v*3+2]=z;const k=ka[v]/255;col[v*3]=col[v*3+1]=col[v*3+2]=k;uv[v*2]=x/.7;uv[v*2+1]=z/.7;const fr=Math.min(1,Math.max(0,(r-4.5)/(RM-4.5)));fade[v]=1-fr*fr*(3-2*fr)}}
+ let q=0;for(let i=0;i<N;i++)for(let j=0;j<M;j++){const a=i*(M+1)+j,c=a+M+1;idx[q++]=a;idx[q++]=c;idx[q++]=a+1;idx[q++]=a+1;idx[q++]=c;idx[q++]=c+1}
+ const g=new THREE.BufferGeometry();g.setAttribute("position",new THREE.BufferAttribute(pos,3));g.setAttribute("color",new THREE.BufferAttribute(col,3));g.setAttribute("uv",new THREE.BufferAttribute(uv,2));g.setAttribute("aFade",new THREE.BufferAttribute(fade,1));g.setIndex(new THREE.BufferAttribute(idx,1));g.computeVertexNormals();g.computeBoundingSphere();
+ const me=new THREE.Mesh(g,mangue.userData.mats.chao);me.userData.fixo=true;me.matrixAutoUpdate=false;mangue.add(me);mangue.updateMatrixWorld(true);
+ mangue.userData.lama={geo:g,grade:{N,M,RM,PW},y0:ya.slice(),c0:col.slice(),cav:new Float32Array(n),borda:new Float32Array(n),sujo:false};if(rtOn&&RT&&RT.ready)rtLiga();request()}
+function mangueTira(){mcAnim=null;MC.uCresce.value=99;clearTimeout(brT);trilha=null;if(!mangue)return;scene.remove(mangue);const F=mangue.userData.flores;
+ mangue.traverse(o=>{if(o.isMesh){if(!(F&&(o.geometry===F.pg||o.geometry===F.sg||o.geometry===F.hg||o.geometry===F.cg)))o.geometry.dispose();o.material.dispose()}else if(o.isSprite){o.material.map.dispose();o.material.dispose()}});
+ if(F)[F.pg,F.sg,F.hg,F.cg].forEach(g=>g.dispose());const mc=mangue.userData.mats&&mangue.userData.mats.chao;if(mc){if(mc.normalMap)mc.normalMap.dispose();mc.dispose()}mangue=null}
 async function mangueCarrega(cfg,meu){const M=cfg.mangue;let g;try{g=await loader.loadAsync((weak||IOS)&&M.leve?M.leve:M.glb)}catch(e){console.warn("mangue:",e);return}
  if(meu!==seq||!holder){g.scene.traverse(o=>{if(o.isMesh){o.geometry.dispose();o.material.dispose()}});return}
  const grp=g.scene,k=holder.scale.x,r=holder.children[0];grp.scale.setScalar(k);grp.position.copy(r.position).multiplyScalar(k).add(holder.position);
  grp.traverse(o=>{if(!o.isMesh)return;o.geometry=floatGeo(THREE,o.geometry);const m=materialDe(THREE,cfg.material)||new THREE.MeshStandardMaterial({color:0xc89770,roughness:.5});m.vertexColors=true;m.side=o.material.side;if(M.ps1)ps1Mangue(m);cresceMangue(m);o.material.dispose();o.material=m});
- grp.updateMatrixWorld(true);grp.traverse(o=>{o.matrixAutoUpdate=false});const ms={};grp.traverse(o=>{if(o.isMesh){if(o.material.side===THREE.DoubleSide)ms.dupla=ms.dupla||o.material;else ms.frente=ms.frente||o.material}});ms.chao=lamaMaterial(cfg);grp.userData.mats=ms;raizBrilho(grp,cfg);mangue=grp;scene.add(grp);semR.value="0";semO.textContent="0";semBox.hidden=false;semPede(0);if(rtOn&&RT&&RT.ready)rtLiga();request()}
+ grp.updateMatrixWorld(true);grp.traverse(o=>{o.matrixAutoUpdate=false});const ms={};grp.traverse(o=>{if(o.isMesh){if(o.material.side===THREE.DoubleSide)ms.dupla=ms.dupla||o.material;else ms.frente=ms.frente||o.material}});ms.chao=lamaMaterial(cfg);grp.userData.mats=ms;{const bb=new THREE.Box3().setFromObject(grp);grp.userData.topo=bb.max.y}raizBrilho(grp,cfg);floresPoe(grp,cfg);grp.updateMatrixWorld(true);mangue=grp;scene.add(grp);lamaCarrega(cfg,meu);if(rtOn&&RT&&RT.ready)rtLiga();request()}
 async function show(cfg){const meu=++seq;
 PC=null;clear();mont=null;if(vp){vp=null;controls.enabled=true;btnPecas.textContent="Ver peças"}
 const leve=weak&&!!cfg.leve;if(RT)RT.ready=false;
