@@ -2,12 +2,15 @@
 // Estúdio de luz, material, luz pré-calculada, tremor PS1, controles e enquadramento seguem o código de lá.
 // Diferenças: a escultura é uma peça só (não abre em partes), ocupa 90% da altura da tela e começa sem o tremor
 // (a figura e a lança são finas, e o tremor do Felipe rasga o contorno; ?tremor no endereço liga uma versão suave).
+// TESTE: um cajueiro procedural (o gerador do site, semente 11, uns 7 m de altura) em escala real atrás da escultura, todo no mesmo PLA bege.
+// O cajueiro não entra no enquadramento: a câmera, os limites de zoom e o arraste continuam calculados só pela escultura.
 const CFG={
  glb:"modelos/pedro-poti.glb",leve:"modelos/pedro-poti-leve.glb",
  luz:{mapa:"modelos/pedro-poti-luz.jpg",mapaLeve:"modelos/pedro-poti-leve-luz.jpg",curva:"modelos/pedro-poti-curva.jpg",curvaLeve:"modelos/pedro-poti-leve-curva.jpg",reflexo:"modelos/pedro-poti-reflexo.jpg",reflexoLeve:"modelos/pedro-poti-leve-reflexo.jpg",max:2.3357,rmax:0.3556},
  camera:{az:0,el:3,encher:[.05,.05],lados:.05},   // de frente; folga de 5% em cima, 5% embaixo e 5% de cada lado
  ps1:{hz:12,trem:.3,grade:1.5,rosto:{c:[-.045,1.45,.0],r:[.075,.1,.09]}},   // tremor PS1, só com ?tremor no endereço; o rosto (elipsoide no espaço do GLB) fica de fora
- fundo:0x0e0202};
+ fundo:0x0e0202,
+ cajueiro:{glb:"modelos/cajueiro.glb",leve:"modelos/cajueiro-leve.glb"}};   // cajueiro já posicionado: tronco ~5 m atrás e 1 m à direita da escultura, cortado no chão (y=0)
 
 const $=s=>document.querySelector(s),canvas=$("#stage"),host=$("#viewer");
 const IOS=/iP(hone|ad|od)/.test(navigator.userAgent)||(navigator.platform==="MacIntel"&&navigator.maxTouchPoints>1);
@@ -64,6 +67,7 @@ async function init(){
  const [THREE,{OrbitControls},{GLTFLoader},{MeshoptDecoder}]=await Promise.all([import("three"),import("three/addons/controls/OrbitControls.js"),import("three/addons/loaders/GLTFLoader.js"),import("three/addons/libs/meshopt_decoder.module.js")]);
  let renderer;try{renderer=new THREE.WebGLRenderer({canvas,antialias:!IOS,powerPreference:IOS?"default":"high-performance"})}catch(e){throw new Error("webgl")}
  let pr=Math.min(window.devicePixelRatio||1,IOS?2:weak?1.5:2);
+ renderer.localClippingEnabled=true;   // corta as raízes do cajueiro no nível do chão da escultura
  renderer.setPixelRatio(pr);renderer.toneMapping=THREE.NeutralToneMapping;renderer.toneMappingExposure=1.2;
  const scene=new THREE.Scene();scene.background=new THREE.Color(CFG.fundo);scene.environment=estudio(THREE);scene.environmentIntensity=1.3;
  if(IOS){scene.add(new THREE.HemisphereLight(0xfff1e6,0x3a1410,1.6));const f=new THREE.DirectionalLight(0xffffff,.8);f.position.set(-2,1.5,3);scene.add(f)}   // como no Felipe
@@ -139,7 +143,12 @@ async function init(){
   const src=malha.material,m=plaBege(THREE);m.normalMap=src.normalMap;m.normalScale.copy(src.normalScale);m.aoMap=src.aoMap;malha.material=m;comLuz(THREE,m,lz,CFG.luz);ps1Patch(m);
   root.updateMatrixWorld(true);const inv=malha.matrixWorld.clone().invert(),R=CFG.ps1.rosto;PS.uFaceC.value.fromArray(R.c).applyMatrix4(inv);PS.uFaceR.value.fromArray(R.r).divideScalar(malha.scale.x||1);
   const p=malha.geometry.attributes.position;pts=[];for(let i=0;i<p.count;i++)pts.push(new THREE.Vector3().fromBufferAttribute(p,i).applyMatrix4(malha.matrixWorld));
-  new THREE.Box3().setFromPoints(pts).getSize(dims);scene.add(root);await renderer.compileAsync(scene,camera);size();status("")}
+  new THREE.Box3().setFromPoints(pts).getSize(dims);scene.add(root);await renderer.compileAsync(scene,camera);size();status("");
+  cajueiro()}
+ // o cajueiro carrega depois da escultura; se falhar, a escultura continua como está
+ async function cajueiro(){try{const gc=await loader.loadAsync(leve?CFG.cajueiro.leve:CFG.cajueiro.glb),chao=[new THREE.Plane(new THREE.Vector3(0,1,0),0)];
+  gc.scene.traverse(o=>{if(!o.isMesh)return;const m=plaBege(THREE);m.clippingPlanes=chao;if(o.material.side===THREE.DoubleSide)m.side=THREE.DoubleSide;o.material=m});
+  scene.add(gc.scene);await renderer.compileAsync(scene,camera);request()}catch(e){console.error("cajueiro:",e)}}
  if(/[?&]teste/.test(location.search))window.__pedro={camera,controls,THREE,renderer,scene,PS,leve,get pts(){return pts},get mexeu(){return mexeu},request,recentra};   // testes locais
  return{mostra}}
 
