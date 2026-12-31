@@ -210,6 +210,7 @@ body[data-modelo="leviathan"] #viewer.menu.ocioso .vbar,body[data-modelo="leviat
 #vmenu{display:none;position:absolute;right:max(10px,env(safe-area-inset-right,0px));top:calc(8px + env(safe-area-inset-top,0px));z-index:7;width:48px;height:44px;padding:0;border:0;border-radius:0;background:transparent;color:#fff;font:700 28px/1 sans-serif;opacity:.6;cursor:pointer}
 body[data-modelo="leviathan"] #vmenu{display:block}
 #vmenu:hover,#vmenu:focus-visible,#viewer.menu #vmenu{opacity:1}
+#vsemente{position:absolute;right:max(4px,env(safe-area-inset-right,0px));top:50%;transform:translateY(-50%);z-index:6;display:flex;flex-direction:column;align-items:center;gap:8px;color:#fff;font:600 12px/1.2 sans-serif;opacity:.8;transition:opacity .4s;text-shadow:0 1px 2px #000}#vsemente[hidden]{display:none}#vsemente .vsr{position:relative;width:36px;height:min(38vh,240px)}#vsemente input{position:absolute;left:50%;top:50%;width:min(38vh,240px);height:36px;margin:0;transform:translate(-50%,-50%) rotate(-90deg);accent-color:#c89770;cursor:pointer}#vsemente output{min-width:3ch;text-align:center}#viewer.ocioso #vsemente{opacity:0;pointer-events:none}body[data-expo="1"] #vsemente{display:none!important}
 #vsomdica{position:absolute;left:0;right:0;bottom:calc(16px + env(safe-area-inset-bottom,0px));margin:0;text-align:center;font-size:13px;color:#fff;opacity:.5;pointer-events:none}
 </style>
 <div id="site">
@@ -295,6 +296,7 @@ body[data-modelo="leviathan"] #vmenu{display:block}
 <div class="vbar"><a class="vback" href="#loja">← Loja</a><div class="vtitle"><b id="vt"></b><span id="vs"></span></div></div>
 <div class="vstatus" id="vstatus" role="status" aria-live="polite" hidden></div>
 <button id="vmenu" type="button" aria-label="Abrir as opções" aria-expanded="false">⋯</button>
+<div id="vsemente" hidden><span>Mangue</span><div class="vsr"><input id="vsementeR" type="range" min="0" max="999" step="1" value="0" aria-label="Semente do mangue: muda as árvores"></div><output id="vsementeO" for="vsementeR">0</output></div>
 <p id="vsomdica" hidden>Toque na tela para ligar o som</p>
 <p class="vhint" id="vhint" hidden>Arraste para girar. Dois dedos: pince para aproximar, arraste para mover.</p>
 <p class="vinfo" id="vinfo"></p>
@@ -1155,12 +1157,24 @@ let seq=0,fx=null,trem=null;const trQ=new THREE.Quaternion(),trQ0=new THREE.Quat
 let mangue=null;
 // tremor PS1 no mangue: o mesmo shader e os mesmos valores da figura (liga e desliga com o botão Tremor PS1); só o rosto, que é da figura, não vale aqui
 function ps1Mangue(m){ps1Patch(m);const f=m.onBeforeCompile,ch=m.customProgramCacheKey;m.onBeforeCompile=(sh,r)=>{f(sh,r);sh.uniforms.uFaceR={value:new THREE.Vector3()};sh.uniforms.uMask={value:0}};m.customProgramCacheKey=()=>ch()+"|mangue"}
-function mangueTira(){if(!mangue)return;scene.remove(mangue);mangue.traverse(o=>{if(o.isMesh){o.geometry.dispose();o.material.dispose()}});mangue=null}
+// slider de semente (de baixo para cima): 0 é o GLB que abre a página; outro número gera as árvores de novo, num Worker, nas mesmas posições e com o mesmo corte (nada na frente da figura)
+const semR=$("#vsementeR"),semO=$("#vsementeO"),semBox=$("#vsemente");let semW=null,semId=0,semT=0,semFb=null;
+function semPede(v){const id=++semId,leve=weak||IOS;semO.textContent=v+" …";
+ const fim=d=>{if(d.id!==semId||!mangue)return;semO.textContent=String(v);if(d.erro){console.warn("mangue semente:",d.erro);return}mangueTroca(d.r)};
+ try{if(!semW){semW=new Worker(new URL("modelos/felipe-mangue-worker.js",location.href),{type:"module"});semW.onmessage=e=>fim(e.data);semW.onerror=e=>{e.preventDefault&&e.preventDefault();semW=null;semFb=semFb||import(new URL("modelos/felipe-mangue-gerador.js",location.href).href).then(md=>md.fazGerador(THREE));semFb.then(G=>fim({id,r:G.gerarMangue(leve,v)}))}}semW&&semW.postMessage({id,leve,semente:v})}
+ catch(e){semFb=semFb||import(new URL("modelos/felipe-mangue-gerador.js",location.href).href).then(md=>md.fazGerador(THREE));semFb.then(G=>fim({id,r:G.gerarMangue(leve,v)}))}}
+semR.addEventListener("input",()=>{const v=+semR.value;semO.textContent=String(v);clearTimeout(semT);semT=setTimeout(()=>semPede(v),180)});
+function mangueTroca(r){const M=mangue.userData.mats,velhos=mangue.children.slice();
+ for(const o of velhos){mangue.remove(o);o.traverse(c=>{if(c.isMesh){c.geometry.dispose();if(c.material!==M.frente&&c.material!==M.dupla)c.material.dispose()}})}
+ for(const [k,o] of Object.entries(r)){if(!o)continue;const g=new THREE.BufferGeometry();g.setAttribute("position",new THREE.BufferAttribute(o.pos,3));g.setAttribute("normal",new THREE.BufferAttribute(o.nor,3));g.setAttribute("color",new THREE.BufferAttribute(o.col,3));g.setIndex(new THREE.BufferAttribute(o.idx,1));g.computeBoundingSphere();
+  const me=new THREE.Mesh(g,k==="folhas"?M.dupla:M.frente);me.matrixAutoUpdate=false;mangue.add(me)}
+ mangue.updateMatrixWorld(true);if(rtOn&&RT&&RT.ready)rtLiga();request()}
+function mangueTira(){semBox.hidden=true;semId++;if(!mangue)return;scene.remove(mangue);mangue.traverse(o=>{if(o.isMesh){o.geometry.dispose();o.material.dispose()}});mangue=null}
 async function mangueCarrega(cfg,meu){const M=cfg.mangue;let g;try{g=await loader.loadAsync((weak||IOS)&&M.leve?M.leve:M.glb)}catch(e){console.warn("mangue:",e);return}
  if(meu!==seq||!holder){g.scene.traverse(o=>{if(o.isMesh){o.geometry.dispose();o.material.dispose()}});return}
  const grp=g.scene,k=holder.scale.x,r=holder.children[0];grp.scale.setScalar(k);grp.position.copy(r.position).multiplyScalar(k).add(holder.position);
  grp.traverse(o=>{if(!o.isMesh)return;o.geometry=floatGeo(THREE,o.geometry);const m=materialDe(THREE,cfg.material)||new THREE.MeshStandardMaterial({color:0xc89770,roughness:.5});m.vertexColors=true;m.side=o.material.side;if(M.ps1)ps1Mangue(m);o.material.dispose();o.material=m});
- grp.updateMatrixWorld(true);grp.traverse(o=>{o.matrixAutoUpdate=false});mangue=grp;scene.add(grp);if(rtOn&&RT&&RT.ready)rtLiga();request()}
+ grp.updateMatrixWorld(true);grp.traverse(o=>{o.matrixAutoUpdate=false});const ms={};grp.traverse(o=>{if(o.isMesh){if(o.material.side===THREE.DoubleSide)ms.dupla=ms.dupla||o.material;else ms.frente=ms.frente||o.material}});grp.userData.mats=ms;mangue=grp;scene.add(grp);semR.value="0";semO.textContent="0";semBox.hidden=false;if(rtOn&&RT&&RT.ready)rtLiga();request()}
 async function show(cfg){const meu=++seq;
 PC=null;clear();mont=null;if(vp){vp=null;controls.enabled=true;btnPecas.textContent="Ver peças"}
 const leve=weak&&!!cfg.leve;if(RT)RT.ready=false;
