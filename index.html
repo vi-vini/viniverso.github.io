@@ -1174,7 +1174,7 @@ function raizBrilho(grp,cfg){const pts=[[0.35,0,-2.35],[0.42,0.55,-2.3],[0.62,1.
  const cv=document.createElement("canvas");cv.width=cv.height=64;const c=cv.getContext("2d"),gr=c.createRadialGradient(32,32,0,32,32,32);gr.addColorStop(0,"rgba(255,255,255,1)");gr.addColorStop(.35,"rgba(255,255,255,.35)");gr.addColorStop(1,"rgba(255,255,255,0)");c.fillStyle=gr;c.fillRect(0,0,64,64);
  const tx=new THREE.CanvasTexture(cv),sp=new THREE.Sprite(new THREE.SpriteMaterial({map:tx,color:0xffc48a,transparent:true,opacity:.3,blending:THREE.AdditiveBlending,depthWrite:false}));sp.position.set(.82,1.1,-2.15);sp.scale.setScalar(1.1);
  for(const o of [me,hit,sp]){o.userData.fixo=true;o.matrixAutoUpdate=false;o.updateMatrix();grp.add(o)}grp.userData.brilho={m,sp,hit,flash:0}}
-function mangueTick(dt,t){if(!mangue)return false;let mais=false;const B=mangue.userData.brilho;
+function mangueTick(dt,t){if(!mangue)return false;let mais=false;const L=mangue.userData.lama;if(L&&L.sujo){L.sujo=false;L.geo.attributes.position.needsUpdate=true;L.geo.attributes.color.needsUpdate=true;L.geo.computeVertexNormals();L.geo.computeBoundingSphere()}const B=mangue.userData.brilho;
  if(B){B.flash=Math.max(0,B.flash-dt*.9);const p=calm?.5:.5+.5*Math.sin(t/1000*2.2);B.m.emissiveIntensity=.22+.28*p+1.1*B.flash;B.sp.material.opacity=.16+.2*p+.5*B.flash;if(B.flash>0)mais=true;
   clearTimeout(brT);if(!calm)brT=setTimeout(request,70)}
  if(mcAnim){mcAnim.t+=dt;const x=Math.min(1,mcAnim.t/mcAnim.dur),e=1-Math.pow(1-x,2);MC.uCresce.value=-.7+3.1*e;if(x>=1){mcAnim=null;MC.uCresce.value=99;cresceDefine(false)}mais=true}
@@ -1187,6 +1187,36 @@ function mangueTick(dt,t){if(!mangue)return false;let mais=false;const B=mangue.
   const h=rc.intersectObjects([holder,B.hit],true)[0];if(!h||h.object!==B.hit)return;
   B.flash=1;const v=1+Math.floor(Math.random()*999);semR.value=String(v);semO.textContent=String(v);semPede(v,true);request()})}
 
+// lama (cfg.mangue): malha radial do gerador, tesselada mais fina perto da figura, com relevo de verdade; some no fundo da página com a distância
+function fadePatch(m,hex){const f=m.onBeforeCompile,ch=m.customProgramCacheKey,u={value:new THREE.Vector3(((hex>>16)&255)/255,((hex>>8)&255)/255,(hex&255)/255)};
+ m.onBeforeCompile=(sh,r)=>{if(f)f.call(m,sh,r);sh.uniforms.uFundo=u;
+  sh.vertexShader=sh.vertexShader.replace("#include <common>","#include <common>\nattribute float aFade;\nvarying float vFade;").replace("#include <begin_vertex>","#include <begin_vertex>\nvFade=aFade;");
+  sh.fragmentShader=sh.fragmentShader.replace("#include <common>","#include <common>\nvarying float vFade;\nuniform vec3 uFundo;").replace("#include <dithering_fragment>","#include <dithering_fragment>\ngl_FragColor.rgb=mix(uFundo,gl_FragColor.rgb,vFade);")};
+ m.customProgramCacheKey=()=>ch.call(m)+"|fade"}
+function lamaNormal(){const S=128,h=new Float32Array(S*S),R=(a=>()=>(a=(a*16807)%2147483647)/2147483647)(97);
+ for(let k=0;k<260;k++){const cx=R()*S,cy=R()*S,rr=2+R()*9,a=(R()-.45)*(rr>7?.6:1);for(let y=-12;y<=12;y++)for(let x=-12;x<=12;x++){const d2=(x*x+y*y)/(rr*rr);if(d2>1)continue;const i=((Math.floor(cy)+y+S)%S)*S+(Math.floor(cx)+x+S)%S;h[i]+=a*(1-d2)*(1-d2)}}
+ const cv=document.createElement("canvas");cv.width=cv.height=S;const c=cv.getContext("2d"),im=c.createImageData(S,S);
+ for(let y=0;y<S;y++)for(let x=0;x<S;x++){const dx=h[y*S+(x+1)%S]-h[y*S+(x-1+S)%S],dy=h[((y+1)%S)*S+x]-h[((y-1+S)%S)*S+x],l=Math.hypot(dx*2,dy*2,1),o=(y*S+x)*4;im.data[o]=(-dx*2/l*.5+.5)*255;im.data[o+1]=(-dy*2/l*.5+.5)*255;im.data[o+2]=(1/l*.5+.5)*255;im.data[o+3]=255}
+ c.putImageData(im,0,0);const t=new THREE.CanvasTexture(cv);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.colorSpace=THREE.NoColorSpace;t.anisotropy=4;return t}
+function lamaMaterial(cfg){const m=materialDe(THREE,cfg.material)||new THREE.MeshStandardMaterial({color:0xc89770});m.vertexColors=true;m.roughness=.42;m.normalMap=lamaNormal();m.normalScale=new THREE.Vector2(.7,.7);if(cfg.mangue.ps1)ps1Mangue(m);fadePatch(m,cfg.fundo??0x0e0202);return m}
+// trilhas: um toque ou arraste que começa na lama afunda a lama sob o dedo (com borda levantada); fora dela a câmera gira como sempre
+const TR={rad:.14,fundo:.04};let trilha=null;
+function lamaMarca(L,px,pz){const {N,M,RM,PW}=L.grade,pos=L.geo.attributes.position.array,col=L.geo.attributes.color.array,R=TR.rad*1.7,r=Math.hypot(px,pz);if(r<.62||r>RM-.5)return;
+ const ring=v=>N*Math.pow(Math.max(0,v)/RM,1/PW),i0=Math.max(1,Math.floor(ring(r-R))),i1=Math.min(N,Math.ceil(ring(r+R))+1),a=Math.atan2(pz,px),da=Math.ceil(R/Math.max(r-R,.05)/(Math.PI*2/M))+1,j0=Math.round((a<0?a+Math.PI*2:a)/(Math.PI*2)*M);
+ for(let i=i0;i<=i1;i++)for(let jj=j0-da;jj<=j0+da;jj++){const j=((jj%M)+M)%M;for(const jv of j===0?[0,M]:[j]){const v=i*(M+1)+jv,x=pos[v*3],z=pos[v*3+2];if(Math.hypot(x,z)<.62)continue;const d=Math.hypot(x-px,z-pz);if(d>R)continue;
+  if(d<TR.rad){const c=TR.fundo*(1-(d/TR.rad)**2);if(c>L.cav[v])L.cav[v]=c}else{const b=.3*TR.fundo*Math.sin(Math.PI*(d-TR.rad)/(R-TR.rad));if(b>L.borda[v])L.borda[v]=b}
+  const cv=L.cav[v];pos[v*3+1]=L.y0[v]-cv+(cv>1e-4?0:L.borda[v]);const k=1-Math.min(.35,cv*9);col[v*3]=L.c0[v*3]*k;col[v*3+1]=L.c0[v*3+1]*k;col[v*3+2]=L.c0[v*3+2]*k}}
+ L.sujo=true}
+function lamaPonto(e){const L=mangue&&mangue.userData.lama;if(!L)return null;const r=canvas.getBoundingClientRect(),nd=new THREE.Vector2((e.clientX-r.left)/r.width*2-1,-(e.clientY-r.top)/r.height*2+1),rc=new THREE.Raycaster();rc.setFromCamera(nd,camera);
+ const inv=mangue.matrixWorld.clone().invert(),o=rc.ray.origin.clone().applyMatrix4(inv),d=rc.ray.direction.clone().transformDirection(inv);if(d.y>-1e-4)return null;const t=-o.y/d.y,p=o.addScaledVector(d,t);
+ return{p,rc,dist:p.clone().applyMatrix4(mangue.matrixWorld).distanceTo(rc.ray.origin)}}
+host.addEventListener("pointerdown",e=>{if(trilha){trilha=null;return}if(e.button!==0||!e.isPrimary||e.target!==canvas||PC&&PC.cam)return;const h=lamaPonto(e);if(!h)return;const L=mangue.userData.lama,rr=Math.hypot(h.p.x,h.p.z);if(rr<.62||rr>L.grade.RM-.5)return;
+ const f=holder&&h.rc.intersectObject(holder,true)[0];if(f&&f.distance<h.dist)return;const B=mangue.userData.brilho,hb=B&&h.rc.intersectObject(B.hit,false)[0];if(hb&&hb.distance<h.dist+.02)return;   // a raiz que brilha tem prioridade sobre a lama
+ e.stopPropagation();e.preventDefault();trilha={id:e.pointerId,x:h.p.x,z:h.p.z};lamaMarca(L,h.p.x,h.p.z);request()},true);
+host.addEventListener("pointermove",e=>{if(!trilha||e.pointerId!==trilha.id)return;e.stopPropagation();e.preventDefault();const h=lamaPonto(e);if(!h)return;const L=mangue.userData.lama,dx=h.p.x-trilha.x,dz=h.p.z-trilha.z,n=Math.max(1,Math.ceil(Math.hypot(dx,dz)/(TR.rad*.4)));
+ if(n>200){trilha.x=h.p.x;trilha.z=h.p.z;return}for(let k=1;k<=n;k++)lamaMarca(L,trilha.x+dx*k/n,trilha.z+dz*k/n);trilha.x=h.p.x;trilha.z=h.p.z;request()},true);
+for(const t of ["pointerup","pointercancel"])host.addEventListener(t,e=>{if(trilha&&e.pointerId===trilha.id){e.stopPropagation();trilha=null}},true);
+
 // slider de semente (de baixo para cima): 0 é o GLB que abre a página; outro número gera as árvores de novo, num Worker, nas mesmas posições e com o mesmo corte (nada na frente da figura)
 const semR=$("#vsementeR"),semO=$("#vsementeO"),semBox=$("#vsemente");let semW=null,semId=0,semT=0,semFb=null;
 function semPede(v,cresce){const id=++semId,leve=weak||IOS;semO.textContent=v+" …";
@@ -1195,16 +1225,18 @@ function semPede(v,cresce){const id=++semId,leve=weak||IOS;semO.textContent=v+" 
  catch(e){semFb=semFb||import(new URL("modelos/felipe-mangue-gerador.js",location.href).href).then(md=>md.fazGerador(THREE));semFb.then(G=>fim({id,r:G.gerarMangue(leve,v)}))}}
 semR.addEventListener("input",()=>{const v=+semR.value;semO.textContent=String(v);clearTimeout(semT);semT=setTimeout(()=>semPede(v),180)});
 function mangueTroca(r){const M=mangue.userData.mats,velhos=mangue.children.filter(o=>!o.userData.fixo);
- for(const o of velhos){mangue.remove(o);o.traverse(c=>{if(c.isMesh){c.geometry.dispose();if(c.material!==M.frente&&c.material!==M.dupla)c.material.dispose()}})}
+ for(const o of velhos){mangue.remove(o);o.traverse(c=>{if(c.isMesh){c.geometry.dispose();if(c.material!==M.frente&&c.material!==M.dupla&&c.material!==M.chao)c.material.dispose()}})}
  for(const [k,o] of Object.entries(r)){if(!o)continue;const g=new THREE.BufferGeometry();g.setAttribute("position",new THREE.BufferAttribute(o.pos,3));g.setAttribute("normal",new THREE.BufferAttribute(o.nor,3));g.setAttribute("color",new THREE.BufferAttribute(o.col,3));if(o.t)g.setAttribute("aT",new THREE.BufferAttribute(o.t,1));g.setIndex(new THREE.BufferAttribute(o.idx,1));g.computeBoundingSphere();
+  if(k==="chao"){g.setAttribute("uv",new THREE.BufferAttribute(o.uv,2));g.setAttribute("aFade",new THREE.BufferAttribute(o.fade,1));const me=new THREE.Mesh(g,M.chao);me.matrixAutoUpdate=false;mangue.add(me);
+   const n=o.pos.length/3,y0=new Float32Array(n);for(let i=0;i<n;i++)y0[i]=o.pos[i*3+1];mangue.userData.lama={geo:g,grade:o.grade,y0,c0:o.col.slice(),cav:new Float32Array(n),borda:new Float32Array(n),sujo:false};continue}
   const me=new THREE.Mesh(g,k==="folhas"?M.dupla:M.frente);me.matrixAutoUpdate=false;mangue.add(me)}
  mangue.updateMatrixWorld(true);if(rtOn&&RT&&RT.ready)rtLiga();request()}
-function mangueTira(){semBox.hidden=true;semId++;mcAnim=null;MC.uCresce.value=99;clearTimeout(brT);if(!mangue)return;scene.remove(mangue);mangue.traverse(o=>{if(o.isMesh){o.geometry.dispose();o.material.dispose()}else if(o.isSprite){o.material.map.dispose();o.material.dispose()}});mangue=null}
+function mangueTira(){semBox.hidden=true;semId++;mcAnim=null;MC.uCresce.value=99;clearTimeout(brT);if(!mangue)return;scene.remove(mangue);mangue.traverse(o=>{if(o.isMesh){o.geometry.dispose();o.material.dispose()}else if(o.isSprite){o.material.map.dispose();o.material.dispose()}});const mc=mangue.userData.mats&&mangue.userData.mats.chao;if(mc){if(mc.normalMap)mc.normalMap.dispose();mc.dispose()}trilha=null;mangue=null}
 async function mangueCarrega(cfg,meu){const M=cfg.mangue;let g;try{g=await loader.loadAsync((weak||IOS)&&M.leve?M.leve:M.glb)}catch(e){console.warn("mangue:",e);return}
  if(meu!==seq||!holder){g.scene.traverse(o=>{if(o.isMesh){o.geometry.dispose();o.material.dispose()}});return}
  const grp=g.scene,k=holder.scale.x,r=holder.children[0];grp.scale.setScalar(k);grp.position.copy(r.position).multiplyScalar(k).add(holder.position);
  grp.traverse(o=>{if(!o.isMesh)return;o.geometry=floatGeo(THREE,o.geometry);const m=materialDe(THREE,cfg.material)||new THREE.MeshStandardMaterial({color:0xc89770,roughness:.5});m.vertexColors=true;m.side=o.material.side;if(M.ps1)ps1Mangue(m);cresceMangue(m);o.material.dispose();o.material=m});
- grp.updateMatrixWorld(true);grp.traverse(o=>{o.matrixAutoUpdate=false});const ms={};grp.traverse(o=>{if(o.isMesh){if(o.material.side===THREE.DoubleSide)ms.dupla=ms.dupla||o.material;else ms.frente=ms.frente||o.material}});grp.userData.mats=ms;raizBrilho(grp,cfg);mangue=grp;scene.add(grp);semR.value="0";semO.textContent="0";semBox.hidden=false;if(rtOn&&RT&&RT.ready)rtLiga();request()}
+ grp.updateMatrixWorld(true);grp.traverse(o=>{o.matrixAutoUpdate=false});const ms={};grp.traverse(o=>{if(o.isMesh){if(o.material.side===THREE.DoubleSide)ms.dupla=ms.dupla||o.material;else ms.frente=ms.frente||o.material}});ms.chao=lamaMaterial(cfg);grp.userData.mats=ms;raizBrilho(grp,cfg);mangue=grp;scene.add(grp);semR.value="0";semO.textContent="0";semBox.hidden=false;semPede(0);if(rtOn&&RT&&RT.ready)rtLiga();request()}
 async function show(cfg){const meu=++seq;
 PC=null;clear();mont=null;if(vp){vp=null;controls.enabled=true;btnPecas.textContent="Ver peças"}
 const leve=weak&&!!cfg.leve;if(RT)RT.ready=false;

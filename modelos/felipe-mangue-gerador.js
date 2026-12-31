@@ -1711,7 +1711,28 @@ function corteChao(geo){const p=geo.attributes.position,ix=geo.index.array,keep=
  for(let i=0;i<p.count;i++)if(p.getY(i)<0)p.setY(i,0);geo.setIndex(keep)}
 corteChao(g);
 
+// lama: malha radial em volta da figura, mais densa perto dela (tesselação por distância), com relevo de verdade:
+// ondulações da maré, poças rasas, montinhos onde as raízes entram na lama e sombra de contato embaixo delas.
+// A base da escultura fica plana em y=0. A cor some no fundo da página com a distância (aFade), sem linha de horizonte.
+function lama(){const N=LEVE?90:130,M=LEVE?150:240,RM=13,PW=1.9;
+ const raiz=[],CL=.5,hr=new Map(),hk2=(x,z)=>Math.floor(x/CL)+','+Math.floor(z/CL);
+ for(const t of vivos)for(let i=0;i<t.pts.length;i++){const p=t.pts[i];if(p.y<.6){const e=[p.x,p.z,p.y,t.rad[i]];const k=hk2(p.x,p.z);let l=hr.get(k);if(!l)hr.set(k,l=[]);l.push(e)}}
+ for(const [x,z] of [[0.35,-2.35],[1.3,-1.95]]){const k=hk2(x,z);let l=hr.get(k);if(!l)hr.set(k,l=[]);l.push([x,z,0,.045])}
+ const RR=rng32(911),ond=[];for(let i=0;i<6;i++)ond.push([RR()*6.283,0.35+RR()*2.2*(i+1),RR()*6.283,0.012/(1+i*.6)]);
+ const n=(N+1)*(M+1),pos=new Float32Array(n*3),col=new Float32Array(n*3),uv=new Float32Array(n*2),fade=new Float32Array(n),idx=new Uint32Array(N*M*6);
+ for(let i=0;i<=N;i++){const r=RM*Math.pow(i/N,PW);for(let j=0;j<=M;j++){const a=j/M*Math.PI*2,x=Math.cos(a)*r,z=Math.sin(a)*r,v=i*(M+1)+j;
+  let h=0;for(const [ang,f,ph,A] of ond)h+=A*Math.sin((x*Math.cos(ang)+z*Math.sin(ang))*f*6.283/2+ph);
+  const poca=Math.sin(x*.9+1.3)*Math.sin(z*.8-.4)+.5*Math.sin((x-z)*1.7);if(poca>.9)h-=.018*Math.min(1,(poca-.9)*4);
+  let ao=0,mo=0;const ix=Math.floor(x/CL),iz=Math.floor(z/CL);for(let da=-1;da<=1;da++)for(let db=-1;db<=1;db++){const l=hr.get((ix+da)+','+(iz+db));if(!l)continue;for(const [px,pz,py,pr] of l){const d2=(px-x)**2+(pz-z)**2;
+   if(py<.08)mo=Math.max(mo,(pr*.9+.02)*Math.exp(-d2/((pr*4+.05)**2)));ao=Math.max(ao,Math.exp(-d2/((pr*3+.12)**2))*(1-py/.6))}}
+  const plano=Math.min(1,Math.max(0,(r-.62)/.35));h=(h+mo)*plano;
+  pos[v*3]=x;pos[v*3+1]=h;pos[v*3+2]=z;uv[v*2]=x/.7;uv[v*2+1]=z/.7;
+  let k=.5*(1-.42*ao)*(poca>.9?.82:1)*(1+h*4);col[v*3]=col[v*3+1]=col[v*3+2]=k;
+  const fr=Math.min(1,Math.max(0,(r-4.5)/(RM-4.5)));fade[v]=1-fr*fr*(3-2*fr)}}
+ let q=0;for(let i=0;i<N;i++)for(let j=0;j<M;j++){const a=i*(M+1)+j,b=a+1,c=a+M+1,d=c+1;idx[q++]=a;idx[q++]=c;idx[q++]=b;idx[q++]=b;idx[q++]=c;idx[q++]=d}
+ const gg=new THREE.BufferGeometry();gg.setAttribute('position',new THREE.BufferAttribute(pos,3));gg.setIndex(new THREE.BufferAttribute(idx,1));gg.computeVertexNormals();
+ return {pos,nor:new Float32Array(gg.attributes.normal.array),col,uv,fade,idx,grade:{N,M,RM,PW}}}
 const sai=geo=>({pos:new Float32Array(geo.attributes.position.array),nor:new Float32Array((geo.attributes.normal||(geo.computeVertexNormals(),geo.attributes.normal)).array),col:new Float32Array(geo.attributes.color.array),t:new Float32Array(geo.attributes.aT.array),idx:new Uint32Array(geo.index.array)});
-return {galhos:sai(g),folhas:sai(lg),propagulos:pg?sai(pg):null}}
+return {galhos:sai(g),folhas:sai(lg),propagulos:pg?sai(pg):null,chao:lama()}}
 return {gerarMangue};
 }
