@@ -1217,12 +1217,18 @@ host.addEventListener("pointermove",e=>{if(!trilha||e.pointerId!==trilha.id)retu
  if(n>200){trilha.x=h.p.x;trilha.z=h.p.z;return}for(let k=1;k<=n;k++)lamaMarca(L,trilha.x+dx*k/n,trilha.z+dz*k/n);trilha.x=h.p.x;trilha.z=h.p.z;request()},true);
 for(const t of ["pointerup","pointercancel"])host.addEventListener(t,e=>{if(trilha&&e.pointerId===trilha.id){e.stopPropagation();trilha=null}},true);
 
-// slider de semente (de baixo para cima): 0 é o GLB que abre a página; outro número gera as árvores de novo, num Worker, nas mesmas posições e com o mesmo corte (nada na frente da figura)
+// slider de semente (de baixo para cima) — os arquivos do gerador levam -v2 no nome: um nome novo a cada mudança, porque o iPhone guarda o Worker antigo em cache: 0 é o GLB que abre a página; outro número gera as árvores de novo, num Worker, nas mesmas posições e com o mesmo corte (nada na frente da figura)
 const semR=$("#vsementeR"),semO=$("#vsementeO"),semBox=$("#vsemente");let semW=null,semId=0,semT=0,semFb=null;
-function semPede(v,cresce){const id=++semId,leve=weak||IOS;semO.textContent=v+" …";
- const fim=d=>{if(d.id!==semId||!mangue)return;semO.textContent=String(v);if(d.erro){console.warn("mangue semente:",d.erro);return}mangueTroca(d.r);if(cresce)cresceInicia()};
- try{if(!semW){semW=new Worker(new URL("modelos/felipe-mangue-worker.js",location.href),{type:"module"});semW.onmessage=e=>fim(e.data);semW.onerror=e=>{e.preventDefault&&e.preventDefault();semW=null;semFb=semFb||import(new URL("modelos/felipe-mangue-gerador.js",location.href).href).then(md=>md.fazGerador(THREE));semFb.then(G=>fim({id,r:G.gerarMangue(leve,v)}))}}semW&&semW.postMessage({id,leve,semente:v})}
- catch(e){semFb=semFb||import(new URL("modelos/felipe-mangue-gerador.js",location.href).href).then(md=>md.fazGerador(THREE));semFb.then(G=>fim({id,r:G.gerarMangue(leve,v)}))}}
+function semPede(v,cresce){const id=++semId,leve=weak||IOS;semO.textContent=v+" …";semPend.set(id,{v,cresce});
+ const local=()=>{semFb=semFb||import(new URL("modelos/felipe-mangue-gerador-v2.js",location.href).href).then(md=>md.fazGerador(THREE));semFb.then(G=>{let r=null,erro=null;try{r=G.gerarMangue(leve,v)}catch(e){erro=String(e)}semFim({id,r,erro})}).catch(e=>semFim({id,erro:String(e)}))};
+ if(semSo){local();return}
+ try{if(!semW){semW=new Worker(new URL("modelos/felipe-mangue-worker-v2.js",location.href),{type:"module"});semW.onmessage=e=>{semOk=true;semFim(e.data)};semW.onerror=e=>{if(e.preventDefault)e.preventDefault();semVaiLocal()}}
+  semW.postMessage({id,leve,semente:v});if(!semOk)setTimeout(()=>{if(!semOk&&semPend.has(id))semVaiLocal()},3500)}   // Worker que não responde (iPhone em quadro protegido): gera aqui mesmo
+ catch(e){semVaiLocal()}}
+// pedidos em aberto por número: cada resposta usa o seu próprio valor e o seu próprio "crescer"
+const semPend=new Map();let semOk=false,semSo=false;
+function semVaiLocal(){if(semSo)return;semSo=true;try{if(semW)semW.terminate()}catch(e){}semW=null;const ult=[...semPend.keys()].pop();semPend.forEach((p,id)=>{if(id!==ult)semPend.delete(id)});if(ult){const p=semPend.get(ult);semPend.delete(ult);semId--;semPede(p.v,p.cresce)}}
+function semFim(d){const p=semPend.get(d.id);semPend.delete(d.id);if(!p||d.id!==semId||!mangue)return;semO.textContent=String(p.v);if(d.erro||!d.r){console.warn("mangue semente:",d.erro);semO.textContent=p.v+" ✕";return}mangueTroca(d.r);if(p.cresce)cresceInicia()}
 semR.addEventListener("input",()=>{const v=+semR.value;semO.textContent=String(v);clearTimeout(semT);semT=setTimeout(()=>semPede(v),180)});
 function mangueTroca(r){const M=mangue.userData.mats,velhos=mangue.children.filter(o=>!o.userData.fixo);
  for(const o of velhos){mangue.remove(o);o.traverse(c=>{if(c.isMesh){c.geometry.dispose();if(c.material!==M.frente&&c.material!==M.dupla&&c.material!==M.chao)c.material.dispose()}})}
