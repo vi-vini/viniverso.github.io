@@ -12,7 +12,7 @@ const CFG={
  camera:{az:0,el:3,encher:[.05,.05],lados:.05},   // de frente; folga de 5% em cima, 5% embaixo e 5% de cada lado
  ps1:{hz:12,trem:.3,grade:1.5,rosto:{c:[-.045,1.45,.0],r:[.075,.1,.09]}},   // tremor PS1, só com ?tremor no endereço; o rosto (elipsoide no espaço do GLB) fica de fora
  fundo:0x0e0202,
- cajueiro:{sementes:[11,23,37,53,71,89,101,137],inicial:11,glb:s=>`modelos/cajueiro-s${s}.glb`,leve:s=>`modelos/cajueiro-leve-s${s}.glb`,casca:"modelos/cajueiro-casca-relevo.jpg",folha:"modelos/cajueiro-folha-relevo.png",cascaM:0.8,cascaForca:1.1,folhaForca:0.9}};   // cajueiro já posicionado: tronco ~1,5 m atrás e 1,6 m à direita do próprio Pedro (esquerda da tela), cortado no chão (y=0)
+ cajueiro:{sementes:[0,2,3,4,6,7,8,9,12],inicial:0,glb:s=>`modelos/cajueiro-v${s}.glb`,leve:s=>`modelos/cajueiro-leve-v${s}.glb`,cajus:s=>`modelos/cajus-v${s}.json`,casca:"modelos/cajueiro-casca-relevo.jpg",folha:"modelos/cajueiro-folha-relevo.png",cascaM:0.8,cascaForca:1.1,folhaForca:0.9}};   // cajueiro já posicionado: tronco ~1,5 m atrás e 1,6 m à direita do próprio Pedro (esquerda da tela), cortado no chão (y=0)
 
 const $=s=>document.querySelector(s),canvas=$("#stage"),host=$("#viewer");
 const IOS=/iP(hone|ad|od)/.test(navigator.userAgent)||(navigator.platform==="MacIntel"&&navigator.maxTouchPoints>1);
@@ -148,8 +148,20 @@ async function init(){
   const p=malha.geometry.attributes.position;pts=[];for(let i=0;i<p.count;i++)pts.push(new THREE.Vector3().fromBufferAttribute(p,i).applyMatrix4(malha.matrixWorld));
   new THREE.Box3().setFromPoints(pts).getSize(dims);scene.add(root);await renderer.compileAsync(scene,camera);size();status("");
   cajueiro()}
+ // relevo da casca: normal map projetado pela posição no mundo, de três lados (sem costura, contínuo nas emendas dos galhos)
+ function cascaTriplanar(m,tx){const U={uCasca:{value:tx},uEsc:{value:CFG.cajueiro.cascaM},uForca:{value:CFG.cajueiro.cascaForca}};
+  m.onBeforeCompile=sh=>{Object.assign(sh.uniforms,U);
+   sh.vertexShader=sh.vertexShader.replace("#include <common>","#include <common>\nvarying vec3 vTriPos;varying vec3 vTriN;")
+    .replace("#include <project_vertex>","#include <project_vertex>\nvTriPos=(modelMatrix*vec4(transformed,1.0)).xyz;vTriN=normalize(mat3(modelMatrix)*objectNormal);");
+   sh.fragmentShader=sh.fragmentShader.replace("#include <common>","#include <common>\nuniform sampler2D uCasca;uniform float uEsc,uForca;varying vec3 vTriPos;varying vec3 vTriN;")
+    .replace("#include <normal_fragment_maps>",`{vec3 n=normalize(vTriN);vec3 b=pow(abs(n),vec3(4.0));b/=(b.x+b.y+b.z);vec3 p=vTriPos/uEsc;
+ vec3 tx=texture2D(uCasca,p.zy).xyz*2.0-1.0,ty=texture2D(uCasca,p.xz).xyz*2.0-1.0,tz=texture2D(uCasca,p.xy).xyz*2.0-1.0;
+ tx.xy*=uForca;ty.xy*=uForca;tz.xy*=uForca;
+ vec3 nx=vec3(tx.xy+n.zy,abs(tx.z)*n.x),ny=vec3(ty.xy+n.xz,abs(ty.z)*n.y),nz=vec3(tz.xy+n.xy,abs(tz.z)*n.z);
+ vec3 nw=normalize(nx.zyx*b.x+ny.xzy*b.y+nz.xyz*b.z);normal=normalize((viewMatrix*vec4(nw,0.0)).xyz);}`)};
+  m.customProgramCacheKey=()=>"cajueiro-casca-1"}
  // o cajueiro carrega depois da escultura; se falhar, a escultura continua como está.
- // Cada semente é um cajueiro gerado e posicionado antes (tronco à direita do Pedro, nada na frente do corpo); o controle vertical troca entre elas.
+ // Cada posição do controle é uma variação leve do mesmo cajueiro (a 0 é a árvore aprovada): muda um pouco a dobra dos galhos, a altura e os galhos que abraçam a figura.
  let texC=null,chao=null,arvore=null,pedido=0;const cache=new Map();
  async function cajueiro(){try{const C=CFG.cajueiro,tl=new THREE.TextureLoader();
   const [tc,tf]=await Promise.all([tl.loadAsync(C.casca),tl.loadAsync(C.folha)]);chao=[new THREE.Plane(new THREE.Vector3(0,1,0),0)];
@@ -162,20 +174,48 @@ async function init(){
      else cascaTriplanar(m,texC.tc);   // tronco, galhos e raízes
      o.material=m});cache.set(s,g)}
    if(n!==pedido)return;   // outra semente foi pedida enquanto esta carregava
-   if(arvore)scene.remove(arvore);arvore=g;scene.add(g);await renderer.compileAsync(scene,camera);request()}catch(e){console.error("cajueiro "+s+":",e)}
+   if(arvore)scene.remove(arvore);arvore=g;scene.add(g);await renderer.compileAsync(scene,camera);request();
+   fetch(C.cajus(s)).then(r=>r.json()).then(l=>{if(n===pedido)poeCajus(l)}).catch(e=>console.error("cajus:",e))}catch(e){console.error("cajueiro "+s+":",e)}
   finally{if(n===pedido){const w=document.getElementById("semente");if(w)w.classList.remove("carregando")}}}
+ // cajus: pendurados nos galhos, com um brilho leve para serem achados; um toque faz o caju cair com gravidade,
+ // quicar e amassar um pouco no chão, como um corpo mole; um toque no caju caído o faz pular de novo.
+ const CJ=[];let geoCaju=null,geoCast=null,matCaju=null,raio=null,cajuAnim=false,ultT=0;
+ function feitio(){if(geoCaju)return;
+  const pr=[[0,0],[.14,-.005],[.25,-.04],[.3,-.13],[.31,-.32],[.295,-.55],[.26,-.75],[.2,-.9],[.12,-.98],[0,-1]].map(([x,y])=>new THREE.Vector2(x,y));
+  geoCaju=new THREE.LatheGeometry(pr,16);geoCaju.scale(.1,.1,.1);
+  geoCast=new THREE.SphereGeometry(.5,14,8);{const p=geoCast.attributes.position;for(let i=0;i<p.count;i++){const x=p.getX(i)*2,y=p.getY(i)*1.05,z=p.getZ(i)*.85,yy=y+.42*x*x-.62-.18*Math.max(0,y)*(1-x*x);p.setXYZ(i,x*.5,yy*.5,z*.5)}geoCast.computeVertexNormals();geoCast.scale(.065,.065,.065);geoCast.translate(0,-.1,0)}
+  matCaju=plaBege(THREE);matCaju.emissive=new THREE.Color(0xffb070);matCaju.emissiveIntensity=.28;   // o brilho que chama o toque
+  raio=new THREE.Raycaster()}
+ function poeCajus(lista){feitio();for(const c of CJ)scene.remove(c.g);CJ.length=0;
+  for(const [x,y,z] of lista){const g=new THREE.Group(),m=new THREE.Mesh(geoCaju,matCaju),n=new THREE.Mesh(geoCast,matCaju),alvo=new THREE.Mesh(new THREE.SphereGeometry(.16,8,6),new THREE.MeshBasicMaterial({visible:false}));
+   alvo.position.y=-.05;g.add(m,n,alvo);g.position.set(x,y,z);g.rotation.y=Math.random()*6.28;scene.add(g);CJ.push({g,alvo,y0:y,x0:x,z0:z,v:0,est:"galho",am:0,va:0,t:0})}
+  request()}
+ function tocaCaju(e){if(!CJ.length)return false;const r=canvas.getBoundingClientRect(),q=new THREE.Vector2((e.clientX-r.left)/r.width*2-1,-((e.clientY-r.top)/r.height)*2+1);
+  raio.setFromCamera(q,camera);const hit=raio.intersectObjects(CJ.map(c=>c.alvo),false)[0];if(!hit)return false;const c=CJ.find(c=>c.alvo===hit.object);
+  if(c.est==="galho"){c.est="caindo";c.v=0}else{c.est="caindo";c.v=2.2+Math.random()*.6}   // caído: pula de novo
+  if(!cajuAnim){cajuAnim=true;ultT=performance.now();requestAnimationFrame(passoCajus)}return true}
+ function passoCajus(t){const dt=Math.min(.04,(t-ultT)/1000);ultT=t;let vivo=false;const chaoY=.05;
+  for(const c of CJ){const g=c.g;
+   if(c.est==="caindo"){c.v-=9.8*dt;g.position.y+=c.v*dt;g.rotation.z+=dt*2;vivo=true;
+    if(g.position.y<=chaoY){g.position.y=chaoY;const imp=Math.min(1,-c.v/6);c.am=Math.max(c.am,.45*imp);c.va=0;   // amassa conforme a força da queda
+     if(-c.v>1.2){c.v=-c.v*.32}else{c.v=0;c.est="chao";g.rotation.z=Math.PI/2*.9}}}
+   if(c.am>.002||Math.abs(c.va)>.002){const k=180,amort=9;c.va+=(-k*c.am-amort*c.va)*dt;c.am+=c.va*dt;vivo=true}else c.am=0;   // mola amortecida: o corpo mole volta à forma
+   const s=1-c.am;g.scale.set(1/Math.sqrt(Math.max(.3,s)),s,1/Math.sqrt(Math.max(.3,s)))}
+  renderer.render(scene,camera);if(vivo)requestAnimationFrame(passoCajus);else{cajuAnim=false;request()}}
+ {let x0=0,y0=0,t0=0;canvas.addEventListener("pointerdown",e=>{x0=e.clientX;y0=e.clientY;t0=performance.now()});
+  canvas.addEventListener("pointerup",e=>{if(Math.hypot(e.clientX-x0,e.clientY-y0)<10&&performance.now()-t0<400)tocaCaju(e)})}
  // controle vertical, de baixo para cima, na lateral direita: cada posição é uma semente.
  // Feito à mão (trilho e bolinha com eventos de ponteiro) porque o controle nativo girado não responde bem ao toque no iPhone.
  function controleSemente(){const C=CFG.cajueiro,w=document.getElementById("semente");if(!w)return;const tr=w.querySelector(".trilho"),bo=w.querySelector(".bolinha"),num=document.getElementById("semente-n"),N=C.sementes.length;
   let i=C.sementes.indexOf(C.inicial),t=0,arr=null;
-  const mostra=()=>{bo.style.bottom=`calc(10px + ${i/(N-1)} * (100% - 20px))`;num.textContent=C.sementes[i];tr.setAttribute("aria-valuenow",C.sementes[i]);tr.setAttribute("aria-valuetext","semente "+C.sementes[i])};
+  const mostra=()=>{bo.style.bottom=`calc(10px + ${i/(N-1)} * (100% - 20px))`;num.textContent=i;tr.setAttribute("aria-valuenow",i);tr.setAttribute("aria-valuetext","semente "+i)};
   const muda=k=>{k=Math.max(0,Math.min(N-1,k));if(k===i)return;i=k;mostra();clearTimeout(t);t=setTimeout(()=>semente(C.sementes[i]),150)};
   const deY=e=>{const r=tr.getBoundingClientRect();return Math.round((1-(e.clientY-r.top)/r.height)*(N-1))};   // de baixo (primeira) para cima (última)
   tr.addEventListener("pointerdown",e=>{arr=e.pointerId;tr.setPointerCapture(e.pointerId);muda(deY(e));e.preventDefault()});
   tr.addEventListener("pointermove",e=>{if(e.pointerId===arr)muda(deY(e))});
   const solta=e=>{if(e.pointerId===arr)arr=null};tr.addEventListener("pointerup",solta);tr.addEventListener("pointercancel",solta);
   tr.addEventListener("keydown",e=>{const k={ArrowUp:1,ArrowRight:1,ArrowDown:-1,ArrowLeft:-1}[e.key];if(k){muda(i+k);e.preventDefault()}else if(e.key==="Home"){muda(0);e.preventDefault()}else if(e.key==="End"){muda(N-1);e.preventDefault()}});
-  tr.setAttribute("aria-valuemin",C.sementes[0]);tr.setAttribute("aria-valuemax",C.sementes[N-1]);mostra();w.hidden=false}
+  tr.setAttribute("aria-valuemin",0);tr.setAttribute("aria-valuemax",N-1);mostra();w.hidden=false}
  if(/[?&]teste/.test(location.search))window.__pedro={camera,controls,THREE,renderer,scene,PS,leve,get pts(){return pts},get mexeu(){return mexeu},request,recentra};   // testes locais
  return{mostra}}
 
