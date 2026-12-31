@@ -394,6 +394,8 @@ export function posicionar(THREE, root, arv) {
 }
 
 export default function criar({ THREE, scene, root, camera, renderer, leve, imersivo }) {
+  // a versão de exposição (#modelo-clara-camarao, endereço dos QR Codes) continua só com a escultura, como estava
+  if (!imersivo && typeof document !== "undefined" && document.body && document.body.dataset.expo === "1") return { tick() {}, dispose() {}, ocultar() {}, grupo: null };
   const calm = typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
   const G = gerar(THREE, { leve }), T = texturas(THREE, leve), g = G.geos;
   const U = { uT: { value: 0 }, uVento: { value: calm ? 0 : P.vento }, uCam: { value: new THREE.Vector3() }, uAlvo: { value: new THREE.Vector3() }, uRaio: { value: 0 }, uCeu: { value: 1.0 } };
