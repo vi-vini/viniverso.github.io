@@ -18,15 +18,17 @@ export const P = {
   versao: 1,
   semente: 7,
   claraAltura: 1.70,          // altura real que a escultura representa (m)
-  lugar: { x: -1.55, z: -0.35, rot: 0.6 },   // na vista inicial o tronco fica à esquerda da Clara, sem passar atrás dela   // tronco atrás e ao lado da Clara (m, espaço da Clara, frente = +Z)
+  lugar: { x: 0.18, z: -1.3, rot: 0.35 },   // tronco atrás da Clara (m, espaço da Clara, frente = +Z); a copa emoldura a figura
   livre: { raio: 0.82, altura: 2.05 },   // a Clara tem ~1,15 m de largura com o arco (±0,59 m) e ~0,85 m de fundo        // coluna em volta da Clara sem galho, folha ou fruto
-  forma: { altura: 1.75, raioCopa: 0.82, centroCopa: 1.05, achatado: 0.9 },   // arbusto na altura da Clara (pedido dele: "na altura dela")
+  forma: { altura: 1.85, raioCopa: 1.25, centroCopa: 1.1, achatado: 0.78 },   // arbusto na altura da Clara (pedido dele: "na altura dela")
   tronco: { altura: 0.28, raio: 0.042, inclina: 0.10, sapata: 1.6 },
-  galhos: { principais: 5, niveis: 3, comp: [0.78, 1.02], abertura: [0.62, 1.05], filhos: [5, 4, 4], encurta: 0.68, tropismo: 0.10, ruido: 0.16 },
+  galhos: { principais: 6, niveis: 3, comp: [0.95, 1.25], abertura: [0.62, 1.05], filhos: [5, 4, 4], encurta: 0.68, tropismo: 0.10, ruido: 0.16 },
   folhas: { passo: 0.045, comp: [0.1, 0.16], larg: 0.62, peciolo: [0.045, 0.08], dobra: 0.22, queda: 0.35 },
   frutos: { pontas: 0.40, cachos: [16, 9], porCacho: [4, 8], comp: 0.042, abertos: 0.32, espinhos: 46, sementes: 26 },
   flores: { pontas: 0.08, cachos: [7, 4], porCacho: [3, 6], raio: 0.024 },
   vento: 0.6,
+  // todo no vermelho do PLA da Clara (pla-vermelho do visualizador: 0xa60935); mais escuro que ela, para a figura se destacar da copa; frutos e sementes mais perto do tom dela
+  vermelho: 0xa60935, tom: { casca: 0.42, folha: 0.6, fruto: 0.95, dentro: 0.7, semente: 1.1, flor: 0.85 },
 };
 
 // ── sorteio determinístico, uma semente derivada por nó ────────────────────────────────
@@ -400,14 +402,14 @@ export default function criar({ THREE, scene, root, camera, renderer, leve, imer
   const G = gerar(THREE, { leve }), T = texturas(THREE, leve), g = G.geos;
   const U = { uT: { value: 0 }, uVento: { value: calm ? 0 : P.vento }, uCam: { value: new THREE.Vector3() }, uAlvo: { value: new THREE.Vector3() }, uRaio: { value: 0 }, uCeu: { value: 1.0 } };
   const env = scene.environment || null, envI = scene.environment ? (scene.environmentIntensity ?? 0.7) : 0;
-  const std = (o, vento) => { const m = new THREE.MeshStandardMaterial(Object.assign({ vertexColors: true, metalness: 0, envMap: env, envMapIntensity: envI }, o)); patch(m, U, vento); return m; };
+  const std = (o, vento, tom) => { const m = new THREE.MeshStandardMaterial(Object.assign({ color: new THREE.Color(P.vermelho).multiplyScalar(tom), metalness: 0, envMap: env, envMapIntensity: envI }, o)); patch(m, U, vento); return m; };
   const mats = {
-    casca: std({ map: T.cascaC, normalMap: T.cascaN, normalScale: new THREE.Vector2(1.1, 1.1), roughness: 0.86 }, false),
-    folha: std({ normalMap: T.folhaN, normalScale: new THREE.Vector2(0.9, 0.9), roughness: 0.42, side: THREE.DoubleSide }, true),
-    fruto: std({ roughness: 0.6 }, false),
-    dentro: std({ roughness: 0.75 }, false),
-    semente: std({ roughness: 0.3 }, false),
-    flor: std({ roughness: 0.55, side: THREE.DoubleSide }, true),
+    casca: std({ normalMap: T.cascaN, normalScale: new THREE.Vector2(1.3, 1.3), roughness: 0.42 }, false, P.tom.casca),
+    folha: std({ normalMap: T.folhaN, normalScale: new THREE.Vector2(1.0, 1.0), roughness: 0.36, side: THREE.DoubleSide }, true, P.tom.folha),
+    fruto: std({ roughness: 0.36 }, false, P.tom.fruto),
+    dentro: std({ roughness: 0.4 }, false, P.tom.dentro),
+    semente: std({ roughness: 0.3 }, false, P.tom.semente),
+    flor: std({ roughness: 0.36, side: THREE.DoubleSide }, true, P.tom.flor),
   };
   // o tronco é tubo fechado, as cápsulas e a face interna das valvas são superfícies de um lado só (FrontSide):
   // em cada pixel só uma delas é desenhada, então não há briga de profundidade entre a casca e o lado de dentro
@@ -431,7 +433,7 @@ export default function criar({ THREE, scene, root, camera, renderer, leve, imer
     const s = new THREE.Vector3().setFromMatrixScale(root.matrixWorld).x; U.uRaio.value = raioGLB * s;
   }
   tick(0, 0);
-  function dispose() { scene.remove(grupo); arv.traverse((o) => { if (o.isMesh) { o.geometry.dispose(); if (o.material.map && o.material !== mats.casca) o.material.map.dispose(); o.material.dispose(); } }); T.cascaN.dispose(); T.cascaC.dispose(); T.folhaN.dispose(); }
+  function dispose() { scene.remove(grupo); arv.traverse((o) => { if (o.isMesh) { o.geometry.dispose(); o.material.dispose(); } }); T.cascaN.dispose(); T.cascaC.dispose(); T.folhaN.dispose(); }
   function ocultar(v) { oculto = !!v; grupo.visible = !oculto; }
   void renderer; void imersivo;
   return { tick, dispose, ocultar, grupo, P, stats: G.stats, tri: G.tri };
