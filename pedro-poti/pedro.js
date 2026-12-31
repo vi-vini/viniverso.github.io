@@ -2,7 +2,8 @@
 // Estúdio de luz, material, luz pré-calculada, tremor PS1, controles e enquadramento seguem o código de lá.
 // Diferenças: a escultura é uma peça só (não abre em partes), ocupa 90% da altura da tela e começa sem o tremor
 // (a figura e a lança são finas, e o tremor do Felipe rasga o contorno; ?tremor no endereço liga uma versão suave).
-// TESTE: um cajueiro procedural (o gerador do site, semente 11, uns 7 m de altura) em escala real atrás da escultura, todo no mesmo PLA bege.
+// TESTE: um cajueiro procedural (o gerador do site, semente 11, uns 7 m de altura) em escala real logo atrás da escultura, todo no mesmo PLA bege;
+// os galhos que cruzariam a figura foram podados, e três galhos e uma raiz se enroscam nela pelas costas e pelos lados, sem passar na frente do corpo.
 // O cajueiro não entra no enquadramento: a câmera, os limites de zoom e o arraste continuam calculados só pela escultura.
 const CFG={
  glb:"modelos/pedro-poti.glb",leve:"modelos/pedro-poti-leve.glb",
@@ -10,7 +11,7 @@ const CFG={
  camera:{az:0,el:3,encher:[.05,.05],lados:.05},   // de frente; folga de 5% em cima, 5% embaixo e 5% de cada lado
  ps1:{hz:12,trem:.3,grade:1.5,rosto:{c:[-.045,1.45,.0],r:[.075,.1,.09]}},   // tremor PS1, só com ?tremor no endereço; o rosto (elipsoide no espaço do GLB) fica de fora
  fundo:0x0e0202,
- cajueiro:{glb:"modelos/cajueiro.glb",leve:"modelos/cajueiro-leve.glb"}};   // cajueiro já posicionado: tronco ~5 m atrás e 1 m à direita da escultura, cortado no chão (y=0)
+ cajueiro:{glb:"modelos/cajueiro.glb",leve:"modelos/cajueiro-leve.glb"}};   // cajueiro já posicionado: tronco ~1,5 m atrás e 0,9 m à direita da escultura, cortado no chão (y=0)
 
 const $=s=>document.querySelector(s),canvas=$("#stage"),host=$("#viewer");
 const IOS=/iP(hone|ad|od)/.test(navigator.userAgent)||(navigator.platform==="MacIntel"&&navigator.maxTouchPoints>1);
@@ -65,9 +66,10 @@ async function carregaLuz(THREE){const tl=new THREE.TextureLoader(),L=CFG.luz,v=
 let S=null;
 async function init(){
  const [THREE,{OrbitControls},{GLTFLoader},{MeshoptDecoder}]=await Promise.all([import("three"),import("three/addons/controls/OrbitControls.js"),import("three/addons/loaders/GLTFLoader.js"),import("three/addons/libs/meshopt_decoder.module.js")]);
- let renderer;try{renderer=new THREE.WebGLRenderer({canvas,antialias:!IOS,powerPreference:IOS?"default":"high-performance"})}catch(e){throw new Error("webgl")}
+ let renderer;try{renderer=new THREE.WebGLRenderer({canvas,antialias:!IOS,powerPreference:IOS?"default":"high-performance",logarithmicDepthBuffer:true})}catch(e){throw new Error("webgl")}
  let pr=Math.min(window.devicePixelRatio||1,IOS?2:weak?1.5:2);
  renderer.localClippingEnabled=true;   // corta as raízes do cajueiro no nível do chão da escultura
+ // profundidade logarítmica: os galhos do cajueiro se cruzam de propósito, e no iPhone a profundidade comum não separa as superfícies a 5–15 m, então elas tremiam ao girar
  renderer.setPixelRatio(pr);renderer.toneMapping=THREE.NeutralToneMapping;renderer.toneMappingExposure=1.2;
  const scene=new THREE.Scene();scene.background=new THREE.Color(CFG.fundo);scene.environment=estudio(THREE);scene.environmentIntensity=1.3;
  if(IOS){scene.add(new THREE.HemisphereLight(0xfff1e6,0x3a1410,1.6));const f=new THREE.DirectionalLight(0xffffff,.8);f.position.set(-2,1.5,3);scene.add(f)}   // como no Felipe
