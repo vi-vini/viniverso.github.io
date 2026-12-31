@@ -400,7 +400,9 @@ $("#msg").onsubmit=e=>{e.preventDefault();window.open(`https://wa.me/${WA}?text=
 /* MODELS: um item por modelo 3D. glb = arquivo .glb publicado junto da página. Aqui ele leva o sufixo .wasm só porque a hospedagem de artefatos não serve .glb; num domínio próprio use .glb puro. Prefira arquivos comprimidos com meshopt. */
 const MODELS={
 "escultura-cav":{titulo:"Escultura anatômica",sub:"Modelo digital · polipintura do ZBrush",zoom:.86,glb:"modelos/escultura-cav.glb.wasm",leve:"modelos/escultura-cav-leve.glb.wasm",rt:true,pos:true,tom:"aces",sombra:true,bloom:[.15,.3,1.6],escalaImersa:1.95,camera:{az:-14,el:8,zoom:.86,mira:.50}},
-"clara-camarao":{titulo:"Clara Camarão",sub:"10 peças de impressão · PLA vermelho acetinado",glb:"modelos/clara-camarao.glb",material:"pla-vermelho",rt:true,escalaImersa:1.9,efeitos:"modelos/clara-urucum.js",   // pé de urucum procedural ao lado (só a cena; o enquadramento continua só pela escultura)
+"clara-camarao":{titulo:"Clara Camarão",sub:"10 peças de impressão · PLA vermelho acetinado",glb:"modelos/clara-camarao.glb",material:"pla-vermelho",rt:true,escalaImersa:1.9,efeitos:"modelos/clara-urucum.js",   // pé de urucum procedural atrás dela (só a cena; o enquadramento continua só pela escultura)
+ camera:{az:0,el:3,encher:[.05,.05,.05]},girar:false,   // de frente, a escultura enche 90% da tela (5% de folga em cima, embaixo e dos lados); começa parada
+ pecasMalhas:{elevacao:18,grupos:[{m:["tronco","BOLA-TRONCO"],v:[0,1,0],s:.055},{m:["braco-direito","BOLA-BRACO1"],v:[1,.3,0],s:.055},{m:["mao-esquerda","BOLA-BRACO"],v:[-1,.15,0],s:.06},{m:["saia","pernbola-a"],v:[0,0,1],s:.05},{m:["pe-clara","BOLA-PE"],v:[0,0,-1],s:.045}]},   // tocar numa parte afasta ela (como as peças do Felipe); as esferas de encaixe ficam coladas na parte vizinha
  montagem:{passo:.60,dur:1.15,alcance:.30,altura:.21,incremento:.018,
   ordem:["pe-clara","BOLA-PE","saia","pernbola-a","BOLA-TRONCO","tronco","BOLA-BRACO1","braco-direito","BOLA-BRACO","mao-esquerda"],
   nomes:{"pe-clara":"pé e base","BOLA-PE":"encaixe do pé","saia":"saia e pernas","pernbola-a":"encaixe da perna","BOLA-TRONCO":"encaixe do tronco","tronco":"tronco e cocar","BOLA-BRACO1":"encaixe do braço 1","braco-direito":"braço direito","BOLA-BRACO":"encaixe do braço 2","mao-esquerda":"braço esquerdo e arco"}}},
@@ -819,7 +821,7 @@ function peloCamada(root){const novos=[];root.traverse(o=>{const m=o.material;if
   n.onBeforeCompile=(sh,r)=>{pre.call(n,sh,r);sh.vertexShader=sh.vertexShader.replace("#include <begin_vertex>","#include <begin_vertex>\ntransformed+=objectNormal*"+d.toFixed(3)+";").replace("#include <uv_vertex>","#include <uv_vertex>\n#ifdef USE_MAP\nvMapUv.x+="+u.toFixed(2)+";\n#endif\n#ifdef USE_ALPHAMAP\nvAlphaMapUv.x+="+u.toFixed(2)+";\n#endif")};
   n.customProgramCacheKey=()=>m.customProgramCacheKey()+"|camada"+d;c.material=n;c.castShadow=false;o.parent.add(c);PELOS.push(c);mats.push(n)}}}
 function montInicia(){if(!mont)return;if(rtOn){rtOn=false;btnRT.setAttribute("aria-pressed","false");if(RT)RT.ready=false;rtUI()}fade.t=0;fade.on=true;fadeDefine(true);PS.uFade.value=0;request()}
-function montFim(){if(!mont)return;mont.t=mont.fim;mont.ativo=false;montPose(mont);info()}
+function montFim(){if(!mont)return;mont.t=mont.fim;mont.ativo=false;montPose(mont);if(PC&&PC.malhas)for(const p of PC.pecas){p.aberta=false;p.val=p.de=p.para=0;p.t=1}info()}   // a pose de descanso da montagem fecha as peças da Clara
 btnDentro.onclick=async()=>{if(!dentroCfg||!holder)return;
  if(dentro&&dentro.ativo){dentro.para();dentroUI();info();request();return}
  if(vp)vpSai();if(mont&&mont.ativo)montFim();setRot(false);
@@ -1165,7 +1167,7 @@ else if(IOS)root.traverse(o=>{if(o.isMesh&&o.material.metalnessMap)o.material.me
 luzCfg=!!lz;decal=null;
 if(lz){luzTodos(THREE,root,cfg,lz,lmN,lzM);if(cfg.semChao)decal=null;else{decal=decalChao(THREE,lz.ch,cfg.luz);gltf.scene.add(decal)}}   // sem chão (Felipe, Leviathan): sem a sombra pintada no chão
 if(cfg.rt)root.traverse(o=>{if(o.isMesh)o.geometry=floatGeo(THREE,o.geometry)});   // o traçador de raios precisa de posições em ponto flutuante (o meshopt quantiza)
-psPrepara(root,cfg);PC=cfg.pecas?pecasCorta(root,cfg):null;   // Felipe: tremor PS1 com o rosto de fora; malha cortada nas 3 peças
+psPrepara(root,cfg);PC=cfg.pecas?pecasCorta(root,cfg):cfg.pecasMalhas?pecasJunta(root,cfg.pecasMalhas):null;   // Felipe: tremor PS1 com o rosto de fora; malha cortada nas 3 peças
 const k=1/Math.max(sz.x,sz.y,sz.z),h=new THREE.Group();h.add(root);h.scale.setScalar(k);h.position.y=sz.y*k/2;
 if(cfg.petg)petgVeste(THREE,root,cfg.petg,pmT,k,IOS);
 tris=0;const set=new Set();
@@ -1282,6 +1284,13 @@ function pecasCorta(root,cfg){const P=cfg.pecas;let src=null;root.traverse(o=>{i
  const mg=(P.folga??.04)*alt,sx=src.scale.x;
  return{pecas:pecas.map((o,i)=>({o,x0:o.position.x,dir:dirs[i],s:(i===2?tampas[1].W+mg:i===0?tampas[0].W+mg:0)*sx,aberta:false,de:0,para:0,t:1,val:0,am:am[i]})),
   decX0:decal?decal.position.x:0,cam:null,mexeu:false,el:P.elevacao??30}}
+// peças que já são malhas separadas no GLB (Clara): cada grupo anda junto ao longo do seu vetor v (espaço do pai), s = distância no GLB
+function pecasJunta(root,P){root.updateMatrixWorld(true);const pecas=[];
+ for(const G of P.grupos){const ms=G.m.map(n=>root.getObjectByName(n)).filter(o=>o&&o.isMesh);if(!ms.length)continue;const pai=ms[0].parent,v=new THREE.Vector3(...G.v).normalize(),am=[];
+  for(const o of ms){o.updateMatrix();const g=o.geometry,id=g.index?g.index.array:null,po=g.attributes.position,n=id?id.length:po.count,passo=Math.max(1,Math.floor(n/(o===ms[0]?2400:200))),q=new THREE.Vector3();
+   for(let i=0;i<n;i+=passo){q.fromBufferAttribute(po,id?id[i]:i).applyMatrix4(o.matrix);am.push(q.x,q.y,q.z)}}
+  pecas.push({o:ms[0],ms:ms.map(o=>[o,o.position.clone()]),pai,v,x0:ms[0].position.x,dir:1,s:G.s,aberta:false,de:0,para:0,t:1,val:0,am})}
+ return{pecas,decX0:0,cam:null,mexeu:false,el:P.elevacao??30,malhas:true}}
 // letra pintada à mão (pincel de tinta de jenipapo) sobre o plástico; linhas finas a 45° lembram o preenchimento da impressão
 function pintaFrase(cv,linhas,cx,cy,tinta){const c=cv.getContext("2d"),w=cv.width,h=cv.height;c.globalAlpha=1;c.fillStyle="#fff";c.fillRect(0,0,w,h);
  c.strokeStyle="rgba(110,86,60,.13)";c.lineWidth=Math.max(1,w/420);const e=w/34;c.beginPath();for(let x=-h;x<w+h;x+=e){c.moveTo(x,0);c.lineTo(x+h,h)}c.stroke();
@@ -1292,7 +1301,8 @@ function pintaFrase(cv,linhas,cx,cy,tinta){const c=cv.getContext("2d"),w=cv.widt
  c.globalAlpha=1}
 const _m4=new THREE.Matrix4(),_p3=new THREE.Vector3();
 function pontos(alvo){holder.updateMatrixWorld(true);const out=[];
- for(const p of PC.pecas){const x=p.x0+(alvo?(p.aberta?p.dir*p.s:0):p.val);_m4.compose(_p3.set(x,p.o.position.y,p.o.position.z),p.o.quaternion,p.o.scale).premultiply(p.o.parent.matrixWorld);
+ for(const p of PC.pecas){if(p.ms){const off=alvo?(p.aberta?p.dir*p.s:0):p.val,a=p.am;for(let i=0;i<a.length;i+=3)out.push(new THREE.Vector3(a[i],a[i+1],a[i+2]).addScaledVector(p.v,off).applyMatrix4(p.pai.matrixWorld));continue}
+  const x=p.x0+(alvo?(p.aberta?p.dir*p.s:0):p.val);_m4.compose(_p3.set(x,p.o.position.y,p.o.position.z),p.o.quaternion,p.o.scale).premultiply(p.o.parent.matrixWorld);
   const a=p.am;for(let i=0;i<a.length;i+=3)out.push(new THREE.Vector3(a[i],a[i+1],a[i+2]).applyMatrix4(_m4))}
  return out}
 const dirDe=(az,el)=>{az=THREE.MathUtils.degToRad(az);el=THREE.MathUtils.degToRad(el);return new THREE.Vector3(Math.sin(az)*Math.cos(el),Math.sin(el),Math.cos(az)*Math.cos(el))};
@@ -1305,20 +1315,20 @@ function encaixe(dir,pts,mt,mb,ml){const cam=camera.clone(),box=new THREE.Box3()
   const k=Math.max((y1-y0)/(ty1-ty0),(x1-x0)/(2*tx));rt.setFromMatrixColumn(cam.matrixWorld,0);up.setFromMatrixColumn(cam.matrixWorld,1);
   c.addScaledVector(up,((y1+y0)/2-(ty1+ty0)/2)*d*th).addScaledVector(rt,(x1+x0)/2*d*th*asp);d*=k}
  return{pos:c.clone().addScaledVector(dir,d),alvo:c,d}}
-function poseFechada(){const pts=[];holder.updateMatrixWorld(true);for(const p of PC.pecas){_m4.compose(_p3.set(p.x0,p.o.position.y,p.o.position.z),p.o.quaternion,p.o.scale).premultiply(p.o.parent.matrixWorld);const a=p.am;for(let i=0;i<a.length;i+=3)pts.push(new THREE.Vector3(a[i],a[i+1],a[i+2]).applyMatrix4(_m4))}
- return encaixe(dirDe(camCfg.az||0,camCfg.el||0),pts,camCfg.encher[0],camCfg.encher[1],.03)}
+function poseFechada(){const pts=[];holder.updateMatrixWorld(true);for(const p of PC.pecas){if(p.ms){const a=p.am;for(let i=0;i<a.length;i+=3)pts.push(new THREE.Vector3(a[i],a[i+1],a[i+2]).applyMatrix4(p.pai.matrixWorld));continue}_m4.compose(_p3.set(p.x0,p.o.position.y,p.o.position.z),p.o.quaternion,p.o.scale).premultiply(p.o.parent.matrixWorld);const a=p.am;for(let i=0;i<a.length;i+=3)pts.push(new THREE.Vector3(a[i],a[i+1],a[i+2]).applyMatrix4(_m4))}
+ return encaixe(dirDe(camCfg.az||0,camCfg.el||0),pts,camCfg.encher[0],camCfg.encher[1],camCfg.encher[2]??.03)}
 const poseAberta=()=>encaixe(dirDe(camCfg.az||0,PC.el),pontos(true),.07,.07,.05);
 const algumaAberta=()=>PC.pecas.some(p=>p.aberta);
 function pcEnquadra(){if(!(PC&&holder&&camCfg&&camCfg.encher))return false;const P0=poseFechada(),P=algumaAberta()?poseAberta():P0;
  PC.cam=null;controls.enabled=true;camera.position.copy(P.pos);controls.target.copy(P.alvo);camera.lookAt(P.alvo);controls.minDistance=P0.d*.3;controls.maxDistance=P0.d*4;controls.update();request();return true}
 function pcAjustaTela(){if(PC&&holder&&!PC.mexeu&&!PC.cam&&camCfg&&camCfg.encher)pcEnquadra()}
 function pcAnima(P){PC.cam={t:0,p0:camera.position.clone(),a0:controls.target.clone(),p1:P.pos,a1:P.alvo};controls.enabled=false;request()}
-function pcToca(p){if(!p.dir)return false;p.aberta=!p.aberta;p.de=p.val;p.para=p.aberta?p.dir*p.s:0;p.t=0;PC.mexeu=false;pcAnima(algumaAberta()?poseAberta():poseFechada());return true}
+function pcToca(p){if(!p.dir||vp)return false;p.aberta=!p.aberta;p.de=p.val;p.para=p.aberta?p.dir*p.s:0;p.t=0;PC.mexeu=false;pcAnima(algumaAberta()?poseAberta():poseFechada());return true}
 function pcRecentra(){PC.mexeu=false;pcAnima(algumaAberta()?poseAberta():poseFechada())}
 const eio=t=>t<.5?4*t*t*t:1-Math.pow(-2*t+2,3)/2;
 function pcTick(dt){if(!PC)return false;let mexe=false;
- for(const p of PC.pecas)if(p.t<1){p.t=Math.min(1,p.t+dt/.95);p.val=p.de+(p.para-p.de)*eio(p.t);p.o.position.x=p.x0+p.val;mexe=true}
- if(decal&&mexe)decal.position.x=PC.decX0+PC.pecas[0].val;   // a sombra assada no chão vai junto com a base
+ for(const p of PC.pecas)if(p.t<1){p.t=Math.min(1,p.t+dt/.95);p.val=p.de+(p.para-p.de)*eio(p.t);if(p.ms)for(const [o,q0] of p.ms)o.position.copy(q0).addScaledVector(p.v,p.val);else p.o.position.x=p.x0+p.val;mexe=true}
+ if(decal&&mexe&&!PC.malhas)decal.position.x=PC.decX0+PC.pecas[0].val;   // a sombra assada no chão vai junto com a base
  const C=PC.cam;if(C){C.t=Math.min(1,C.t+dt/1.15);const e=eio(C.t);camera.position.lerpVectors(C.p0,C.p1,e);controls.target.lerpVectors(C.a0,C.a1,e);camera.lookAt(controls.target);
   if(C.t>=1){PC.cam=null;controls.enabled=true;controls.update()}mexe=true}
  return mexe}
@@ -1329,8 +1339,9 @@ if(/[?&]teste/.test(location.search))window.__felipe={camera,controls,get PC(){r
  canvas.addEventListener("pointermove",e=>{if(ids.has(e.pointerId)&&!moveu&&Math.hypot(e.clientX-x0,e.clientY-y0)>9){moveu=true;if(PC)PC.mexeu=true}});
  canvas.addEventListener("pointerup",e=>{if(!ids.delete(e.pointerId)||ids.size||moveu||!PC||!holder||performance.now()-t0>450)return;
   const r=canvas.getBoundingClientRect();nd.set((e.clientX-r.left)/r.width*2-1,-(e.clientY-r.top)/r.height*2+1);rc.setFromCamera(nd,camera);
-  const hit=rc.intersectObjects(PC.pecas.map(p=>p.o),true)[0];
-  if(hit){let o=hit.object;while(o&&!PC.pecas.some(p=>p.o===o))o=o.parent;const p=PC.pecas.find(q=>q.o===o);if(p)pcToca(p);ultimo=0}
+  const dona=o=>PC.pecas.find(p=>p.ms?p.ms.some(m=>m[0]===o):p.o===o);   // as malhas de um grupo (Clara) respondem pela mesma peça
+  const hit=rc.intersectObjects(PC.pecas.flatMap(p=>p.ms?p.ms.map(m=>m[0]):[p.o]),true)[0];
+  if(hit){let o=hit.object;while(o&&!dona(o))o=o.parent;const p=o&&dona(o);if(p)pcToca(p);ultimo=0}
   else{const ag=performance.now();if(ag-ultimo<400){pcRecentra();ultimo=0}else ultimo=ag}});
  canvas.addEventListener("pointercancel",e=>ids.delete(e.pointerId));
  canvas.addEventListener("wheel",()=>{if(PC)PC.mexeu=true},{passive:true})}
