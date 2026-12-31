@@ -170,10 +170,16 @@ async function init(){
   const [tc,tf]=await Promise.all([tl.loadAsync(C.casca),tl.loadAsync(C.folha)]);chao=[new THREE.Plane(new THREE.Vector3(0,1,0),0)];
   for(const t of [tc,tf]){t.anisotropy=4;t.colorSpace=THREE.NoColorSpace}tc.wrapS=tc.wrapT=THREE.RepeatWrapping;texC={tc,tf};
   await semente(C.inicial);chaoDeFolhas()}catch(e){console.error("cajueiro:",e)}}
+ // só na cena da Clara: o cajueiro nas cores naturais da versão procedural original (casca cinza-amarronzada, folhas verdes variadas, cajus vermelho-alaranjados)
+ const natural=(c,r)=>new THREE.MeshStandardMaterial({color:c,roughness:r,metalness:0});
+ function folhasVariadas(m){m.onBeforeCompile=sh=>{sh.vertexShader=sh.vertexShader.replace("#include <common>","#include <common>\nvarying vec3 vFolhaW;").replace("#include <project_vertex>","#include <project_vertex>\nvFolhaW=(modelMatrix*vec4(transformed,1.0)).xyz;");
+  sh.fragmentShader=sh.fragmentShader.replace("#include <common>","#include <common>\nvarying vec3 vFolhaW;").replace("vec4 diffuseColor = vec4( diffuse, opacity );",`float fh=fract(sin(dot(floor(vFolhaW*2.5),vec3(12.9898,78.233,37.719)))*43758.5453),fg=fract(sin(dot(floor(vFolhaW*.45),vec3(39.3,11.1,83.2)))*24634.63);
+ vec3 fc=mix(vec3(.13,.24,.035),vec3(.3,.38,.06),fh);fc=mix(fc,fc*vec3(1.15,1.05,.7),step(.6,fg)*.6);if(fh>.95)fc=vec3(.55,.42,.08);   // cachos com tons próprios, manchas mais amareladas e algumas folhas amarelando
+ vec4 diffuseColor=vec4(fc,opacity);`)};m.customProgramCacheKey=()=>"cajueiro-folhas-cor-1"}
  async function semente(s){const C=CFG.cajueiro,n=++pedido,w=document.getElementById("semente");if(w)w.classList.add("carregando");
   try{let g=cache.get(s);if(!g){g=(await loader.loadAsync(leve?C.leve(s):C.glb(s))).scene;
-    g.traverse(o=>{if(!o.isMesh)return;const m=plaBege(THREE);m.clippingPlanes=chao;
-     if(o.material.side===THREE.DoubleSide){m.side=THREE.DoubleSide;m.normalMap=texC.tf;m.normalScale.set(C.folhaForca,C.folhaForca)}   // folhas: nervuras pelo UV de cada folha
+    g.traverse(o=>{if(!o.isMesh)return;const fo=o.material.side===THREE.DoubleSide,m=fo?natural(0x5e7f2c,.6):natural(0x8d8577,.88);m.clippingPlanes=chao;
+     if(fo){m.side=THREE.DoubleSide;m.normalMap=texC.tf;m.normalScale.set(C.folhaForca,C.folhaForca);folhasVariadas(m)}   // folhas: nervuras pelo UV de cada folha
      else cascaTriplanar(m,texC.tc);   // tronco, galhos e raízes
      o.material=m});cache.set(s,g)}
    if(n!==pedido)return;   // outra semente foi pedida enquanto esta carregava
@@ -205,8 +211,8 @@ async function init(){
    geoCast=new THREE.BufferGeometry();geoCast.setAttribute("position",new THREE.Float32BufferAttribute(P,3));geoCast.setIndex(I);
    geoCast.translate(0,-W*.84,0);geoCast.computeVertexNormals();
   }
-  matPolpa=plaBege(THREE);matPolpa.emissive=new THREE.Color(0xffb070);matPolpa.emissiveIntensity=.28;   // o brilho que chama o toque
-  matCast=plaBege(THREE);matCast.roughness=.62;geoHaste=new THREE.CylinderGeometry(.0025,.0035,.03,6);geoHaste.translate(0,.014,0);                                                          // mesma cor da escultura, mais fosca
+  matPolpa=natural(0xe0481a,.45);matPolpa.emissive=new THREE.Color(0xff7a30);matPolpa.emissiveIntensity=.22;   // o brilho que chama o toque
+  matCast=natural(0x8a5a33,.62);geoHaste=new THREE.CylinderGeometry(.0025,.0035,.03,6);geoHaste.translate(0,.014,0);                                                          // mesma cor da escultura, mais fosca
   raio=new THREE.Raycaster()}
  function poeCajus(lista){feitio();for(const c of CJ)scene.remove(c.g);CJ.length=0;
   lista.forEach(([x,y,z],i)=>{x+=POS.arvore[0];z+=POS.arvore[1];const g=new THREE.Group(),m=new THREE.Mesh(geoPolpa,matPolpa),n=new THREE.Mesh(geoCast,matCast),alvo=new THREE.Mesh(new THREE.SphereGeometry(.16,8,6),new THREE.MeshBasicMaterial({visible:false}));
@@ -250,13 +256,14 @@ async function init(){
   const geo=new THREE.ShapeGeometry(s,6);geo.rotateX(-Math.PI/2);geo.translate(-.5,0,0);{const q=geo.attributes.position;
    for(let i=0;i<q.count;i++){const x=q.getX(i),z=q.getZ(i);q.setY(i,.09*Math.abs(z)+.06*x*x)}}   // nervura dobrada e folha um pouco curvada
   geo.computeVertexNormals();
-  const N=leve?600:1100,m=plaBege(THREE);m.side=THREE.DoubleSide;m.roughness=.75;
+  const N=leve?600:1100,m=natural(0xffffff,.8);m.side=THREE.DoubleSide;
   const im=new THREE.InstancedMesh(geo,m,N);im.frustumCulled=false;const L=[];
   // espalhadas no chão em volta da escultura e do cajueiro, mais densas embaixo da copa
-  const tr={x:cx-1.6,z:cz-1.5};let i=0,tent=0;
+  const tr={x:cx-1.6+POS.arvore[0],z:cz-1.5+POS.arvore[1]};let i=0,tent=0;
   while(i<N&&tent<N*20){tent++;const sob=Math.random()<.45,ang=Math.random()*6.283,rr=sob?Math.sqrt(Math.random())*2.4:Math.sqrt(Math.random())*3.4;
    const x=(sob?tr.x:cx)+Math.cos(ang)*rr,z=(sob?tr.z:cz+.6)+Math.sin(ang)*rr;if(Math.hypot(x-cx,z-cz)<r+.04)continue;
    L.push({x,z,y:FOLHA_Y+Math.random()*.006,yaw:Math.random()*6.283,inc:(Math.random()-.5)*.25,rol:(Math.random()-.5)*.4,e:.1+Math.random()*.06,vx:0,vz:0,vy:0,vr:0,vivo:false});i++}
+  {const cs=[0x8b7a4c,0x9a7d45,0x7d6b3e,0x6f7a3a,0xa58a52,0x8f6a3c],cc=new THREE.Color();for(let k=0;k<L.length;k++)im.setColorAt(k,cc.setHex(cs[(Math.random()*cs.length)|0]).multiplyScalar(.85+Math.random()*.3));if(im.instanceColor)im.instanceColor.needsUpdate=true}   // folhas secas: marrons e verde-oliva
   im.count=L.length;folhas={im,L,ativas:new Set(),N:L.length};for(let k=0;k<L.length;k++)poeFolha(k);im.instanceMatrix.needsUpdate=true;scene.add(im);request()}
  const _m=new THREE.Matrix4(),_q=new THREE.Quaternion(),_e=new THREE.Euler(),_p=new THREE.Vector3(),_s=new THREE.Vector3();
  function poeFolha(k){const f=folhas.L[k];_e.set(f.inc,f.yaw,f.rol,"YXZ");_q.setFromEuler(_e);_p.set(f.x,f.y,f.z);_s.set(f.e,f.e,f.e);folhas.im.setMatrixAt(k,_m.compose(_p,_q,_s))}
