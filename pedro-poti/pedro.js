@@ -4,6 +4,7 @@
 // (a figura e a lança são finas, e o tremor do Felipe rasga o contorno; ?tremor no endereço liga uma versão suave).
 // TESTE: um cajueiro procedural (o gerador do site, semente 11, uns 7 m de altura) em escala real logo atrás da escultura, todo no mesmo PLA bege;
 // os galhos que cruzariam a figura foram podados, e três galhos e uma raiz se enroscam nela pelas costas e pelos lados, sem passar na frente do corpo.
+// Copa de uns 5 m, mais baixa e cheia; casca e folhas com relevo (normal map), na mesma cor da escultura; galhos alargam na base para emendar.
 // O cajueiro não entra no enquadramento: a câmera, os limites de zoom e o arraste continuam calculados só pela escultura.
 const CFG={
  glb:"modelos/pedro-poti.glb",leve:"modelos/pedro-poti-leve.glb",
@@ -11,7 +12,7 @@ const CFG={
  camera:{az:0,el:3,encher:[.05,.05],lados:.05},   // de frente; folga de 5% em cima, 5% embaixo e 5% de cada lado
  ps1:{hz:12,trem:.3,grade:1.5,rosto:{c:[-.045,1.45,.0],r:[.075,.1,.09]}},   // tremor PS1, só com ?tremor no endereço; o rosto (elipsoide no espaço do GLB) fica de fora
  fundo:0x0e0202,
- cajueiro:{glb:"modelos/cajueiro.glb",leve:"modelos/cajueiro-leve.glb"}};   // cajueiro já posicionado: tronco ~1,5 m atrás e 0,9 m à direita da escultura, cortado no chão (y=0)
+ cajueiro:{glb:"modelos/cajueiro.glb",leve:"modelos/cajueiro-leve.glb",casca:"modelos/cajueiro-casca-relevo.jpg",folha:"modelos/cajueiro-folha-relevo.png",cascaM:0.8,cascaForca:1.1,folhaForca:0.9}};   // cajueiro já posicionado: tronco ~1,5 m atrás e 1,6 m à direita da tela (à esquerda da figura), cortado no chão (y=0)
 
 const $=s=>document.querySelector(s),canvas=$("#stage"),host=$("#viewer");
 const IOS=/iP(hone|ad|od)/.test(navigator.userAgent)||(navigator.platform==="MacIntel"&&navigator.maxTouchPoints>1);
@@ -148,8 +149,26 @@ async function init(){
   new THREE.Box3().setFromPoints(pts).getSize(dims);scene.add(root);await renderer.compileAsync(scene,camera);size();status("");
   cajueiro()}
  // o cajueiro carrega depois da escultura; se falhar, a escultura continua como está
- async function cajueiro(){try{const gc=await loader.loadAsync(leve?CFG.cajueiro.leve:CFG.cajueiro.glb),chao=[new THREE.Plane(new THREE.Vector3(0,1,0),0)];
-  gc.scene.traverse(o=>{if(!o.isMesh)return;const m=plaBege(THREE);m.clippingPlanes=chao;if(o.material.side===THREE.DoubleSide)m.side=THREE.DoubleSide;o.material=m});
+ // relevo da casca: normal map projetado pela posição no mundo, de três lados (sem costura, contínuo nas emendas dos galhos)
+ function cascaTriplanar(m,tx){const U={uCasca:{value:tx},uEsc:{value:CFG.cajueiro.cascaM},uForca:{value:CFG.cajueiro.cascaForca}};
+  m.onBeforeCompile=sh=>{Object.assign(sh.uniforms,U);
+   sh.vertexShader=sh.vertexShader.replace("#include <common>","#include <common>\nvarying vec3 vTriPos;varying vec3 vTriN;")
+    .replace("#include <project_vertex>","#include <project_vertex>\nvTriPos=(modelMatrix*vec4(transformed,1.0)).xyz;vTriN=normalize(mat3(modelMatrix)*objectNormal);");
+   sh.fragmentShader=sh.fragmentShader.replace("#include <common>","#include <common>\nuniform sampler2D uCasca;uniform float uEsc,uForca;varying vec3 vTriPos;varying vec3 vTriN;")
+    .replace("#include <normal_fragment_maps>",`{vec3 n=normalize(vTriN);vec3 b=pow(abs(n),vec3(4.0));b/=(b.x+b.y+b.z);vec3 p=vTriPos/uEsc;
+ vec3 tx=texture2D(uCasca,p.zy).xyz*2.0-1.0,ty=texture2D(uCasca,p.xz).xyz*2.0-1.0,tz=texture2D(uCasca,p.xy).xyz*2.0-1.0;
+ tx.xy*=uForca;ty.xy*=uForca;tz.xy*=uForca;
+ vec3 nx=vec3(tx.xy+n.zy,abs(tx.z)*n.x),ny=vec3(ty.xy+n.xz,abs(ty.z)*n.y),nz=vec3(tz.xy+n.xy,abs(tz.z)*n.z);
+ vec3 nw=normalize(nx.zyx*b.x+ny.xzy*b.y+nz.xyz*b.z);normal=normalize((viewMatrix*vec4(nw,0.0)).xyz);}`)};
+  m.customProgramCacheKey=()=>"cajueiro-casca-1"}
+ // o cajueiro carrega depois da escultura; se falhar, a escultura continua como está
+ async function cajueiro(){try{const C=CFG.cajueiro,tl=new THREE.TextureLoader();
+  const [gc,tc,tf]=await Promise.all([loader.loadAsync(leve?C.leve:C.glb),tl.loadAsync(C.casca),tl.loadAsync(C.folha)]),chao=[new THREE.Plane(new THREE.Vector3(0,1,0),0)];
+  for(const t of [tc,tf]){t.anisotropy=4;t.colorSpace=THREE.NoColorSpace}tc.wrapS=tc.wrapT=THREE.RepeatWrapping;
+  gc.scene.traverse(o=>{if(!o.isMesh)return;const m=plaBege(THREE);m.clippingPlanes=chao;
+   if(o.material.side===THREE.DoubleSide){m.side=THREE.DoubleSide;m.normalMap=tf;m.normalScale.set(C.folhaForca,C.folhaForca)}   // folhas: nervuras pelo UV de cada folha
+   else cascaTriplanar(m,tc);   // tronco, galhos e raízes
+   o.material=m});
   scene.add(gc.scene);await renderer.compileAsync(scene,camera);request()}catch(e){console.error("cajueiro:",e)}}
  if(/[?&]teste/.test(location.search))window.__pedro={camera,controls,THREE,renderer,scene,PS,leve,get pts(){return pts},get mexeu(){return mexeu},request,recentra};   // testes locais
  return{mostra}}
