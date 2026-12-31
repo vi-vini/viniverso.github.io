@@ -16,11 +16,27 @@ html,body{margin:0;height:100%;background:#0e0202;color:#f3e7d8;overflow:hidden;
 #vstatus{position:absolute;left:24px;right:24px;top:50%;transform:translateY(-50%);text-align:center}
 #vstatus[hidden]{display:none}
 #vstatus button{display:block;margin:14px auto 0;padding:10px 16px;background:transparent;border:1px solid currentColor;color:inherit;font:inherit;cursor:pointer}
+#mais{position:absolute;top:max(10px,env(safe-area-inset-top));right:max(10px,env(safe-area-inset-right));width:44px;height:44px;border-radius:22px;border:0;background:rgba(14,2,2,.55);color:#f3e7d8;font:700 20px/1 system-ui;cursor:pointer;z-index:3}
+#painel{position:absolute;top:calc(max(10px,env(safe-area-inset-top)) + 52px);right:max(10px,env(safe-area-inset-right));width:min(280px,calc(100vw - 20px));padding:12px 14px;border-radius:12px;background:rgba(14,2,2,.86);z-index:3;font-size:14px}
+#painel[hidden]{display:none}
+#painel label{display:flex;gap:10px;align-items:center;min-height:44px;cursor:pointer}
+#painel input{width:22px;height:22px;accent-color:#c89770}
+#painel dl{margin:8px 0;display:grid;grid-template-columns:auto 1fr;gap:4px 10px}#painel dt{font-weight:600}#painel dd{margin:0;font-variant-numeric:tabular-nums}
+#painel button{min-height:44px;margin:4px 6px 0 0;padding:8px 12px;background:transparent;border:1px solid #c89770;border-radius:8px;color:inherit;font:inherit;cursor:pointer}
+#painel p{margin:6px 0 0;color:#cdb9a6;font-size:13px}
+#viewer.movendo #stage{cursor:move}
 </style>
 </head>
 <body>
 <main id="viewer" aria-label="Visualizador 3D da escultura de Pedro Poti com um cajueiro">
 <canvas id="stage" role="img" aria-label="Escultura de Pedro Poti, de pé, segurando uma lança. Arraste para girar."></canvas>
+<button id="mais" type="button" aria-expanded="false" aria-controls="painel" aria-label="Mais opções">…</button>
+<div id="painel" hidden>
+<label><input type="checkbox" id="mover"> Mover o Pedro e o cajueiro</label>
+<p>Com isto ligado, arraste a escultura ou a árvore pelo chão. A altura não muda e a câmera fica parada.</p>
+<dl><dt>Pedro</dt><dd id="pos-pedro"></dd><dt>Cajueiro</dt><dd id="pos-arvore"></dd></dl>
+<button type="button" id="copiar">Copiar posições</button><button type="button" id="zerar">Voltar ao original</button>
+</div>
 <div id="vstatus" role="status" aria-live="polite">Carregando a escultura…</div>
 </main>
 <script type="module" src="pedro.js"></script>

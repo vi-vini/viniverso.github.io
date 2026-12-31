@@ -14,6 +14,7 @@ const CFG={
  fundo:0x0e0202,
  cajueiro:{sementes:[0],inicial:0,glb:s=>`modelos/cajueiro-v${s}.glb`,leve:s=>`modelos/cajueiro-leve-v${s}.glb`,cajus:s=>`modelos/cajus-v${s}.json`,casca:"modelos/cajueiro-casca-relevo.jpg",folha:"modelos/cajueiro-folha-relevo.png",cascaM:0.8,cascaForca:1.1,folhaForca:0.9}};   // cajueiro já posicionado: tronco ~1,5 m atrás e 1,6 m à direita do próprio Pedro (esquerda da tela), cortado no chão (y=0)
 
+const POS=(()=>{try{const p=JSON.parse(localStorage.getItem("pedro-poti-pos-v1"));if(p&&p.pedro&&p.arvore)return p}catch{}return{pedro:[0,0],arvore:[0,0]}})();
 const $=s=>document.querySelector(s),canvas=$("#stage"),host=$("#viewer");
 const IOS=/iP(hone|ad|od)/.test(navigator.userAgent)||(navigator.platform==="MacIntel"&&navigator.maxTouchPoints>1);
 const weak=(navigator.hardwareConcurrency||4)<=4||(navigator.deviceMemory||4)<=2;
@@ -142,11 +143,11 @@ async function init(){
  const loader=new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
  async function mostra(){
   const [gltf,lz]=await Promise.all([loader.loadAsync(leve?CFG.leve:CFG.glb),carregaLuz(THREE)]);
-  const root=gltf.scene;let malha=null;root.traverse(o=>{if(!malha&&o.isMesh)malha=o});escMalha=malha;
+  const root=gltf.scene;let malha=null;root.traverse(o=>{if(!malha&&o.isMesh)malha=o});escMalha=malha;escRoot=root;
   const src=malha.material,m=plaBege(THREE);m.normalMap=src.normalMap;m.normalScale.copy(src.normalScale);m.aoMap=src.aoMap;malha.material=m;comLuz(THREE,m,lz,CFG.luz);ps1Patch(m);
   root.updateMatrixWorld(true);const inv=malha.matrixWorld.clone().invert(),R=CFG.ps1.rosto;PS.uFaceC.value.fromArray(R.c).applyMatrix4(inv);PS.uFaceR.value.fromArray(R.r).divideScalar(malha.scale.x||1);
   const p=malha.geometry.attributes.position;pts=[];for(let i=0;i<p.count;i++)pts.push(new THREE.Vector3().fromBufferAttribute(p,i).applyMatrix4(malha.matrixWorld));
-  new THREE.Box3().setFromPoints(pts).getSize(dims);scene.add(root);await renderer.compileAsync(scene,camera);size();status("");
+  new THREE.Box3().setFromPoints(pts).getSize(dims);root.position.x+=POS.pedro[0];root.position.z+=POS.pedro[1];root.updateMatrixWorld(true);scene.add(root);await renderer.compileAsync(scene,camera);size();status("");
   cajueiro()}
  // relevo da casca: normal map projetado pela posição no mundo, de três lados (sem costura, contínuo nas emendas dos galhos)
  function cascaTriplanar(m,tx){const U={uCasca:{value:tx},uEsc:{value:CFG.cajueiro.cascaM},uForca:{value:CFG.cajueiro.cascaForca}};
@@ -174,7 +175,7 @@ async function init(){
      else cascaTriplanar(m,texC.tc);   // tronco, galhos e raízes
      o.material=m});cache.set(s,g)}
    if(n!==pedido)return;   // outra semente foi pedida enquanto esta carregava
-   if(arvore)scene.remove(arvore);arvore=g;scene.add(g);await renderer.compileAsync(scene,camera);request();
+   if(arvore)scene.remove(arvore);arvore=g;g.position.set(POS.arvore[0],0,POS.arvore[1]);scene.add(g);await renderer.compileAsync(scene,camera);request();
    fetch(C.cajus(s)).then(r=>r.json()).then(l=>{if(n===pedido)poeCajus(l)}).catch(e=>console.error("cajus:",e))}catch(e){console.error("cajueiro "+s+":",e)}
   finally{if(n===pedido){const w=document.getElementById("semente");if(w)w.classList.remove("carregando")}}}
  // cajus: pendurados nos galhos, com um brilho leve para serem achados. Um toque faz o caju cair para um dos lados da tela;
@@ -182,25 +183,33 @@ async function init(){
  // (o pseudofruto) amassa e fica amassada; a castanha é dura e não deforma. Um toque no caju caído amassa mais um pouco.
  // Forma tirada do cajueiro de Pirangi, feito das fotos de caju que você mandou: polpa larga no lado da haste,
  // afinando até a ponta, com gomos rasos e um lado mais cheio; castanha em forma de rim, presa pela reentrância do meio.
- const CJ=[];let geoHaste=null,geoPolpa=null,geoCast=null,matPolpa=null,matCast=null,raio=null,cajuAnim=false,ultT=0,escMalha=null,pe=null;
- const LP=.088;   // comprimento da polpa (m)
+ const CJ=[];let escRoot=null,modoMover=false,geoHaste=null,geoPolpa=null,geoCast=null,matPolpa=null,matCast=null,raio=null,cajuAnim=false,ultT=0,escMalha=null,pe=null;
+ const LP=.066;   // comprimento da polpa (m); polpa menor e castanha grande, como ele pediu
  function feitio(){if(geoPolpa)return;
-  const pr=[[0,0],[.010,-.0004],[.019,-.0018],[.025,-.0055],[.0275,-.012],[.0282,-.022],[.0272,-.036],[.0248,-.050],[.0212,-.063],[.0172,-.074],[.0128,-.082],[.0078,-.0866],[0,-LP]].reverse().map(([x,y])=>new THREE.Vector2(x,y));   // de baixo para cima, para as faces ficarem para fora
+  const pr=[[0,0],[.010,-.0004],[.019,-.0018],[.025,-.0055],[.0275,-.012],[.0282,-.022],[.0272,-.036],[.0246,-.048],[.0205,-.060],[.0152,-.071],[.0098,-.079],[.006,-.085],[0,-.088]].map(([x,y])=>[x*.75,y*.75]).reverse().map(([x,y])=>new THREE.Vector2(x,y));   // de baixo para cima, para as faces ficarem para fora
   geoPolpa=new THREE.LatheGeometry(pr,24);const p=geoPolpa.attributes.position;
   for(let i=0;i<p.count;i++){const x=p.getX(i),y=p.getY(i),z=p.getZ(i),a=Math.atan2(z,x),u=-y/LP;
    const k=1+.045*Math.cos(5*a+.4)*Math.sin(Math.PI*Math.min(1,u*1.1))+.07*Math.cos(a)*Math.sin(Math.PI*u);   // gomos rasos e um lado mais cheio
    p.setXYZ(i,x*k+.004*Math.sin(Math.PI*u),y,z*k)}                                                         // leve curva, como nas fotos
   geoPolpa.computeVertexNormals();
-  geoCast=new THREE.SphereGeometry(.5,18,10);{const q=geoCast.attributes.position;
-   for(let i=0;i<q.count;i++){const x=q.getX(i)*2,y=q.getY(i)*1.05,z=q.getZ(i)*.85,yy=y+.42*x*x-.62-.18*Math.max(0,y)*(1-x*x);q.setXYZ(i,x*.5,yy*.5+.29,z*.5)}}
-  geoCast.scale(.036,.05,.034);geoCast.computeVertexNormals();   // rim de ~3,6 cm, com a reentrância em y≈0 encostada na ponta da polpa
+  // castanha: rim bem marcado, curvado em C, deitado sob a ponta da polpa e preso pela reentrância do meio;
+  // é ela que define o caju, então é grande (≈5,6 cm) e com a silhueta nítida
+  {const NU=48,NV=22,L=.058,Te=56*Math.PI/180,Ra=L/(2*Math.sin(Te)),W=.0135,T=.0092,P=[],I=[];
+   const w=u=>Math.sqrt(Math.max(0,1-(2*u-1)**2))*(1+.12*(2*u-1)**2);   // pontas redondas e cheias, como um rim
+   for(let a=0;a<=NU;a++){const u=a/NU,th=-Te+2*Te*u,cx=Ra*Math.sin(th),cy=Ra*(1-Math.cos(th)),nx=-Math.sin(th),ny=Math.cos(th);   // normal no plano, para fora da curva
+    const k=w(u),pinc=1-.3*Math.exp(-(((u-.5)/.12)**2));   // a reentrância do meio
+    for(let b=0;b<NV;b++){const f=b/NV*2*Math.PI,ca=Math.cos(f),sa=Math.sin(f),r=W*k*(ca>0?pinc:1);P.push(cx+nx*r*ca,cy+ny*r*ca,T*k*sa)}}
+   for(let a=0;a<NU;a++)for(let b=0;b<NV;b++){const p=a*NV+b,q=a*NV+(b+1)%NV,r=(a+1)*NV+b,t=(a+1)*NV+(b+1)%NV;I.push(p,r,q,q,r,t)}
+   geoCast=new THREE.BufferGeometry();geoCast.setAttribute("position",new THREE.Float32BufferAttribute(P,3));geoCast.setIndex(I);
+   geoCast.translate(0,-W*.84,0);geoCast.computeVertexNormals();
+  }
   matPolpa=plaBege(THREE);matPolpa.emissive=new THREE.Color(0xffb070);matPolpa.emissiveIntensity=.28;   // o brilho que chama o toque
-  matCast=plaBege(THREE);matCast.roughness=.85;geoHaste=new THREE.CylinderGeometry(.0025,.0035,.03,6);geoHaste.translate(0,.014,0);                                                          // mesma cor da escultura, mais fosca
+  matCast=plaBege(THREE);matCast.roughness=.62;geoHaste=new THREE.CylinderGeometry(.0025,.0035,.03,6);geoHaste.translate(0,.014,0);                                                          // mesma cor da escultura, mais fosca
   raio=new THREE.Raycaster()}
  function poeCajus(lista){feitio();for(const c of CJ)scene.remove(c.g);CJ.length=0;
-  lista.forEach(([x,y,z],i)=>{const g=new THREE.Group(),m=new THREE.Mesh(geoPolpa,matPolpa),n=new THREE.Mesh(geoCast,matCast),alvo=new THREE.Mesh(new THREE.SphereGeometry(.16,8,6),new THREE.MeshBasicMaterial({visible:false}));
-   n.position.y=-LP+.004;n.rotation.y=.3;alvo.position.y=-.05;const hs=new THREE.Mesh(geoHaste,matCast);g.add(m,n,alvo,hs);g.position.set(x,y,z);g.rotation.y=Math.random()*6.28;g.scale.setScalar(1.3);scene.add(g);
-   CJ.push({g,m,n,alvo,hs,i,est:"galho",s:1,sAlvo:1,vs:0})});
+  lista.forEach(([x,y,z],i)=>{x+=POS.arvore[0];z+=POS.arvore[1];const g=new THREE.Group(),m=new THREE.Mesh(geoPolpa,matPolpa),n=new THREE.Mesh(geoCast,matCast),alvo=new THREE.Mesh(new THREE.SphereGeometry(.16,8,6),new THREE.MeshBasicMaterial({visible:false}));
+   n.position.y=-LP+.004;alvo.position.y=-.05;const hs=new THREE.Mesh(geoHaste,matCast);g.add(m,n,alvo,hs);g.position.set(x,y,z);g.rotation.y=Math.random()*6.28;g.scale.setScalar(1.3);scene.add(g);
+   const c={g,m,n,alvo,hs,i,est:"galho",s:1,sAlvo:1,vs:0};CJ.push(c);viraCast(c)});
   request()}
  // onde o caju pousa: perto da borda da tela (alternando esquerda e direita), na parte de baixo do quadro, no chão
  const _v=new THREE.Vector3(),_n=new THREE.Vector2(),plano=new THREE.Plane(new THREE.Vector3(0,1,0),0);
@@ -215,17 +224,19 @@ async function init(){
    const vy=.8,h=p0.y-alvo.y,T=(vy+Math.sqrt(vy*vy+2*9.8*h))/9.8;   // tempo de voo de um lançamento leve para cima até o chão
    const yaw=new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0,1,0),Math.atan2(alvo.x-p0.x,alvo.z-p0.z));
    c.voo={p0,alvo,vy,T,t:0,q0:g.quaternion.clone(),q1:yaw.multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1,0,0),Math.PI))};c.est="caindo"}
-  else if(c.est==="chao"){c.sAlvo=Math.max(.5,c.sAlvo-.08)}   // caído: cada toque amassa mais um pouco, sem pular
+  else if(c.est==="chao"){c.sAlvo=Math.max(.8,c.sAlvo-.04)}   // caído: cada toque amassa mais um pouco, sem pular
   if(!cajuAnim){cajuAnim=true;ultT=performance.now();requestAnimationFrame(passoCajus)}return true}
+ // a castanha gira no próprio eixo para mostrar o C de perfil para a câmera
+ const _l=new THREE.Vector3();function viraCast(c){c.g.updateMatrixWorld();_l.copy(camera.position);c.g.worldToLocal(_l);c.n.rotation.y=Math.atan2(_l.x,_l.z)}
  function passoCajus(t){const dt=Math.min(.07,(t-ultT)/1000);ultT=t;let vivo=false;
   for(const c of CJ){const g=c.g;
    if(c.est==="caindo"){const V=c.voo;V.t=Math.min(V.T,V.t+dt);const f=V.t/V.T;vivo=true;
     g.position.set(V.p0.x+(V.alvo.x-V.p0.x)*f,V.p0.y+V.vy*V.t-4.9*V.t*V.t,V.p0.z+(V.alvo.z-V.p0.z)*f);
     g.quaternion.slerpQuaternions(V.q0,V.q1,Math.min(1,f*1.15));
-    if(V.t>=V.T){g.position.copy(V.alvo);g.quaternion.copy(V.q1);c.est="chao";c.sAlvo=.72;c.vs=0;c.hs.visible=false}}   // pousa de pé: polpa embaixo, castanha em cima
-   if(Math.abs(c.s-c.sAlvo)>.001||Math.abs(c.vs)>.001){const k=420,amort=2*Math.sqrt(k);c.vs+=(k*(c.sAlvo-c.s)-amort*c.vs)*dt;c.s+=c.vs*dt;   // mola criticamente amortecida: amassa sem voltar nem quicar
+    if(V.t>=V.T){g.position.copy(V.alvo);g.quaternion.copy(V.q1);c.est="chao";c.sAlvo=.9;c.vs=0;c.hs.visible=false}}   // pousa de pé: polpa embaixo, castanha em cima
+   if(Math.abs(c.s-c.sAlvo)>.001||Math.abs(c.vs)>.001){const k=1600,amort=2*Math.sqrt(k);c.vs+=(k*(c.sAlvo-c.s)-amort*c.vs)*dt;c.s+=c.vs*dt;   // mola criticamente amortecida: amassa sem voltar nem quicar
     if(c.s<c.sAlvo&&c.vs<0){c.s=c.sAlvo;c.vs=0}vivo=true}else c.s=c.sAlvo;
-   const b=1/Math.sqrt(c.s);c.m.scale.set(b,c.s,b);c.n.position.y=(-LP+.004)*c.s}   // só a polpa deforma; a castanha só acompanha a altura
+   const b=1/Math.sqrt(c.s);c.m.scale.set(b,c.s,b);c.n.position.y=(-LP+.004)*c.s;viraCast(c)}   // só a polpa deforma; a castanha só acompanha a altura
   renderer.render(scene,camera);if(vivo)requestAnimationFrame(passoCajus);else{cajuAnim=false;request()}}
 
  // chão de folhas secas de cajueiro: arrastar o dedo sobre elas varre as folhas; arrastar fora delas move a câmera como antes
@@ -265,7 +276,7 @@ async function init(){
   folhas.im.instanceMatrix.needsUpdate=true;renderer.render(scene,camera);if(A.size)requestAnimationFrame(passoFolhas);else{folhaAnim=false;request()}}
  // gestos: começar o arrasto sobre as folhas varre as folhas (a câmera fica parada); começar fora delas move a câmera; um toque no caju o derruba
  {let x0=0,y0=0,t0=0,arr=null,ult=null,tUlt=0,desliguei=false;
-  host.addEventListener("pointerdown",e=>{x0=e.clientX;y0=e.clientY;t0=performance.now();if(arr!==null||!folhas||anim||e.target!==canvas)return;
+  host.addEventListener("pointerdown",e=>{x0=e.clientX;y0=e.clientY;t0=performance.now();if(modoMover||arr!==null||!folhas||anim||e.target!==canvas)return;
    if(!e.isPrimary)return;const r=canvas.getBoundingClientRect();_n.set((e.clientX-r.left)/r.width*2-1,-((e.clientY-r.top)/r.height)*2+1);raio.setFromCamera(_n,camera);
    const p=chaoNoPonto(e.clientX,e.clientY);if(!naFolhagem(p))return;
    if(escMalha){const h=raio.intersectObject(escMalha,false)[0];if(h&&h.distance<raio.ray.origin.distanceTo(p))return}   // a escultura está na frente: é a câmera
@@ -275,6 +286,32 @@ async function init(){
   const fim=e=>{if(e.pointerId!==arr)return;arr=null;if(desliguei&&!anim)controls.enabled=true;desliguei=false};
   host.addEventListener("pointerup",fim,true);host.addEventListener("pointercancel",fim,true);
   canvas.addEventListener("pointerup",e=>{if(Math.hypot(e.clientX-x0,e.clientY-y0)<10&&performance.now()-t0<400)tocaCaju(e)})}
+
+ // modo de posicionar (no menu "…"): arrastar o Pedro ou o cajueiro pelo chão, só na horizontal, sem mudar a altura.
+ // A câmera fica parada enquanto se arrasta uma peça. As posições aparecem no painel e ficam guardadas neste aparelho.
+ function salvaPos(){try{localStorage.setItem("pedro-poti-pos-v1",JSON.stringify(POS))}catch{}mostraPos()}
+ function mostraPos(){const f=v=>(v>=0?"+":"")+v.toFixed(2).replace(".",",");const a=document.getElementById("pos-pedro"),b=document.getElementById("pos-arvore");
+  if(a)a.textContent=`lado ${f(POS.pedro[0])} m · frente ${f(POS.pedro[1])} m`;if(b)b.textContent=`lado ${f(POS.arvore[0])} m · frente ${f(POS.arvore[1])} m`}
+ function moveObj(qual,dx,dz){if(!dx&&!dz)return;if(qual==="pedro"){POS.pedro[0]+=dx;POS.pedro[1]+=dz;escRoot.position.x+=dx;escRoot.position.z+=dz;escRoot.updateMatrixWorld(true);if(pe){pe.x+=dx;pe.z+=dz}}
+  else{POS.arvore[0]+=dx;POS.arvore[1]+=dz;arvore.position.x+=dx;arvore.position.z+=dz;arvore.updateMatrixWorld(true);for(const c of CJ)if(c.est==="galho"){c.g.position.x+=dx;c.g.position.z+=dz}}
+  request()}
+ const altura=new THREE.Plane(new THREE.Vector3(0,1,0),0);   // plano horizontal na altura onde o dedo tocou a peça
+ function noPlano(cx,cy){const r=canvas.getBoundingClientRect();_n.set((cx-r.left)/r.width*2-1,-((cy-r.top)/r.height)*2+1);raio.setFromCamera(_n,camera);return raio.ray.intersectPlane(altura,new THREE.Vector3())}
+ {let arr=null,qual=null,ult=null,desliguei=false;
+  host.addEventListener("pointerdown",e=>{if(!modoMover||arr!==null||e.target!==canvas||!e.isPrimary)return;const r=canvas.getBoundingClientRect();_n.set((e.clientX-r.left)/r.width*2-1,-((e.clientY-r.top)/r.height)*2+1);raio.setFromCamera(_n,camera);
+   const hs=[];if(escRoot){const h=raio.intersectObject(escRoot,true)[0];if(h)hs.push(["pedro",h.distance])}if(arvore){const h=raio.intersectObject(arvore,true)[0];if(h)hs.push(["arvore",h.distance])}
+   if(!hs.length)return;hs.sort((a,b)=>a[1]-b[1]);qual=hs[0][0];altura.constant=-raio.ray.at(hs[0][1],_v).y;ult=noPlano(e.clientX,e.clientY);if(!ult)return;arr=e.pointerId;
+   if(controls.enabled){controls.enabled=false;desliguei=true}e.stopPropagation()},true);
+  host.addEventListener("pointermove",e=>{if(e.pointerId!==arr)return;const p=noPlano(e.clientX,e.clientY);if(!p)return;moveObj(qual,p.x-ult.x,p.z-ult.z);ult=p;mostraPos()},true);
+  const fim=e=>{if(e.pointerId!==arr)return;arr=null;if(desliguei&&!anim)controls.enabled=true;desliguei=false;salvaPos()};
+  host.addEventListener("pointerup",fim,true);host.addEventListener("pointercancel",fim,true)}
+ {const bt=document.getElementById("mais"),pn=document.getElementById("painel"),mv=document.getElementById("mover"),cp=document.getElementById("copiar"),zr=document.getElementById("zerar");
+  if(bt){bt.addEventListener("click",()=>{const ab=pn.hidden;pn.hidden=!ab;bt.setAttribute("aria-expanded",String(ab))});
+   mv.addEventListener("change",()=>{modoMover=mv.checked;host.classList.toggle("movendo",modoMover)});
+   cp.addEventListener("click",async()=>{const t=`Pedro: lado ${POS.pedro[0].toFixed(3)} m, frente ${POS.pedro[1].toFixed(3)} m; Cajueiro: lado ${POS.arvore[0].toFixed(3)} m, frente ${POS.arvore[1].toFixed(3)} m (deslocamento em relação à prévia)`;
+    try{await navigator.clipboard.writeText(t);cp.textContent="Copiado"}catch{cp.textContent="Não deu para copiar"}setTimeout(()=>cp.textContent="Copiar posições",1600)});
+   zr.addEventListener("click",()=>{moveObj("pedro",-POS.pedro[0],-POS.pedro[1]);if(arvore)moveObj("arvore",-POS.arvore[0],-POS.arvore[1]);salvaPos()});
+   mostraPos()}}
  if(/[?&]teste/.test(location.search))window.__pedro={camera,controls,THREE,renderer,scene,PS,leve,get pts(){return pts},get mexeu(){return mexeu},request,recentra,CJ,get folhas(){return folhas},get pe(){return pe}};   // testes locais
  return{mostra}}
 
