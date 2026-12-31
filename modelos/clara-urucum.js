@@ -23,10 +23,18 @@ export const P = {
   forma: { altura: 1.85, raioCopa: 1.25, centroCopa: 1.1, achatado: 0.78 },   // arbusto na altura da Clara (pedido dele: "na altura dela")
   tronco: { altura: 0.28, raio: 0.042, inclina: 0.10, sapata: 1.6 },
   galhos: { principais: 6, niveis: 3, comp: [0.95, 1.25], abertura: [0.62, 1.05], filhos: [5, 4, 4], encurta: 0.68, tropismo: 0.10, ruido: 0.16 },
-  folhas: { passo: 0.045, comp: [0.1, 0.16], larg: 0.62, peciolo: [0.045, 0.08], dobra: 0.22, queda: 0.35 },
-  frutos: { pontas: 0.40, cachos: [16, 9], porCacho: [4, 8], comp: 0.042, abertos: 0.32, espinhos: 46, sementes: 26 },
-  flores: { pontas: 0.08, cachos: [7, 4], porCacho: [3, 6], raio: 0.024 },
+  folhas: { passo: 0.036, comp: [0.1, 0.16], larg: 0.62, peciolo: [0.045, 0.08], dobra: 0.22, queda: 0.35 },
+  frutos: { pontas: 0.45, cachos: [26, 14], porCacho: [4, 8], comp: 0.042, abertos: 0.32, espinhos: 46, sementes: 26 },
+  flores: { pontas: 0.08, cachos: [10, 6], porCacho: [3, 6], raio: 0.024 },
   vento: 0.6,
+  // fundo cheio: mais pés de urucum em camadas atrás e dos lados (gerador mais simples, para o iPhone), cada um com sua semente
+  fundo: [
+    { semente: 21, x: -1.7, z: -2.2, rot: 1.1, tam: 1.1 },
+    { semente: 33, x: 1.8, z: -2.4, rot: 2.3, tam: 1.2 },
+    { semente: 47, x: 0.3, z: -3.7, rot: 4.0, tam: 1.45 },
+    { semente: 58, x: -1.75, z: -0.95, rot: 5.2, tam: 0.8 },
+    { semente: 64, x: 1.7, z: -1.05, rot: 0.4, tam: 0.8 },
+  ],
   // chão de areia seca em volta da Clara, em malha fina (mais densa perto dela) que o dedo cava e empurra
   areia: { raio: 5, aneis: [72, 46], lados: [144, 92], potencia: 1.7, ondas: 0.006, cor: 0xd8c29a, pincel: 0.085, fundo: 0.03, borda: 1.8 },
   // todo no vermelho do PLA da Clara (pla-vermelho do visualizador: 0xa60935); mais escuro que ela, para a figura se destacar da copa; frutos e sementes mais perto do tom dela
@@ -103,7 +111,7 @@ export function gerar(THREE, opcoes = {}) {
     if (pts.length < 2) return;
     const n = pts.length, rFim = Math.max(0.004, r0 * 0.22);
     for (let i = 0; i < n; i++) { const t = i / (n - 1); let r = r0 + (rFim - r0) * Math.pow(t, 0.8); const dd = i * passo; if (nivel > 0 && dd < 3 * r0) r *= 1 + 0.55 * (1 - dd / (3 * r0)) ** 2; rs.push(r); }
-    const lados = leve ? (r0 > 0.03 ? 7 : r0 > 0.012 ? 5 : 4) : (r0 > 0.03 ? 10 : r0 > 0.012 ? 7 : 5);
+    const lados = leve ? (r0 > 0.03 ? 6 : r0 > 0.012 ? 4 : 3) : (r0 > 0.03 ? 10 : r0 > 0.012 ? 7 : 5);
     tubo(pts, rs, lados, corCasca(rG), false);
     const realComp = L2;
     if (nivel < G.niveis) {
@@ -443,6 +451,18 @@ export function areia(THREE, leve, U, env, envI) {
   return { mesh, cava, dispose, tri: id.length / 3, pos };
 }
 
+// parâmetros de um pé do fundo: dois níveis de galho, folhas mais espaçadas e maiores, menos frutos (pesa menos)
+export function pFundo(f) {
+  const t = f.tam;
+  return Object.assign({}, P, { semente: f.semente, lugar: { x: f.x, z: f.z, rot: f.rot },
+    forma: { altura: 1.85 * t, raioCopa: 1.15 * t, centroCopa: 1.05 * t, achatado: 0.8 },
+    tronco: { altura: 0.3 * t, raio: 0.045 * t, inclina: 0.12, sapata: 1.6 },
+    galhos: Object.assign({}, P.galhos, { principais: 5, niveis: 2, filhos: [6, 5], comp: [0.85 * t, 1.15 * t] }),
+    folhas: Object.assign({}, P.folhas, { passo: 0.06, comp: [0.13, 0.2] }),
+    frutos: Object.assign({}, P.frutos, { cachos: [10, 5], espinhos: 18, sementes: 10 }),
+    flores: Object.assign({}, P.flores, { cachos: [3, 2] }) });
+}
+
 // posição no espaço da Clara (m) → espaço do GLB: o GLB da Clara tem 0,269 de altura com o pé em y = 0
 export function posicionar(THREE, root, arv) {
   root.updateMatrixWorld(true);
@@ -475,11 +495,19 @@ export default function criar({ THREE, scene, root, camera, renderer, leve, imer
   const arv = new THREE.Group(); arv.name = "urucum";
   for (const k of Object.keys(g)) { if (!g[k].index.count) continue; const m = new THREE.Mesh(g[k], mats[k]); m.name = "urucum-" + k; arv.add(m); }
   const { box, cGLB } = posicionar(THREE, root, arv);
+  // pés do fundo, nos mesmos materiais (a janela pontilhada vale para eles também)
+  const fundos = [];
+  for (const f of (leve ? P.fundo.slice(0, 3) : P.fundo)) {   // no celular, só os três de trás
+    const Gf = gerar(THREE, { leve, P: pFundo(f) }), a2 = new THREE.Group(); a2.name = "urucum-fundo";
+    for (const k of Object.keys(Gf.geos)) { if (!Gf.geos[k].index.count) continue; const m = new THREE.Mesh(Gf.geos[k], mats[k]); a2.add(m); }
+    const esc0 = posicionar.ultimo.esc; a2.scale.setScalar(esc0); a2.rotation.y = f.rot; a2.position.set(cGLB.x + f.x * esc0, box.min.y, cGLB.z + f.z * esc0);
+    arv.parent ? arv.parent.add(a2) : fundos.push(a2); G.tri += Gf.tri;
+  }
   // sombra de contato da copa (disco suave, sem sombra em tempo real), um pouco abaixo da sombra da Clara
   const sc = document.createElement("canvas"); sc.width = sc.height = 128; const cx = sc.getContext("2d"), gr = cx.createRadialGradient(64, 64, 0, 64, 64, 64); gr.addColorStop(0, "rgba(0,0,0,.42)"); gr.addColorStop(.55, "rgba(0,0,0,.2)"); gr.addColorStop(1, "rgba(0,0,0,0)"); cx.fillStyle = gr; cx.fillRect(0, 0, 128, 128);
   const somb = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(sc), transparent: true, depthWrite: false }));
   somb.rotation.x = -Math.PI / 2; somb.position.set(0.12, 0.0005, 0.12); somb.scale.setScalar(P.forma.raioCopa * 2.3); somb.renderOrder = -1;   // a areia faz o chão: a sombra falsa da copa ficaria embaixo dela, então não entra
-  const grupo = new THREE.Group(); grupo.name = "clara-urucum"; grupo.add(arv); scene.add(grupo);
+  const grupo = new THREE.Group(); grupo.name = "clara-urucum"; grupo.add(arv, ...fundos); scene.add(grupo);
   const A = areia(THREE, leve, U, env, envI); A.mesh.scale.setScalar(posicionar.ultimo.esc); A.mesh.position.set(cGLB.x, box.min.y, cGLB.z); grupo.add(A.mesh);
   const pos = () => { root.updateMatrixWorld(true); grupo.matrix.copy(root.matrixWorld); grupo.matrixAutoUpdate = false; grupo.matrixWorldNeedsUpdate = true; };
   pos();
@@ -508,12 +536,17 @@ export default function criar({ THREE, scene, root, camera, renderer, leve, imer
     if (frente) return null;   // uma peça da Clara está na frente (caixa de cada peça, não da figura inteira)
     return pl.clone();
   };
-  const onDown = (e) => { ids.add(e.pointerId); if (ids.size > 1) { if (mexendo) { mexendo = null; camLivre(true); } return; } if (imersivo || !grupo.visible) return; const p = naAreia(e); if (!p) return; mexendo = { p, id: e.pointerId }; camLivre(false); A.cava(p, p); };
-  const onMove = (e) => { if (!mexendo || e.pointerId !== mexendo.id) return; const p = naAreia(e); if (!p) return; A.cava(mexendo.p, p); mexendo.p = p; };
-  const onUp = (e) => { ids.delete(e.pointerId); if (mexendo && e.pointerId === mexendo.id) { mexendo = null; camLivre(true); } };
-  let antes = true; const camLivre = (v) => { if (!orbita) return; if (!v) { antes = orbita.enabled; orbita.enabled = false; } else orbita.enabled = antes; };   // com a câmera presa o OrbitControls ignora o arraste
+  // a câmera continua girando com o arraste em qualquer lugar; para mexer na areia, segure o dedo nela um instante (~0,3 s) e arraste
+  let segura = null;
+  const solta = () => { if (segura && segura.timer) clearTimeout(segura.timer); segura = null; };
+  const onDown = (e) => { ids.add(e.pointerId); if (ids.size > 1) { solta(); if (mexendo) { mexendo = null; camLivre(true); } return; } if (imersivo || !grupo.visible) return; const p = naAreia(e); if (!p) return;
+    solta(); segura = { p, id: e.pointerId, x: e.clientX, y: e.clientY, timer: setTimeout(() => { if (!segura || ids.size !== 1) return; mexendo = { p: segura.p, id: segura.id }; segura = null; camLivre(false); A.cava(mexendo.p, mexendo.p); }, 300) }; };
+  const onMove = (e) => { if (segura && e.pointerId === segura.id && Math.hypot(e.clientX - segura.x, e.clientY - segura.y) > 8) solta();   // andou antes: é giro de câmera
+    if (!mexendo || e.pointerId !== mexendo.id) return; const p = naAreia(e); if (!p) return; A.cava(mexendo.p, p); mexendo.p = p; };
+  const onUp = (e) => { ids.delete(e.pointerId); if (segura && e.pointerId === segura.id) solta(); if (mexendo && e.pointerId === mexendo.id) { mexendo = null; camLivre(true); } };
+  const camLivre = (v) => { if (orbita) orbita.enabled = !!v; };   // ao soltar a câmera sempre volta livre
   if (el && !imersivo) { el.addEventListener("pointerdown", onDown, CAP); el.addEventListener("pointermove", onMove, CAP); addEventListener("pointerup", onUp, CAP); addEventListener("pointercancel", onUp, CAP); }
-  function dispose() { if (el) { el.removeEventListener("pointerdown", onDown, CAP); el.removeEventListener("pointermove", onMove, CAP); removeEventListener("pointerup", onUp, CAP); removeEventListener("pointercancel", onUp, CAP); } A.dispose(); scene.remove(grupo); arv.traverse((o) => { if (o.isMesh) { o.geometry.dispose(); o.material.dispose(); } }); T.cascaN.dispose(); T.cascaC.dispose(); T.folhaN.dispose(); }
+  function dispose() { solta(); if (el) { el.removeEventListener("pointerdown", onDown, CAP); el.removeEventListener("pointermove", onMove, CAP); removeEventListener("pointerup", onUp, CAP); removeEventListener("pointercancel", onUp, CAP); } A.dispose(); scene.remove(grupo); grupo.traverse((o) => { if (o.isMesh && o.name !== "areia") o.geometry.dispose(); }); Object.values(mats).forEach((m) => m.dispose()); T.cascaN.dispose(); T.cascaC.dispose(); T.folhaN.dispose(); }
   function ocultar(v) { oculto = !!v; grupo.visible = !oculto; }
   void renderer; void imersivo;
   return { tick, dispose, ocultar, grupo, P, stats: G.stats, tri: G.tri + A.tri, areia: A };
