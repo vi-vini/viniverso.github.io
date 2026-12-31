@@ -65,9 +65,10 @@ async function carregaLuz(THREE){const tl=new THREE.TextureLoader(),L=CFG.luz,v=
 let S=null;
 async function init(){
  const [THREE,{OrbitControls},{GLTFLoader},{MeshoptDecoder}]=await Promise.all([import("three"),import("three/addons/controls/OrbitControls.js"),import("three/addons/loaders/GLTFLoader.js"),import("three/addons/libs/meshopt_decoder.module.js")]);
- let renderer;try{renderer=new THREE.WebGLRenderer({canvas,antialias:!IOS,powerPreference:IOS?"default":"high-performance"})}catch(e){throw new Error("webgl")}
+ let renderer;try{renderer=new THREE.WebGLRenderer({canvas,antialias:!IOS,powerPreference:IOS?"default":"high-performance",logarithmicDepthBuffer:true})}catch(e){throw new Error("webgl")}
  let pr=Math.min(window.devicePixelRatio||1,IOS?2:weak?1.5:2);
  renderer.localClippingEnabled=true;   // corta as raízes do cajueiro no nível do chão da escultura
+ // profundidade logarítmica: os galhos do cajueiro se cruzam de propósito, e no iPhone a profundidade comum não separa as superfícies a 5–15 m, então elas tremiam ao girar
  renderer.setPixelRatio(pr);renderer.toneMapping=THREE.NeutralToneMapping;renderer.toneMappingExposure=1.2;
  const scene=new THREE.Scene();scene.background=new THREE.Color(CFG.fundo);scene.environment=estudio(THREE);scene.environmentIntensity=1.3;
  if(IOS){scene.add(new THREE.HemisphereLight(0xfff1e6,0x3a1410,1.6));const f=new THREE.DirectionalLight(0xffffff,.8);f.position.set(-2,1.5,3);scene.add(f)}   // como no Felipe
