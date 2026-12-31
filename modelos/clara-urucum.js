@@ -36,8 +36,10 @@ export const P = {
     { semente: 64, x: 1.7, z: -1.05, rot: 0.4, tam: 0.8 },
   ],
   // chão de areia seca em volta da Clara, em malha fina (mais densa perto dela) que o dedo cava e empurra
-  areia: { raio: 5, aneis: [72, 46], lados: [144, 92], potencia: 1.7, ondas: 0.006, cor: 0xb98a63, pincel: 0.085, fundo: 0.03, borda: 1.8 },
+  areia: { raio: 14, aneis: [72, 46], lados: [144, 92], potencia: 1.7, ondas: 0.006, cor: 0xb98a63, pincel: 0.085, fundo: 0.03, borda: 1.8 },
   // tudo no PLA bege do visualizador (pla-bege: 0xc89770), a mesma paleta do Felipe e do Pedro (antes era o vermelho 0xa60935); mais escuro que ela, para a figura se destacar da copa; frutos e sementes mais perto do tom dela
+  urucum: false,   // ele pediu o paredão de falésias no lugar do urucum (31/12); true volta os pés de urucum
+  falesia: { z: -5.3, escala: 0.58, larg: 17, curva: 0.028, passo: [0.3, 0.5], linhas: [56, 34], recuo: 0.5 },   // paredão atrás dela (metros na escala da Clara de 1,7 m), do experimento "Falésias de Cotovelo"
   vermelho: 0xc89770, tom: { casca: 0.42, folha: 0.6, fruto: 0.95, dentro: 0.7, semente: 1.1, flor: 0.85 },
 };
 
@@ -464,6 +466,33 @@ export function pFundo(f) {
 }
 
 // posição no espaço da Clara (m) → espaço do GLB: o GLB da Clara tem 0,269 de altura com o pé em y = 0
+// ── paredão de falésia: a mesma forma da costa do experimento "Falésias de Cotovelo" (altura, parede e barro caído),
+// aqui em linha reta atrás da Clara e em escala menor; camadas de sedimento nos tons do PLA bege
+const _fh = (x, y) => { let n = Math.imul(x | 0, 374761393) + Math.imul(y | 0, 668265263) + Math.imul(5, 1274126177) | 0; n = Math.imul(n ^ n >>> 13, 1274126177); return ((n ^ n >>> 16) >>> 0) / 4294967296; };
+function fn2(x, y = 0) { const i = Math.floor(x), j = Math.floor(y); let f = x - i, g = y - j; f = f * f * (3 - 2 * f); g = g * g * (3 - 2 * g); return (_fh(i, j) * (1 - f) + _fh(i + 1, j) * f) * (1 - g) + (_fh(i, j + 1) * (1 - f) + _fh(i + 1, j + 1) * f) * g; }
+const fl = (a, b, x) => { x = Math.min(1, Math.max(0, (x - a) / (b - a))); return x * x * (3 - 2 * x); };
+const fAltura = s => 13.6 + 4.4 * (fn2(s / 38, 1) - .5) + 2.2 * (fn2(s / 10, 2) - .5) + 1.7 * (fl(.35, .65, fn2(s / 4.2, 3)) - .5) * fl(.3, .7, fn2(s / 14, 4)) + 1.0 * (fn2(s / 1.0, 5) - .5);
+const fMonte = s => Math.max(0, 13 * (fn2(s / 14, 6) - .44) + 2.2 * (fn2(s / 2.7, 7) - .35)) * fl(.2, .55, fn2(s / 33, 60) + .2);
+function fParede(s, y, H) { const v = y / H, m = fMonte(s) * 0.45;
+  let o = 1.5 * Math.pow(1 - v, 1.7) + 3.4 * (fn2(s / 19, 8) - .5) + (3.4 * (fn2(s / 6.5 + v * .25, 9) - .5) + 1.7 * (fn2(s / 2.4 + v * .6, 10) - .5)) * (.6 + .4 * fl(1, .7, v)) + .55 * (fn2(s / 2.3, y / 2.6) - .5);
+  o -= fl(.965, 1, v) * .35; if (m > y) o += (m - y) * (.95 + .35 * (fn2(s / 3.3, 11) - .5)) + .4 * (fn2(s / 1.3, y / 1.1 + 40) - .5); return o; }
+export function falesia(THREE, leve, U, env, envI) {
+  const Q = P.falesia, k = Q.escala, ds = Q.passo[leve ? 1 : 0], R = Q.linhas[leve ? 1 : 0], c0 = new THREE.Color(P.vermelho);
+  const pos = [], cor = [], idx = []; let ncol = 0;
+  for (let s = -Q.larg; s <= Q.larg + 1e-6; s += ds, ncol++) {
+    const ss = s / k + 120, H = fAltura(ss);   // ss: o mesmo trecho da costa do experimento, medido na escala dele
+    for (let j = 0; j < R; j++) { const a = j / (R - 1), y = H * a, o = fParede(ss, y, H) * Q.recuo;
+      const x = s, Y = (y - 0.35 * (1 - a)) * k, z = Q.z + o * k + Q.curva * s * s; pos.push(x, Y, z);   // em arco: de lado a parede continua atrás dela
+      const banda = 0.5 + 0.5 * Math.sin(y * 1.9 + fn2(ss / 9, y / 3) * 3.2), estria = fn2(ss * 1.7, y * 0.12), topo = fl(.93, 1, a);
+      const lam = fl(.55, .8, fn2(ss / 30, y / 1.3 + 90)) * (0.5 + 0.5 * Math.sin(y * 0.8 + 1.3));   // faixas largas de sedimento, mais claras e mais escuras
+      const t = (0.66 + 0.42 * banda) * (0.8 + 0.3 * estria) * (1 - 0.3 * topo) * (0.85 + 0.25 * lam) * (0.92 + 0.1 * fn2(ss / 3, y / 2 + 7));
+      cor.push(c0.r * t * 1.04, c0.g * t, c0.b * t * 0.95); } }
+  for (let i = 0; i < ncol - 1; i++) for (let j = 0; j < R - 1; j++) { const a = i * R + j, b = a + R; idx.push(a, b, a + 1, a + 1, b, b + 1); }
+  const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute("color", new THREE.Float32BufferAttribute(cor, 3)); g.setIndex(idx); g.computeVertexNormals();
+  const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.92, metalness: 0, side: THREE.DoubleSide, envMap: env, envMapIntensity: envI }); patch(m, U, false, true);
+  const mesh = new THREE.Mesh(g, m); mesh.name = "falesia"; return { mesh, tri: idx.length / 3 };
+}
+
 export function posicionar(THREE, root, arv) {
   root.updateMatrixWorld(true);
   const inv = new THREE.Matrix4().copy(root.matrixWorld).invert(), box = new THREE.Box3();
@@ -478,7 +507,7 @@ export default function criar({ THREE, scene, root, camera, renderer, leve, imer
   // a versão de exposição (#modelo-clara-camarao, endereço dos QR Codes) continua só com a escultura, como estava
   if (!imersivo && typeof document !== "undefined" && document.body && document.body.dataset.expo === "1") return { tick() {}, dispose() {}, ocultar() {}, grupo: null };
   const calm = typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
-  const G = gerar(THREE, { leve }), T = texturas(THREE, leve), g = G.geos;
+  const G = P.urucum ? gerar(THREE, { leve }) : { geos: {}, tri: 0, stats: {} }, T = texturas(THREE, leve), g = G.geos;
   const U = { uT: { value: 0 }, uVento: { value: calm ? 0 : P.vento }, uCam: { value: new THREE.Vector3() }, uAlvo: { value: new THREE.Vector3() }, uRaio: { value: 0 }, uCeu: { value: 1.0 } };
   const env = scene.environment || null, envI = scene.environment ? (scene.environmentIntensity ?? 0.7) : 0;
   const std = (o, vento, tom) => { const m = new THREE.MeshStandardMaterial(Object.assign({ color: new THREE.Color(P.vermelho).multiplyScalar(tom), metalness: 0, envMap: env, envMapIntensity: envI }, o)); patch(m, U, vento); return m; };
@@ -497,7 +526,7 @@ export default function criar({ THREE, scene, root, camera, renderer, leve, imer
   const { box, cGLB } = posicionar(THREE, root, arv);
   // pés do fundo, nos mesmos materiais (a janela pontilhada vale para eles também)
   const fundos = [];
-  for (const f of (leve ? P.fundo.slice(0, 3) : P.fundo)) {   // no celular, só os três de trás
+  for (const f of (!P.urucum ? [] : leve ? P.fundo.slice(0, 3) : P.fundo)) {   // no celular, só os três de trás
     const Gf = gerar(THREE, { leve, P: pFundo(f) }), a2 = new THREE.Group(); a2.name = "urucum-fundo";
     for (const k of Object.keys(Gf.geos)) { if (!Gf.geos[k].index.count) continue; const m = new THREE.Mesh(Gf.geos[k], mats[k]); a2.add(m); }
     const esc0 = posicionar.ultimo.esc; a2.scale.setScalar(esc0); a2.rotation.y = f.rot; a2.position.set(cGLB.x + f.x * esc0, box.min.y, cGLB.z + f.z * esc0);
@@ -509,6 +538,7 @@ export default function criar({ THREE, scene, root, camera, renderer, leve, imer
   somb.rotation.x = -Math.PI / 2; somb.position.set(0.12, 0.0005, 0.12); somb.scale.setScalar(P.forma.raioCopa * 2.3); somb.renderOrder = -1;   // a areia faz o chão: a sombra falsa da copa ficaria embaixo dela, então não entra
   const grupo = new THREE.Group(); grupo.name = "clara-urucum"; grupo.add(arv, ...fundos); scene.add(grupo);
   const A = areia(THREE, leve, U, env, envI); A.mesh.scale.setScalar(posicionar.ultimo.esc); A.mesh.position.set(cGLB.x, box.min.y, cGLB.z); grupo.add(A.mesh);
+  const FA = falesia(THREE, leve, U, env, envI); FA.mesh.scale.setScalar(posicionar.ultimo.esc); FA.mesh.position.copy(A.mesh.position); grupo.add(FA.mesh); G.tri += FA.tri;
   // folhas secas caídas na areia (instâncias de uma folha só): mais perto do urucum e em volta dos pés dela; acompanham a areia por baixo
   {
     const NU = 9, Lf = new THREE.BufferGeometry(), vs = [], ns = [], us = [], ix = [];
