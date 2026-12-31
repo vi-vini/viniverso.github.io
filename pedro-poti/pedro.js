@@ -12,7 +12,7 @@ const CFG={
  camera:{az:0,el:3,encher:[.05,.05],lados:.05},   // de frente; folga de 5% em cima, 5% embaixo e 5% de cada lado
  ps1:{hz:12,trem:.3,grade:1.5,rosto:{c:[-.045,1.45,.0],r:[.075,.1,.09]}},   // tremor PS1, só com ?tremor no endereço; o rosto (elipsoide no espaço do GLB) fica de fora
  fundo:0x0e0202,
- cajueiro:{sementes:[0,2,3,4,6,7,8,9,12],inicial:0,glb:s=>`modelos/cajueiro-v${s}.glb`,leve:s=>`modelos/cajueiro-leve-v${s}.glb`,cajus:s=>`modelos/cajus-v${s}.json`,casca:"modelos/cajueiro-casca-relevo.jpg",folha:"modelos/cajueiro-folha-relevo.png",cascaM:0.8,cascaForca:1.1,folhaForca:0.9}};   // cajueiro já posicionado: tronco ~1,5 m atrás e 1,6 m à direita do próprio Pedro (esquerda da tela), cortado no chão (y=0)
+ cajueiro:{sementes:[0],inicial:0,glb:s=>`modelos/cajueiro-v${s}.glb`,leve:s=>`modelos/cajueiro-leve-v${s}.glb`,cajus:s=>`modelos/cajus-v${s}.json`,casca:"modelos/cajueiro-casca-relevo.jpg",folha:"modelos/cajueiro-folha-relevo.png",cascaM:0.8,cascaForca:1.1,folhaForca:0.9}};   // cajueiro já posicionado: tronco ~1,5 m atrás e 1,6 m à direita do próprio Pedro (esquerda da tela), cortado no chão (y=0)
 
 const $=s=>document.querySelector(s),canvas=$("#stage"),host=$("#viewer");
 const IOS=/iP(hone|ad|od)/.test(navigator.userAgent)||(navigator.platform==="MacIntel"&&navigator.maxTouchPoints>1);
@@ -142,7 +142,7 @@ async function init(){
  const loader=new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
  async function mostra(){
   const [gltf,lz]=await Promise.all([loader.loadAsync(leve?CFG.leve:CFG.glb),carregaLuz(THREE)]);
-  const root=gltf.scene;let malha=null;root.traverse(o=>{if(!malha&&o.isMesh)malha=o});
+  const root=gltf.scene;let malha=null;root.traverse(o=>{if(!malha&&o.isMesh)malha=o});escMalha=malha;
   const src=malha.material,m=plaBege(THREE);m.normalMap=src.normalMap;m.normalScale.copy(src.normalScale);m.aoMap=src.aoMap;malha.material=m;comLuz(THREE,m,lz,CFG.luz);ps1Patch(m);
   root.updateMatrixWorld(true);const inv=malha.matrixWorld.clone().invert(),R=CFG.ps1.rosto;PS.uFaceC.value.fromArray(R.c).applyMatrix4(inv);PS.uFaceR.value.fromArray(R.r).divideScalar(malha.scale.x||1);
   const p=malha.geometry.attributes.position;pts=[];for(let i=0;i<p.count;i++)pts.push(new THREE.Vector3().fromBufferAttribute(p,i).applyMatrix4(malha.matrixWorld));
@@ -166,7 +166,7 @@ async function init(){
  async function cajueiro(){try{const C=CFG.cajueiro,tl=new THREE.TextureLoader();
   const [tc,tf]=await Promise.all([tl.loadAsync(C.casca),tl.loadAsync(C.folha)]);chao=[new THREE.Plane(new THREE.Vector3(0,1,0),0)];
   for(const t of [tc,tf]){t.anisotropy=4;t.colorSpace=THREE.NoColorSpace}tc.wrapS=tc.wrapT=THREE.RepeatWrapping;texC={tc,tf};
-  controleSemente();await semente(C.inicial)}catch(e){console.error("cajueiro:",e)}}
+  await semente(C.inicial);chaoDeFolhas()}catch(e){console.error("cajueiro:",e)}}
  async function semente(s){const C=CFG.cajueiro,n=++pedido,w=document.getElementById("semente");if(w)w.classList.add("carregando");
   try{let g=cache.get(s);if(!g){g=(await loader.loadAsync(leve?C.leve(s):C.glb(s))).scene;
     g.traverse(o=>{if(!o.isMesh)return;const m=plaBege(THREE);m.clippingPlanes=chao;
@@ -177,46 +177,105 @@ async function init(){
    if(arvore)scene.remove(arvore);arvore=g;scene.add(g);await renderer.compileAsync(scene,camera);request();
    fetch(C.cajus(s)).then(r=>r.json()).then(l=>{if(n===pedido)poeCajus(l)}).catch(e=>console.error("cajus:",e))}catch(e){console.error("cajueiro "+s+":",e)}
   finally{if(n===pedido){const w=document.getElementById("semente");if(w)w.classList.remove("carregando")}}}
- // cajus: pendurados nos galhos, com um brilho leve para serem achados; um toque faz o caju cair com gravidade,
- // quicar e amassar um pouco no chão, como um corpo mole; um toque no caju caído o faz pular de novo.
- const CJ=[];let geoCaju=null,geoCast=null,matCaju=null,raio=null,cajuAnim=false,ultT=0;
- function feitio(){if(geoCaju)return;
-  const pr=[[0,0],[.14,-.005],[.25,-.04],[.3,-.13],[.31,-.32],[.295,-.55],[.26,-.75],[.2,-.9],[.12,-.98],[0,-1]].map(([x,y])=>new THREE.Vector2(x,y));
-  geoCaju=new THREE.LatheGeometry(pr,16);geoCaju.scale(.1,.1,.1);
-  geoCast=new THREE.SphereGeometry(.5,14,8);{const p=geoCast.attributes.position;for(let i=0;i<p.count;i++){const x=p.getX(i)*2,y=p.getY(i)*1.05,z=p.getZ(i)*.85,yy=y+.42*x*x-.62-.18*Math.max(0,y)*(1-x*x);p.setXYZ(i,x*.5,yy*.5,z*.5)}geoCast.computeVertexNormals();geoCast.scale(.065,.065,.065);geoCast.translate(0,-.1,0)}
-  matCaju=plaBege(THREE);matCaju.emissive=new THREE.Color(0xffb070);matCaju.emissiveIntensity=.28;   // o brilho que chama o toque
+ // cajus: pendurados nos galhos, com um brilho leve para serem achados. Um toque faz o caju cair para um dos lados da tela;
+ // no ar ele vira, e pousa de pé sobre a parte larga, com a castanha em cima. Ao pousar ele não quica: só a polpa
+ // (o pseudofruto) amassa e fica amassada; a castanha é dura e não deforma. Um toque no caju caído amassa mais um pouco.
+ // Forma tirada do cajueiro de Pirangi, feito das fotos de caju que você mandou: polpa larga no lado da haste,
+ // afinando até a ponta, com gomos rasos e um lado mais cheio; castanha em forma de rim, presa pela reentrância do meio.
+ const CJ=[];let geoHaste=null,geoPolpa=null,geoCast=null,matPolpa=null,matCast=null,raio=null,cajuAnim=false,ultT=0,escMalha=null,pe=null;
+ const LP=.088;   // comprimento da polpa (m)
+ function feitio(){if(geoPolpa)return;
+  const pr=[[0,0],[.010,-.0004],[.019,-.0018],[.025,-.0055],[.0275,-.012],[.0282,-.022],[.0272,-.036],[.0248,-.050],[.0212,-.063],[.0172,-.074],[.0128,-.082],[.0078,-.0866],[0,-LP]].reverse().map(([x,y])=>new THREE.Vector2(x,y));   // de baixo para cima, para as faces ficarem para fora
+  geoPolpa=new THREE.LatheGeometry(pr,24);const p=geoPolpa.attributes.position;
+  for(let i=0;i<p.count;i++){const x=p.getX(i),y=p.getY(i),z=p.getZ(i),a=Math.atan2(z,x),u=-y/LP;
+   const k=1+.045*Math.cos(5*a+.4)*Math.sin(Math.PI*Math.min(1,u*1.1))+.07*Math.cos(a)*Math.sin(Math.PI*u);   // gomos rasos e um lado mais cheio
+   p.setXYZ(i,x*k+.004*Math.sin(Math.PI*u),y,z*k)}                                                         // leve curva, como nas fotos
+  geoPolpa.computeVertexNormals();
+  geoCast=new THREE.SphereGeometry(.5,18,10);{const q=geoCast.attributes.position;
+   for(let i=0;i<q.count;i++){const x=q.getX(i)*2,y=q.getY(i)*1.05,z=q.getZ(i)*.85,yy=y+.42*x*x-.62-.18*Math.max(0,y)*(1-x*x);q.setXYZ(i,x*.5,yy*.5+.29,z*.5)}}
+  geoCast.scale(.036,.05,.034);geoCast.computeVertexNormals();   // rim de ~3,6 cm, com a reentrância em y≈0 encostada na ponta da polpa
+  matPolpa=plaBege(THREE);matPolpa.emissive=new THREE.Color(0xffb070);matPolpa.emissiveIntensity=.28;   // o brilho que chama o toque
+  matCast=plaBege(THREE);matCast.roughness=.85;geoHaste=new THREE.CylinderGeometry(.0025,.0035,.03,6);geoHaste.translate(0,.014,0);                                                          // mesma cor da escultura, mais fosca
   raio=new THREE.Raycaster()}
  function poeCajus(lista){feitio();for(const c of CJ)scene.remove(c.g);CJ.length=0;
-  for(const [x,y,z] of lista){const g=new THREE.Group(),m=new THREE.Mesh(geoCaju,matCaju),n=new THREE.Mesh(geoCast,matCaju),alvo=new THREE.Mesh(new THREE.SphereGeometry(.16,8,6),new THREE.MeshBasicMaterial({visible:false}));
-   alvo.position.y=-.05;g.add(m,n,alvo);g.position.set(x,y,z);g.rotation.y=Math.random()*6.28;scene.add(g);CJ.push({g,alvo,y0:y,x0:x,z0:z,v:0,est:"galho",am:0,va:0,t:0})}
+  lista.forEach(([x,y,z],i)=>{const g=new THREE.Group(),m=new THREE.Mesh(geoPolpa,matPolpa),n=new THREE.Mesh(geoCast,matCast),alvo=new THREE.Mesh(new THREE.SphereGeometry(.16,8,6),new THREE.MeshBasicMaterial({visible:false}));
+   n.position.y=-LP+.004;n.rotation.y=.3;alvo.position.y=-.05;const hs=new THREE.Mesh(geoHaste,matCast);g.add(m,n,alvo,hs);g.position.set(x,y,z);g.rotation.y=Math.random()*6.28;g.scale.setScalar(1.3);scene.add(g);
+   CJ.push({g,m,n,alvo,hs,i,est:"galho",s:1,sAlvo:1,vs:0})});
   request()}
- function tocaCaju(e){if(!CJ.length)return false;const r=canvas.getBoundingClientRect(),q=new THREE.Vector2((e.clientX-r.left)/r.width*2-1,-((e.clientY-r.top)/r.height)*2+1);
-  raio.setFromCamera(q,camera);const hit=raio.intersectObjects(CJ.map(c=>c.alvo),false)[0];if(!hit)return false;const c=CJ.find(c=>c.alvo===hit.object);
-  if(c.est==="galho"){c.est="caindo";c.v=0}else{c.est="caindo";c.v=2.2+Math.random()*.6}   // caído: pula de novo
+ // onde o caju pousa: perto da borda da tela (alternando esquerda e direita), na parte de baixo do quadro, no chão
+ const _v=new THREE.Vector3(),_n=new THREE.Vector2(),plano=new THREE.Plane(new THREE.Vector3(0,1,0),0);
+ function pouso(c){const lado=c.i%2?1:-1;
+  for(const f of [[.78,-.74],[.7,-.68],[.62,-.6],[.5,-.55]]){_n.set(lado*(f[0]+Math.random()*.06),f[1]-Math.random()*.06);raio.setFromCamera(_n,camera);
+   if(!raio.ray.intersectPlane(plano,_v))continue;if(pe&&Math.hypot(_v.x-pe.x,_v.z-pe.z)<pe.r+.12)continue;
+   if(_v.distanceTo(camera.position)>12)continue;return _v.clone()}
+  return null}
+ function tocaCaju(e){if(!CJ.length)return false;const r=canvas.getBoundingClientRect();_n.set((e.clientX-r.left)/r.width*2-1,-((e.clientY-r.top)/r.height)*2+1);
+  raio.setFromCamera(_n,camera);const hit=raio.intersectObjects(CJ.map(c=>c.alvo),false)[0];if(!hit)return false;const c=CJ.find(c=>c.alvo===hit.object);
+  if(c.est==="galho"){const g=c.g,p0=g.position.clone(),alvo=pouso(c)||new THREE.Vector3(p0.x,0,p0.z);alvo.y=FOLHA_Y+.004;
+   const vy=.8,h=p0.y-alvo.y,T=(vy+Math.sqrt(vy*vy+2*9.8*h))/9.8;   // tempo de voo de um lançamento leve para cima até o chão
+   const yaw=new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0,1,0),Math.atan2(alvo.x-p0.x,alvo.z-p0.z));
+   c.voo={p0,alvo,vy,T,t:0,q0:g.quaternion.clone(),q1:yaw.multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1,0,0),Math.PI))};c.est="caindo"}
+  else if(c.est==="chao"){c.sAlvo=Math.max(.5,c.sAlvo-.08)}   // caído: cada toque amassa mais um pouco, sem pular
   if(!cajuAnim){cajuAnim=true;ultT=performance.now();requestAnimationFrame(passoCajus)}return true}
- function passoCajus(t){const dt=Math.min(.04,(t-ultT)/1000);ultT=t;let vivo=false;const chaoY=.05;
+ function passoCajus(t){const dt=Math.min(.07,(t-ultT)/1000);ultT=t;let vivo=false;
   for(const c of CJ){const g=c.g;
-   if(c.est==="caindo"){c.v-=9.8*dt;g.position.y+=c.v*dt;g.rotation.z+=dt*2;vivo=true;
-    if(g.position.y<=chaoY){g.position.y=chaoY;const imp=Math.min(1,-c.v/6);c.am=Math.max(c.am,.45*imp);c.va=0;   // amassa conforme a força da queda
-     if(-c.v>1.2){c.v=-c.v*.32}else{c.v=0;c.est="chao";g.rotation.z=Math.PI/2*.9}}}
-   if(c.am>.002||Math.abs(c.va)>.002){const k=180,amort=9;c.va+=(-k*c.am-amort*c.va)*dt;c.am+=c.va*dt;vivo=true}else c.am=0;   // mola amortecida: o corpo mole volta à forma
-   const s=1-c.am;g.scale.set(1/Math.sqrt(Math.max(.3,s)),s,1/Math.sqrt(Math.max(.3,s)))}
+   if(c.est==="caindo"){const V=c.voo;V.t=Math.min(V.T,V.t+dt);const f=V.t/V.T;vivo=true;
+    g.position.set(V.p0.x+(V.alvo.x-V.p0.x)*f,V.p0.y+V.vy*V.t-4.9*V.t*V.t,V.p0.z+(V.alvo.z-V.p0.z)*f);
+    g.quaternion.slerpQuaternions(V.q0,V.q1,Math.min(1,f*1.15));
+    if(V.t>=V.T){g.position.copy(V.alvo);g.quaternion.copy(V.q1);c.est="chao";c.sAlvo=.72;c.vs=0;c.hs.visible=false}}   // pousa de pé: polpa embaixo, castanha em cima
+   if(Math.abs(c.s-c.sAlvo)>.001||Math.abs(c.vs)>.001){const k=420,amort=2*Math.sqrt(k);c.vs+=(k*(c.sAlvo-c.s)-amort*c.vs)*dt;c.s+=c.vs*dt;   // mola criticamente amortecida: amassa sem voltar nem quicar
+    if(c.s<c.sAlvo&&c.vs<0){c.s=c.sAlvo;c.vs=0}vivo=true}else c.s=c.sAlvo;
+   const b=1/Math.sqrt(c.s);c.m.scale.set(b,c.s,b);c.n.position.y=(-LP+.004)*c.s}   // só a polpa deforma; a castanha só acompanha a altura
   renderer.render(scene,camera);if(vivo)requestAnimationFrame(passoCajus);else{cajuAnim=false;request()}}
- {let x0=0,y0=0,t0=0;canvas.addEventListener("pointerdown",e=>{x0=e.clientX;y0=e.clientY;t0=performance.now()});
+
+ // chão de folhas secas de cajueiro: arrastar o dedo sobre elas varre as folhas; arrastar fora delas move a câmera como antes
+ const FOLHA_Y=.006;let folhas=null;
+ function chaoDeFolhas(){if(folhas||!pts)return;
+  let y0=1e9;for(const p of pts)if(p.y<y0)y0=p.y;let cx=0,cz=0,n=0;for(const p of pts)if(p.y<y0+.06){cx+=p.x;cz+=p.z;n++}cx/=n||1;cz/=n||1;
+  let r=0;for(const p of pts)if(p.y<y0+.06)r=Math.max(r,Math.hypot(p.x-cx,p.z-cz));pe={x:cx,z:cz,r};
+  const s=new THREE.Shape();s.moveTo(0,0);s.bezierCurveTo(.18,.07,.5,.27,.78,.25);s.bezierCurveTo(1.02,.22,1.04,-.22,.78,-.25);s.bezierCurveTo(.5,-.27,.18,-.07,0,0);   // folha obovada, mais larga perto da ponta
+  const geo=new THREE.ShapeGeometry(s,6);geo.rotateX(-Math.PI/2);geo.translate(-.5,0,0);{const q=geo.attributes.position;
+   for(let i=0;i<q.count;i++){const x=q.getX(i),z=q.getZ(i);q.setY(i,.09*Math.abs(z)+.06*x*x)}}   // nervura dobrada e folha um pouco curvada
+  geo.computeVertexNormals();
+  const N=leve?600:1100,m=plaBege(THREE);m.side=THREE.DoubleSide;m.roughness=.75;
+  const im=new THREE.InstancedMesh(geo,m,N);im.frustumCulled=false;const L=[];
+  // espalhadas no chão em volta da escultura e do cajueiro, mais densas embaixo da copa
+  const tr={x:cx-1.6,z:cz-1.5};let i=0,tent=0;
+  while(i<N&&tent<N*20){tent++;const sob=Math.random()<.45,ang=Math.random()*6.283,rr=sob?Math.sqrt(Math.random())*2.4:Math.sqrt(Math.random())*3.4;
+   const x=(sob?tr.x:cx)+Math.cos(ang)*rr,z=(sob?tr.z:cz+.6)+Math.sin(ang)*rr;if(Math.hypot(x-cx,z-cz)<r+.04)continue;
+   L.push({x,z,y:FOLHA_Y+Math.random()*.006,yaw:Math.random()*6.283,inc:(Math.random()-.5)*.25,rol:(Math.random()-.5)*.4,e:.1+Math.random()*.06,vx:0,vz:0,vy:0,vr:0,vivo:false});i++}
+  im.count=L.length;folhas={im,L,ativas:new Set(),N:L.length};for(let k=0;k<L.length;k++)poeFolha(k);im.instanceMatrix.needsUpdate=true;scene.add(im);request()}
+ const _m=new THREE.Matrix4(),_q=new THREE.Quaternion(),_e=new THREE.Euler(),_p=new THREE.Vector3(),_s=new THREE.Vector3();
+ function poeFolha(k){const f=folhas.L[k];_e.set(f.inc,f.yaw,f.rol,"YXZ");_q.setFromEuler(_e);_p.set(f.x,f.y,f.z);_s.set(f.e,f.e,f.e);folhas.im.setMatrixAt(k,_m.compose(_p,_q,_s))}
+ function chaoNoPonto(cx,cy){const r=canvas.getBoundingClientRect();_n.set((cx-r.left)/r.width*2-1,-((cy-r.top)/r.height)*2+1);raio.setFromCamera(_n,camera);
+  if(!raio.ray.intersectPlane(plano,_v))return null;return _v.clone()}
+ function naFolhagem(p){if(!p||!folhas)return false;for(const f of folhas.L)if((f.x-p.x)**2+(f.z-p.z)**2<.09)return true;return false}
+ function varre(p,dx,dz,dt){const R=.26,vel=Math.hypot(dx,dz)/Math.max(dt,.008);if(vel<.02)return;const ux=dx/Math.hypot(dx,dz),uz=dz/Math.hypot(dx,dz);
+  for(let k=0;k<folhas.L.length;k++){const f=folhas.L[k],ex=f.x-p.x,ez=f.z-p.z,d2=ex*ex+ez*ez;if(d2>R*R)continue;const w=1-Math.sqrt(d2)/R,v=Math.min(3.2,vel)*w;
+   const lat=(ex*uz-ez*ux)>0?1:-1;f.vx+=(ux*.85+uz*lat*.35)*v;f.vz+=(uz*.85-ux*lat*.35)*v;f.vy=Math.max(f.vy,.5*w*Math.min(1,vel));f.vr+=(Math.random()-.5)*8*w;
+   if(!f.vivo){f.vivo=true;folhas.ativas.add(k)}}
+  if(!folhaAnim){folhaAnim=true;ultF=performance.now();requestAnimationFrame(passoFolhas)}}
+ let folhaAnim=false,ultF=0;
+ function passoFolhas(t){const dt=Math.min(.06,(t-ultF)/1000);ultF=t;const A=folhas.ativas;
+  for(const k of A){const f=folhas.L[k];f.x+=f.vx*dt;f.z+=f.vz*dt;f.y+=f.vy*dt;f.vy-=3.2*dt;const amort=Math.exp(-(f.y>FOLHA_Y+.01?1.6:5.5)*dt);
+   f.vx*=amort;f.vz*=amort;f.yaw+=f.vr*dt;f.vr*=Math.exp(-4*dt);f.rol+=f.vr*.15*dt;
+   if(f.y<=FOLHA_Y){f.y=FOLHA_Y+Math.random()*.004;f.vy=0;f.rol*=.6}
+   if(pe){const ex=f.x-pe.x,ez=f.z-pe.z,d=Math.hypot(ex,ez);if(d<pe.r+.03){f.x=pe.x+ex/d*(pe.r+.03);f.z=pe.z+ez/d*(pe.r+.03)}}   // não entram na base da escultura
+   poeFolha(k);if(Math.hypot(f.vx,f.vz)<.01&&f.y<=FOLHA_Y+.006&&Math.abs(f.vr)<.05){f.vivo=false;A.delete(k)}}
+  folhas.im.instanceMatrix.needsUpdate=true;renderer.render(scene,camera);if(A.size)requestAnimationFrame(passoFolhas);else{folhaAnim=false;request()}}
+ // gestos: começar o arrasto sobre as folhas varre as folhas (a câmera fica parada); começar fora delas move a câmera; um toque no caju o derruba
+ {let x0=0,y0=0,t0=0,arr=null,ult=null,tUlt=0,desliguei=false;
+  host.addEventListener("pointerdown",e=>{x0=e.clientX;y0=e.clientY;t0=performance.now();if(arr!==null||!folhas||anim||e.target!==canvas)return;
+   if(!e.isPrimary)return;const r=canvas.getBoundingClientRect();_n.set((e.clientX-r.left)/r.width*2-1,-((e.clientY-r.top)/r.height)*2+1);raio.setFromCamera(_n,camera);
+   const p=chaoNoPonto(e.clientX,e.clientY);if(!naFolhagem(p))return;
+   if(escMalha){const h=raio.intersectObject(escMalha,false)[0];if(h&&h.distance<raio.ray.origin.distanceTo(p))return}   // a escultura está na frente: é a câmera
+   arr=e.pointerId;ult=p;tUlt=performance.now();if(controls.enabled){controls.enabled=false;desliguei=true}},true);
+  host.addEventListener("pointermove",e=>{if(e.pointerId!==arr)return;const p=chaoNoPonto(e.clientX,e.clientY);if(!p)return;const ag=performance.now();
+   varre(p,p.x-ult.x,p.z-ult.z,(ag-tUlt)/1000);ult=p;tUlt=ag},true);
+  const fim=e=>{if(e.pointerId!==arr)return;arr=null;if(desliguei&&!anim)controls.enabled=true;desliguei=false};
+  host.addEventListener("pointerup",fim,true);host.addEventListener("pointercancel",fim,true);
   canvas.addEventListener("pointerup",e=>{if(Math.hypot(e.clientX-x0,e.clientY-y0)<10&&performance.now()-t0<400)tocaCaju(e)})}
- // controle vertical, de baixo para cima, na lateral direita: cada posição é uma semente.
- // Feito à mão (trilho e bolinha com eventos de ponteiro) porque o controle nativo girado não responde bem ao toque no iPhone.
- function controleSemente(){const C=CFG.cajueiro,w=document.getElementById("semente");if(!w)return;const tr=w.querySelector(".trilho"),bo=w.querySelector(".bolinha"),num=document.getElementById("semente-n"),N=C.sementes.length;
-  let i=C.sementes.indexOf(C.inicial),t=0,arr=null;
-  const mostra=()=>{bo.style.bottom=`calc(10px + ${i/(N-1)} * (100% - 20px))`;num.textContent=i;tr.setAttribute("aria-valuenow",i);tr.setAttribute("aria-valuetext","semente "+i)};
-  const muda=k=>{k=Math.max(0,Math.min(N-1,k));if(k===i)return;i=k;mostra();clearTimeout(t);t=setTimeout(()=>semente(C.sementes[i]),150)};
-  const deY=e=>{const r=tr.getBoundingClientRect();return Math.round((1-(e.clientY-r.top)/r.height)*(N-1))};   // de baixo (primeira) para cima (última)
-  tr.addEventListener("pointerdown",e=>{arr=e.pointerId;tr.setPointerCapture(e.pointerId);muda(deY(e));e.preventDefault()});
-  tr.addEventListener("pointermove",e=>{if(e.pointerId===arr)muda(deY(e))});
-  const solta=e=>{if(e.pointerId===arr)arr=null};tr.addEventListener("pointerup",solta);tr.addEventListener("pointercancel",solta);
-  tr.addEventListener("keydown",e=>{const k={ArrowUp:1,ArrowRight:1,ArrowDown:-1,ArrowLeft:-1}[e.key];if(k){muda(i+k);e.preventDefault()}else if(e.key==="Home"){muda(0);e.preventDefault()}else if(e.key==="End"){muda(N-1);e.preventDefault()}});
-  tr.setAttribute("aria-valuemin",0);tr.setAttribute("aria-valuemax",N-1);mostra();w.hidden=false}
- if(/[?&]teste/.test(location.search))window.__pedro={camera,controls,THREE,renderer,scene,PS,leve,get pts(){return pts},get mexeu(){return mexeu},request,recentra};   // testes locais
+ if(/[?&]teste/.test(location.search))window.__pedro={camera,controls,THREE,renderer,scene,PS,leve,get pts(){return pts},get mexeu(){return mexeu},request,recentra,CJ,get folhas(){return folhas},get pe(){return pe}};   // testes locais
  return{mostra}}
 
 async function abre(){status("Carregando a escultura…");
