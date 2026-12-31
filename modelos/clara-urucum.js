@@ -27,6 +27,8 @@ export const P = {
   frutos: { pontas: 0.40, cachos: [16, 9], porCacho: [4, 8], comp: 0.042, abertos: 0.32, espinhos: 46, sementes: 26 },
   flores: { pontas: 0.08, cachos: [7, 4], porCacho: [3, 6], raio: 0.024 },
   vento: 0.6,
+  // chão de areia seca em volta da Clara, em malha fina (mais densa perto dela) que o dedo cava e empurra
+  areia: { raio: 5, aneis: [72, 46], lados: [144, 92], potencia: 1.7, ondas: 0.006, cor: 0xd8c29a, pincel: 0.085, fundo: 0.03, borda: 1.8 },
   // todo no vermelho do PLA da Clara (pla-vermelho do visualizador: 0xa60935); mais escuro que ela, para a figura se destacar da copa; frutos e sementes mais perto do tom dela
   vermelho: 0xa60935, tom: { casca: 0.42, folha: 0.6, fruto: 0.95, dentro: 0.7, semente: 1.1, flor: 0.85 },
 };
@@ -368,21 +370,77 @@ export function texturas(THREE, leve) {
 
 // ── materiais: luz ambiente própria (céu/chão) para valer também por cima do ray tracing, vento nas folhas,
 //    e a "janela" que abre a copa entre a câmera e a Clara (pontilhado, sem transparência: nada para ordenar) ──
-function patch(m, U, vento) {
+function patch(m, U, vento, semJanela) {
   m.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, U);
     sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nuniform float uT,uVento;varying vec3 vMundo;")
       .replace("#include <begin_vertex>", "#include <begin_vertex>\n" + (vento ? "{float w=uv.x*uv.x*uVento;vec3 wp=(modelMatrix*vec4(transformed,1.)).xyz;transformed+=vec3(sin(uT*1.7+wp.x*9.+wp.z*7.),sin(uT*2.3+wp.y*11.)*.6,cos(uT*1.3+wp.z*8.))*.008*w;}" : ""))
       .replace("#include <worldpos_vertex>", "#include <worldpos_vertex>\nvMundo=(modelMatrix*vec4(transformed,1.)).xyz;");
     sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\nuniform vec3 uCam,uAlvo;uniform float uRaio,uCeu;varying vec3 vMundo;")
-      .replace("#include <clipping_planes_fragment>", `#include <clipping_planes_fragment>
+      .replace("#include <clipping_planes_fragment>", semJanela ? "#include <clipping_planes_fragment>" : `#include <clipping_planes_fragment>
 {vec3 ab=uAlvo-uCam;float L2=dot(ab,ab);float t=clamp(dot(vMundo-uCam,ab)/max(L2,1e-8),0.,1.);float d=length(vMundo-(uCam+ab*t));
  float k=smoothstep(uRaio*.78,uRaio,d);if(t<.999){vec2 q=mod(floor(gl_FragCoord.xy),4.);int i=int(q.x)+int(q.y)*4;
  float b=0.;if(i==0)b=0.;else if(i==1)b=8.;else if(i==2)b=2.;else if(i==3)b=10.;else if(i==4)b=12.;else if(i==5)b=4.;else if(i==6)b=14.;else if(i==7)b=6.;else if(i==8)b=3.;else if(i==9)b=11.;else if(i==10)b=1.;else if(i==11)b=9.;else if(i==12)b=15.;else if(i==13)b=7.;else if(i==14)b=13.;else b=5.;
  if(k<(b+.5)/16.)discard;}}`)
       .replace("#include <lights_fragment_end>", "#include <lights_fragment_end>\n{float hy=inverseTransformDirection(normal,viewMatrix).y*.5+.5;reflectedLight.indirectDiffuse+=mix(vec3(.16,.12,.09),vec3(.55,.62,.72),hy)*uCeu*BRDF_Lambert(material.diffuseColor);}");
   };
-  m.customProgramCacheKey = () => "urucum" + (vento ? "v" : "");
+  m.customProgramCacheKey = () => "urucum" + (vento ? "v" : "") + (semJanela ? "c" : "");
+}
+
+// ── Chão de areia: disco polar com anéis mais densos perto da Clara (centro), ondinhas de vento, grão no relevo.
+//    cava(a, b): o dedo passa de a até b (m, espaço da areia): afunda um sulco e joga a areia para as bordas
+export function areia(THREE, leve, U, env, envI) {
+  const Q = P.areia, NA = Q.aneis[leve ? 1 : 0], NL = Q.lados[leve ? 1 : 0], R = Q.raio;
+  const raioAnel = (i) => R * Math.pow(i / NA, Q.potencia), anelDe = (r) => NA * Math.pow(Math.max(0, r) / R, 1 / Q.potencia);
+  const nv = 1 + NA * NL, pos = new Float32Array(nv * 3), cor = new Float32Array(nv * 3), uv = new Float32Array(nv * 2), base = new Float32Array(nv), mexe = new Float32Array(nv);
+  const n1 = ruido(91), n2 = ruido(57), c0 = new THREE.Color(Q.cor);
+  const ondas = (x, z, r) => { const perto = Math.min(1, Math.max(0, (r - 0.55) / 0.6));   // lisa perto do pedestal, para a sombra e o pé não brigarem com o chão
+    const w = Math.sin(x * 21 + z * 6 + n1(x * 1.3 + 50, z * 1.3 + 50, 4096, 4096) * 5) * 0.5 + n2(x * 0.8 + 20, z * 0.8 + 20, 4096, 4096) - 0.5;
+    return (w * Q.ondas + (n1(x * 0.35 + 9, z * 0.35 + 9, 4096, 4096) - 0.5) * 0.05 * Math.min(1, r / 3)) * perto - 0.0006; };
+  const put = (k, x, z, r) => { const y = ondas(x, z, r); pos[k * 3] = x; pos[k * 3 + 1] = y; pos[k * 3 + 2] = z; base[k] = y; uv[k * 2] = x / 0.5; uv[k * 2 + 1] = z / 0.5;
+    const t = 0.92 + 0.12 * n2(x * 6 + 3, z * 6 + 3, 4096, 4096), b = r > R * 0.8 ? 1 - (r / R - 0.8) * 2.2 : 1; cor[k * 3] = c0.r * t * b; cor[k * 3 + 1] = c0.g * t * b; cor[k * 3 + 2] = c0.b * t * b; };
+  put(0, 0, 0, 0);
+  for (let i = 1; i <= NA; i++) { const r = raioAnel(i); for (let j = 0; j < NL; j++) { const a = (j + (i % 2) * 0.5) / NL * Math.PI * 2; put(1 + (i - 1) * NL + j, Math.cos(a) * r, Math.sin(a) * r, r); } }
+  const id = [], vi = (i, j) => 1 + (i - 1) * NL + ((j % NL) + NL) % NL;
+  for (let j = 0; j < NL; j++) id.push(0, vi(1, j + 1), vi(1, j));
+  for (let i = 1; i < NA; i++) for (let j = 0; j < NL; j++) { const a = vi(i, j), b = vi(i, j + 1), c = vi(i + 1, j), d = vi(i + 1, j + 1);
+    if (i % 2) id.push(a, b, d, a, d, c); else id.push(a, b, c, b, d, c); }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute("position", new THREE.BufferAttribute(pos, 3)); g.setAttribute("color", new THREE.BufferAttribute(cor, 3)); g.setAttribute("uv", new THREE.BufferAttribute(uv, 2));
+  g.setIndex(id); g.computeVertexNormals(); g.computeBoundingSphere();
+  g.attributes.position.setUsage(THREE.DynamicDrawUsage); g.attributes.normal.setUsage(THREE.DynamicDrawUsage); g.attributes.color.setUsage(THREE.DynamicDrawUsage);
+  // grão: relevo fino que repete sem emenda
+  const GW = leve ? 128 : 256, hh = new Float32Array(GW * GW), ng = ruido(77);
+  for (let y = 0; y < GW; y++) for (let x = 0; x < GW; x++) hh[y * GW + x] = ng(x / GW * 64, y / GW * 64, 64, 64) * 0.7 + ng(x / GW * 23, y / GW * 23, 23, 23) * 0.3;
+  const gn = new THREE.DataTexture(normaisDe(hh, GW, GW, 2.2, true), GW, GW, THREE.RGBAFormat); gn.wrapS = gn.wrapT = THREE.RepeatWrapping; gn.minFilter = THREE.LinearMipmapLinearFilter; gn.generateMipmaps = true; gn.needsUpdate = true;
+  const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.96, metalness: 0, normalMap: gn, normalScale: new THREE.Vector2(0.6, 0.6), envMap: env, envMapIntensity: envI });
+  patch(m, U, false, true);
+  const mesh = new THREE.Mesh(g, m); mesh.name = "areia";
+  // pincel
+  const sujo = { a: 0, b: 0 };
+  function golpe(cx, cz, dx, dz) {
+    const rb = Q.pincel, rr = rb * Q.borda, r = Math.hypot(cx, cz), i0 = Math.max(1, Math.floor(anelDe(r - rr)) - 1), i1 = Math.min(NA, Math.ceil(anelDe(r + rr)) + 1);
+    const lado = (dx || dz) ? [-dz, dx] : [0, 0];
+    for (let i = i0; i <= i1; i++) {
+      const ra = raioAnel(i), da = ra > 1e-6 ? Math.min(Math.PI, rr / ra * 1.3) : Math.PI, ac = Math.atan2(cz, cx), j0 = Math.floor((ac - da) / (Math.PI * 2) * NL) - 1, j1 = Math.ceil((ac + da) / (Math.PI * 2) * NL) + 1;
+      for (let jj = j0; jj <= j1; jj++) {
+        const k = vi(i, jj), x = pos[k * 3], z = pos[k * 3 + 2], d = Math.hypot(x - cx, z - cz); if (d > rr) continue;
+        let y = pos[k * 3 + 1];
+        if (d < rb) { const f = (1 - (d / rb) ** 2) ** 2, alvo = base[k] - Q.fundo * f; if (y > alvo) y += (alvo - y) * 0.55; }
+        else { const t = (d - rb) / (rr - rb), f = Math.sin(Math.PI * t) * (1 - t * 0.3); const ld = Math.abs((x - cx) * lado[0] + (z - cz) * lado[1]) / (d || 1); y = Math.min(base[k] + Q.fundo * 0.75, y + Q.fundo * 0.09 * f * (0.5 + ld)); }
+        pos[k * 3 + 1] = y; mexe[k] = Math.min(1, mexe[k] + 0.2);
+        const esc = 1 - 0.16 * mexe[k], t2 = 0.92 + 0.12 * n2(x * 6 + 3, z * 6 + 3, 4096, 4096); cor[k * 3] = c0.r * t2 * esc; cor[k * 3 + 1] = c0.g * t2 * esc * 0.99; cor[k * 3 + 2] = c0.b * t2 * esc * 0.97;
+      }
+    }
+    sujo.a = 1;
+  }
+  function cava(a, b) {
+    const dx = b.x - a.x, dz = b.z - a.z, L = Math.hypot(dx, dz), n = Math.max(1, Math.ceil(L / (Q.pincel * 0.35)));
+    for (let s = 1; s <= n; s++) { const t = s / n; golpe(a.x + dx * t, a.z + dz * t, L ? dx / L : 0, L ? dz / L : 0); }
+    if (sujo.a) { g.attributes.position.needsUpdate = true; g.attributes.color.needsUpdate = true; g.computeVertexNormals(); g.attributes.normal.needsUpdate = true; sujo.a = 0; }
+  }
+  function dispose() { g.dispose(); m.dispose(); gn.dispose(); }
+  return { mesh, cava, dispose, tri: id.length / 3, pos };
 }
 
 // posição no espaço da Clara (m) → espaço do GLB: o GLB da Clara tem 0,269 de altura com o pé em y = 0
@@ -392,10 +450,11 @@ export function posicionar(THREE, root, arv) {
   root.traverse((o) => { if (o.isMesh) { o.geometry.computeBoundingBox(); box.union(o.geometry.boundingBox.clone().applyMatrix4(o.matrixWorld.clone().premultiply(inv))); } });
   const esc = (box.max.y - box.min.y) / P.claraAltura, cGLB = box.getCenter(new THREE.Vector3());
   arv.scale.setScalar(esc); arv.rotation.y = P.lugar.rot; arv.position.set(cGLB.x + P.lugar.x * esc, box.min.y, cGLB.z + P.lugar.z * esc);
+  posicionar.ultimo = { box, cGLB, esc };
   return { box, cGLB, esc };
 }
 
-export default function criar({ THREE, scene, root, camera, renderer, leve, imersivo }) {
+export default function criar({ THREE, scene, root, camera, renderer, leve, imersivo, controls: orbita }) {
   // a versão de exposição (#modelo-clara-camarao, endereço dos QR Codes) continua só com a escultura, como estava
   if (!imersivo && typeof document !== "undefined" && document.body && document.body.dataset.expo === "1") return { tick() {}, dispose() {}, ocultar() {}, grupo: null };
   const calm = typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -419,8 +478,9 @@ export default function criar({ THREE, scene, root, camera, renderer, leve, imer
   // sombra de contato da copa (disco suave, sem sombra em tempo real), um pouco abaixo da sombra da Clara
   const sc = document.createElement("canvas"); sc.width = sc.height = 128; const cx = sc.getContext("2d"), gr = cx.createRadialGradient(64, 64, 0, 64, 64, 64); gr.addColorStop(0, "rgba(0,0,0,.42)"); gr.addColorStop(.55, "rgba(0,0,0,.2)"); gr.addColorStop(1, "rgba(0,0,0,0)"); cx.fillStyle = gr; cx.fillRect(0, 0, 128, 128);
   const somb = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(sc), transparent: true, depthWrite: false }));
-  somb.rotation.x = -Math.PI / 2; somb.position.set(0.12, 0.0005, 0.12); somb.scale.setScalar(P.forma.raioCopa * 2.3); somb.renderOrder = -1; arv.add(somb);
+  somb.rotation.x = -Math.PI / 2; somb.position.set(0.12, 0.0005, 0.12); somb.scale.setScalar(P.forma.raioCopa * 2.3); somb.renderOrder = -1;   // a areia faz o chão: a sombra falsa da copa ficaria embaixo dela, então não entra
   const grupo = new THREE.Group(); grupo.name = "clara-urucum"; grupo.add(arv); scene.add(grupo);
+  const A = areia(THREE, leve, U, env, envI); A.mesh.scale.setScalar(posicionar.ultimo.esc); A.mesh.position.set(cGLB.x, box.min.y, cGLB.z); grupo.add(A.mesh);
   const pos = () => { root.updateMatrixWorld(true); grupo.matrix.copy(root.matrixWorld); grupo.matrixAutoUpdate = false; grupo.matrixWorldNeedsUpdate = true; };
   pos();
   const raioGLB = Math.max(box.max.y - box.min.y, box.max.x - box.min.x) * 0.6;   // janela em volta da figura inteira, com folga
@@ -433,8 +493,28 @@ export default function criar({ THREE, scene, root, camera, renderer, leve, imer
     const s = new THREE.Vector3().setFromMatrixScale(root.matrixWorld).x; U.uRaio.value = raioGLB * s;
   }
   tick(0, 0);
-  function dispose() { scene.remove(grupo); arv.traverse((o) => { if (o.isMesh) { o.geometry.dispose(); o.material.dispose(); } }); T.cascaN.dispose(); T.cascaC.dispose(); T.folhaN.dispose(); }
+  // arrastar começando na areia cava a areia (a câmera não gira); começando na Clara ou no fundo, a câmera anda como antes;
+  // um toque curto numa parte da Clara continua separando a parte (isso é do visualizador)
+  const el = renderer && renderer.domElement, ray = new THREE.Raycaster(), nd = new THREE.Vector2(), inv = new THREE.Matrix4(), caixa = new THREE.Box3(), pl = new THREE.Vector3(), _hb = new THREE.Vector3();
+  let mexendo = null, ids = new Set(); const CAP = { capture: true };   // antes do OrbitControls
+  const naAreia = (e) => {
+    const r = el.getBoundingClientRect(); nd.set((e.clientX - r.left) / r.width * 2 - 1, -(e.clientY - r.top) / r.height * 2 + 1); ray.setFromCamera(nd, camera);
+    A.mesh.updateMatrixWorld(true); inv.copy(A.mesh.matrixWorld).invert();
+    const o = ray.ray.origin.clone().applyMatrix4(inv), d = ray.ray.direction.clone().transformDirection(inv);
+    if (d.y >= -1e-4) return null; const t = -o.y / d.y; pl.copy(o).addScaledVector(d, t);
+    if (Math.hypot(pl.x, pl.z) > P.areia.raio * 0.96) return null;
+    const hitW = pl.clone().applyMatrix4(A.mesh.matrixWorld), dist = hitW.distanceTo(ray.ray.origin);
+    let frente = false; root.traverse((m) => { if (frente || !m.isMesh || !m.visible) return; caixa.setFromObject(m); const hb = ray.ray.intersectBox(caixa, _hb); if (hb && hb.distanceTo(ray.ray.origin) < dist) frente = true; });
+    if (frente) return null;   // uma peça da Clara está na frente (caixa de cada peça, não da figura inteira)
+    return pl.clone();
+  };
+  const onDown = (e) => { ids.add(e.pointerId); if (ids.size > 1) { if (mexendo) { mexendo = null; camLivre(true); } return; } if (imersivo || !grupo.visible) return; const p = naAreia(e); if (!p) return; mexendo = { p, id: e.pointerId }; camLivre(false); A.cava(p, p); };
+  const onMove = (e) => { if (!mexendo || e.pointerId !== mexendo.id) return; const p = naAreia(e); if (!p) return; A.cava(mexendo.p, p); mexendo.p = p; };
+  const onUp = (e) => { ids.delete(e.pointerId); if (mexendo && e.pointerId === mexendo.id) { mexendo = null; camLivre(true); } };
+  let antes = true; const camLivre = (v) => { if (!orbita) return; if (!v) { antes = orbita.enabled; orbita.enabled = false; } else orbita.enabled = antes; };   // com a câmera presa o OrbitControls ignora o arraste
+  if (el && !imersivo) { el.addEventListener("pointerdown", onDown, CAP); el.addEventListener("pointermove", onMove, CAP); addEventListener("pointerup", onUp, CAP); addEventListener("pointercancel", onUp, CAP); }
+  function dispose() { if (el) { el.removeEventListener("pointerdown", onDown, CAP); el.removeEventListener("pointermove", onMove, CAP); removeEventListener("pointerup", onUp, CAP); removeEventListener("pointercancel", onUp, CAP); } A.dispose(); scene.remove(grupo); arv.traverse((o) => { if (o.isMesh) { o.geometry.dispose(); o.material.dispose(); } }); T.cascaN.dispose(); T.cascaC.dispose(); T.folhaN.dispose(); }
   function ocultar(v) { oculto = !!v; grupo.visible = !oculto; }
   void renderer; void imersivo;
-  return { tick, dispose, ocultar, grupo, P, stats: G.stats, tri: G.tri };
+  return { tick, dispose, ocultar, grupo, P, stats: G.stats, tri: G.tri + A.tri, areia: A };
 }

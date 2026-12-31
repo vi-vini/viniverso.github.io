@@ -1179,7 +1179,7 @@ trem=cfg.tremor||null;rtExtra=!!cfg.rtExtra;rtCfg=!!cfg.rt||rtExtra;btnRT.hidden
 if(cfg.rt||luzCfg)estudioLiga();
 if(cfg.semChao&&EST){EST.floor.visible=false;if(decal)decal.visible=false;scene.background=new THREE.Color(cfg.fundo??0x0e0202)}
 else{scene.environment=roomEnv;scene.environmentIntensity=cfg.ambiente??.7;scene.background=null;renderer.toneMappingExposure=cfg.exposicao??1;key.intensity=cfg.luzChave??.9;key.visible=true;shadow.visible=true;if(EST)EST.floor.visible=false}
-if(cfg.efeitos){try{const md=await import(new URL(cfg.efeitos,location.href).href);if(meu!==seq)return;fx=md.default({THREE,scene,root,camera,renderer,key,leve:weak||IOS})}catch(e){console.warn("efeitos:",e)}}
+if(cfg.efeitos){try{const md=await import(new URL(cfg.efeitos,location.href).href);if(meu!==seq)return;fx=md.default({THREE,scene,root,camera,renderer,key,leve:weak||IOS,controls})}catch(e){console.warn("efeitos:",e)}}
 mixer=cfg.idle?idleLiga(THREE,root,gltf.animations,h):null;
 if(mixer&&cfg.cauda){try{const md=await import(new URL("modelos/cauda.js",location.href).href);if(meu!==seq)return;mixer=caudaJunta(md.caudaLiga(THREE,root,cfg.cauda),mixer)}catch(e){console.warn("cauda:",e)}}
 mont=cfg.montagem?montPrepara(root,cfg.montagem):null;btnMont.hidden=btnPecas.hidden=!mont;
