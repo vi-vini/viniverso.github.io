@@ -18,14 +18,14 @@ export const P = {
   versao: 1,
   semente: 7,
   claraAltura: 1.70,          // altura real que a escultura representa (m)
-  lugar: { x: -1.85, z: -0.55, rot: 0.6 },   // na vista inicial o tronco fica à esquerda da Clara, sem passar atrás dela   // tronco atrás e ao lado da Clara (m, espaço da Clara, frente = +Z)
+  lugar: { x: -1.55, z: -0.35, rot: 0.6 },   // na vista inicial o tronco fica à esquerda da Clara, sem passar atrás dela   // tronco atrás e ao lado da Clara (m, espaço da Clara, frente = +Z)
   livre: { raio: 0.82, altura: 2.05 },   // a Clara tem ~1,15 m de largura com o arco (±0,59 m) e ~0,85 m de fundo        // coluna em volta da Clara sem galho, folha ou fruto
-  forma: { altura: 3.9, raioCopa: 2.0, centroCopa: 2.55, achatado: 0.78 },
-  tronco: { altura: 0.75, raio: 0.085, inclina: 0.10, sapata: 1.7 },
-  galhos: { principais: 5, niveis: 3, comp: [1.9, 2.5], abertura: [0.62, 1.05], filhos: [5, 4, 4], encurta: 0.68, tropismo: 0.10, ruido: 0.16 },
-  folhas: { passo: 0.05, comp: [0.12, 0.2], larg: 0.62, peciolo: [0.045, 0.08], dobra: 0.22, queda: 0.35 },
-  frutos: { pontas: 0.30, cachos: [24, 12], porCacho: [4, 8], comp: 0.042, abertos: 0.32, espinhos: 46, sementes: 26 },
-  flores: { pontas: 0.06, cachos: [10, 5], porCacho: [3, 6], raio: 0.024 },
+  forma: { altura: 1.75, raioCopa: 0.82, centroCopa: 1.05, achatado: 0.9 },   // arbusto na altura da Clara (pedido dele: "na altura dela")
+  tronco: { altura: 0.28, raio: 0.042, inclina: 0.10, sapata: 1.6 },
+  galhos: { principais: 5, niveis: 3, comp: [0.78, 1.02], abertura: [0.62, 1.05], filhos: [5, 4, 4], encurta: 0.68, tropismo: 0.10, ruido: 0.16 },
+  folhas: { passo: 0.045, comp: [0.1, 0.16], larg: 0.62, peciolo: [0.045, 0.08], dobra: 0.22, queda: 0.35 },
+  frutos: { pontas: 0.40, cachos: [16, 9], porCacho: [4, 8], comp: 0.042, abertos: 0.32, espinhos: 46, sementes: 26 },
+  flores: { pontas: 0.08, cachos: [7, 4], porCacho: [3, 6], raio: 0.024 },
   vento: 0.6,
 };
 
@@ -47,7 +47,7 @@ export function gerar(THREE, opcoes = {}) {
   // espaço do gerador: tronco na origem. Clara fica em (-L.x, -L.z) girado
   const paraClara = (p) => V(p.x * cosR + p.z * sinR + L.x, p.y, -p.x * sinR + p.z * cosR + L.z);   // gerador → espaço da Clara (m)
   const bloqueado = (p) => { const q = paraClara(p); return q.y < Pr.livre.altura && Math.hypot(q.x, q.z) < Pr.livre.raio; };
-  const copaC = V(0.35, Pr.forma.centroCopa, 0.35);
+  const copaC = V(0.12, Pr.forma.centroCopa, 0.12);
   const foraCopa = (p) => { const dx = (p.x - copaC.x) / Pr.forma.raioCopa, dy = (p.y - copaC.y) / (Pr.forma.raioCopa * Pr.forma.achatado), dz = (p.z - copaC.z) / Pr.forma.raioCopa; return Math.hypot(dx, dy, dz); };
   const stats = { galhos: 0, folhas: 0, frutos: 0, abertos: 0, flores: 0 };
   const pontas = [];
@@ -67,7 +67,7 @@ export function gerar(THREE, opcoes = {}) {
       for (let k = 0; k <= lados; k++) {
         const a = k / lados * Math.PI * 2, ca = Math.cos(a), sa = Math.sin(a);
         let r = rs[i];
-        if (sapata && pts[i].y < 0.35) r *= 1 + (Pr.tronco.sapata - 1) * Math.pow(1 - pts[i].y / 0.35, 2) * (0.75 + 0.25 * Math.cos(5 * a + 0.7));
+        if (sapata && pts[i].y < 0.18) r *= 1 + (Pr.tronco.sapata - 1) * Math.pow(1 - pts[i].y / 0.18, 2) * (0.75 + 0.25 * Math.cos(5 * a + 0.7));
         const nx = N0[i].x * ca + B0[i].x * sa, ny = N0[i].y * ca + B0[i].y * sa, nz = N0[i].z * ca + B0[i].z * sa;
         vert(casca, pts[i].x + nx * r, pts[i].y + ny * r, pts[i].z + nz * r, nx, ny, nz, k / lados * voltas, comp / 0.35, cor[0] * sh, cor[1] * sh, cor[2] * sh);
       }
@@ -93,7 +93,7 @@ export function gerar(THREE, opcoes = {}) {
       const fc = foraCopa(p); if (fc > 0.92) d.add(copaC.clone().sub(p).normalize().multiplyScalar(0.25 * (fc - 0.92) * 4));
       d.normalize();
       const q = p.clone().addScaledVector(d, passo);
-      if (bloqueado(q) || q.y < 0.25) break;
+      if (bloqueado(q) || q.y < 0.14) break;
       p = q; pts.push(p.clone()); L2 += passo;
     }
     if (pts.length < 2) return;
@@ -134,7 +134,7 @@ export function gerar(THREE, opcoes = {}) {
       az += (Math.PI * 2) / nP + entre(rT, -0.35, 0.35);
       const el = entre(rT, 0.55, 0.95);   // ângulo a partir da vertical
       const d = V(Math.sin(el) * Math.cos(az), Math.cos(el), Math.sin(el) * Math.sin(az));
-      const h = j < 2 ? entre(rT, 0.45, 0.7) : 1;   // dois nascem mais baixo no tronco
+      const h = j < 2 ? entre(rT, 0.55, 0.8) : 1;   // dois nascem mais baixo no tronco
       const p0 = V(inc.x * h * T.altura, h * T.altura - 0.03, inc.z * h * T.altura);
       galho(p0, d, entre(rT, Pr.galhos.comp[0], Pr.galhos.comp[1]), T.raio * entre(rT, 0.55, 0.7), 0);
     }
@@ -286,14 +286,14 @@ export function gerar(THREE, opcoes = {}) {
     stats.flores++;
   }
   // cachos nas pontas que apontam para fora/para cima
-  // os cachos de cápsulas preferem as pontas mais baixas (entre 1,3 e 2,6 m), que aparecem no enquadramento da Clara
-  const rO = rng(derivada(S, "ordem")), peso = pontas.map((p) => { const y = p.pts[p.pts.length - 1].y; return (y < 1.25 ? 9 : Math.abs(y - 1.9)) + rO() * 1.2; });
+  // os cachos de cápsulas preferem as pontas do meio para cima da copa, que aparecem no enquadramento da Clara
+  const hA = Pr.forma.altura, rO = rng(derivada(S, "ordem")), peso = pontas.map((p) => { const y = p.pts[p.pts.length - 1].y; return (y < 0.35 * hA ? 9 : Math.abs(y - 0.8 * hA)) + rO() * 0.5 * hA; });
   const ordem = pontas.map((p, i) => i).sort((a, b) => peso[a] - peso[b]);
   let nCachos = 0, nFlores = 0; const maxC = R.cachos[leve ? 1 : 0], maxF = FL.cachos[leve ? 1 : 0];
   for (const idx of ordem) {
     const { pts } = pontas[idx], n = pts.length, ponta = pts[n - 1], d = ponta.clone().sub(pts[Math.max(0, n - 3)]).normalize();
     const sorte = rR();
-    if (sorte < R.pontas && nCachos < maxC && ponta.y > 1.2) { nCachos++;
+    if (sorte < R.pontas && nCachos < maxC && ponta.y > 0.35 * hA) { nCachos++;
       const nc = Math.round(entre(rR, R.porCacho[0], R.porCacho[1]));
       for (let k = 0; k < nc; k++) {
         const a = k * 2.4 + rR(), sp = 0.035 + 0.05 * rR();
@@ -415,7 +415,7 @@ export default function criar({ THREE, scene, root, camera, renderer, leve, imer
   // sombra de contato da copa (disco suave, sem sombra em tempo real), um pouco abaixo da sombra da Clara
   const sc = document.createElement("canvas"); sc.width = sc.height = 128; const cx = sc.getContext("2d"), gr = cx.createRadialGradient(64, 64, 0, 64, 64, 64); gr.addColorStop(0, "rgba(0,0,0,.42)"); gr.addColorStop(.55, "rgba(0,0,0,.2)"); gr.addColorStop(1, "rgba(0,0,0,0)"); cx.fillStyle = gr; cx.fillRect(0, 0, 128, 128);
   const somb = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(sc), transparent: true, depthWrite: false }));
-  somb.rotation.x = -Math.PI / 2; somb.position.set(0.3, 0.0005, 0.3); somb.scale.setScalar(P.forma.raioCopa * 2.3); somb.renderOrder = -1; arv.add(somb);
+  somb.rotation.x = -Math.PI / 2; somb.position.set(0.12, 0.0005, 0.12); somb.scale.setScalar(P.forma.raioCopa * 2.3); somb.renderOrder = -1; arv.add(somb);
   const grupo = new THREE.Group(); grupo.name = "clara-urucum"; grupo.add(arv); scene.add(grupo);
   const pos = () => { root.updateMatrixWorld(true); grupo.matrix.copy(root.matrixWorld); grupo.matrixAutoUpdate = false; grupo.matrixWorldNeedsUpdate = true; };
   pos();
