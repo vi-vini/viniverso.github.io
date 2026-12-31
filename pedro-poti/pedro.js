@@ -12,7 +12,7 @@ const CFG={
  camera:{az:0,el:3,encher:[.05,.05],lados:.05},   // de frente; folga de 5% em cima, 5% embaixo e 5% de cada lado
  ps1:{hz:12,trem:.3,grade:1.5,rosto:{c:[-.045,1.45,.0],r:[.075,.1,.09]}},   // tremor PS1, só com ?tremor no endereço; o rosto (elipsoide no espaço do GLB) fica de fora
  fundo:0x0e0202,
- cajueiro:{glb:"modelos/cajueiro.glb",leve:"modelos/cajueiro-leve.glb",casca:"modelos/cajueiro-casca-relevo.jpg",folha:"modelos/cajueiro-folha-relevo.png",cascaM:0.8,cascaForca:1.1,folhaForca:0.9}};   // cajueiro já posicionado: tronco ~1,5 m atrás e 1,6 m à direita da tela (à esquerda da figura), cortado no chão (y=0)
+ cajueiro:{glb:"modelos/cajueiro.glb",leve:"modelos/cajueiro-leve.glb",casca:"modelos/cajueiro-casca-relevo.jpg",folha:"modelos/cajueiro-folha-relevo.png",cascaM:0.8,cascaForca:1.1,folhaForca:0.9}};   // cajueiro já posicionado: tronco ~1,5 m atrás e 1,6 m à direita do próprio Pedro (esquerda da tela), cortado no chão (y=0)
 
 const $=s=>document.querySelector(s),canvas=$("#stage"),host=$("#viewer");
 const IOS=/iP(hone|ad|od)/.test(navigator.userAgent)||(navigator.platform==="MacIntel"&&navigator.maxTouchPoints>1);
