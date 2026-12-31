@@ -155,18 +155,27 @@ async function init(){
   const [tc,tf]=await Promise.all([tl.loadAsync(C.casca),tl.loadAsync(C.folha)]);chao=[new THREE.Plane(new THREE.Vector3(0,1,0),0)];
   for(const t of [tc,tf]){t.anisotropy=4;t.colorSpace=THREE.NoColorSpace}tc.wrapS=tc.wrapT=THREE.RepeatWrapping;texC={tc,tf};
   controleSemente();await semente(C.inicial)}catch(e){console.error("cajueiro:",e)}}
- async function semente(s){const C=CFG.cajueiro,n=++pedido;const sl=document.getElementById("semente-n");if(sl)sl.textContent=s;
+ async function semente(s){const C=CFG.cajueiro,n=++pedido,w=document.getElementById("semente");if(w)w.classList.add("carregando");
   try{let g=cache.get(s);if(!g){g=(await loader.loadAsync(leve?C.leve(s):C.glb(s))).scene;
     g.traverse(o=>{if(!o.isMesh)return;const m=plaBege(THREE);m.clippingPlanes=chao;
      if(o.material.side===THREE.DoubleSide){m.side=THREE.DoubleSide;m.normalMap=texC.tf;m.normalScale.set(C.folhaForca,C.folhaForca)}   // folhas: nervuras pelo UV de cada folha
      else cascaTriplanar(m,texC.tc);   // tronco, galhos e raízes
      o.material=m});cache.set(s,g)}
    if(n!==pedido)return;   // outra semente foi pedida enquanto esta carregava
-   if(arvore)scene.remove(arvore);arvore=g;scene.add(g);await renderer.compileAsync(scene,camera);request()}catch(e){console.error("cajueiro "+s+":",e)}}
- // controle vertical, de baixo para cima, na lateral direita: cada posição é uma semente
- function controleSemente(){const C=CFG.cajueiro,w=document.getElementById("semente");if(!w)return;const r=w.querySelector("input");
-  r.min=0;r.max=C.sementes.length-1;r.step=1;r.value=C.sementes.indexOf(C.inicial);w.hidden=false;let t=0;
-  r.addEventListener("input",()=>{const s=C.sementes[+r.value];document.getElementById("semente-n").textContent=s;clearTimeout(t);t=setTimeout(()=>semente(s),180)})}
+   if(arvore)scene.remove(arvore);arvore=g;scene.add(g);await renderer.compileAsync(scene,camera);request()}catch(e){console.error("cajueiro "+s+":",e)}
+  finally{if(n===pedido){const w=document.getElementById("semente");if(w)w.classList.remove("carregando")}}}
+ // controle vertical, de baixo para cima, na lateral direita: cada posição é uma semente.
+ // Feito à mão (trilho e bolinha com eventos de ponteiro) porque o controle nativo girado não responde bem ao toque no iPhone.
+ function controleSemente(){const C=CFG.cajueiro,w=document.getElementById("semente");if(!w)return;const tr=w.querySelector(".trilho"),bo=w.querySelector(".bolinha"),num=document.getElementById("semente-n"),N=C.sementes.length;
+  let i=C.sementes.indexOf(C.inicial),t=0,arr=null;
+  const mostra=()=>{bo.style.bottom=`calc(10px + ${i/(N-1)} * (100% - 20px))`;num.textContent=C.sementes[i];tr.setAttribute("aria-valuenow",C.sementes[i]);tr.setAttribute("aria-valuetext","semente "+C.sementes[i])};
+  const muda=k=>{k=Math.max(0,Math.min(N-1,k));if(k===i)return;i=k;mostra();clearTimeout(t);t=setTimeout(()=>semente(C.sementes[i]),150)};
+  const deY=e=>{const r=tr.getBoundingClientRect();return Math.round((1-(e.clientY-r.top)/r.height)*(N-1))};   // de baixo (primeira) para cima (última)
+  tr.addEventListener("pointerdown",e=>{arr=e.pointerId;tr.setPointerCapture(e.pointerId);muda(deY(e));e.preventDefault()});
+  tr.addEventListener("pointermove",e=>{if(e.pointerId===arr)muda(deY(e))});
+  const solta=e=>{if(e.pointerId===arr)arr=null};tr.addEventListener("pointerup",solta);tr.addEventListener("pointercancel",solta);
+  tr.addEventListener("keydown",e=>{const k={ArrowUp:1,ArrowRight:1,ArrowDown:-1,ArrowLeft:-1}[e.key];if(k){muda(i+k);e.preventDefault()}else if(e.key==="Home"){muda(0);e.preventDefault()}else if(e.key==="End"){muda(N-1);e.preventDefault()}});
+  tr.setAttribute("aria-valuemin",C.sementes[0]);tr.setAttribute("aria-valuemax",C.sementes[N-1]);mostra();w.hidden=false}
  if(/[?&]teste/.test(location.search))window.__pedro={camera,controls,THREE,renderer,scene,PS,leve,get pts(){return pts},get mexeu(){return mexeu},request,recentra};   // testes locais
  return{mostra}}
 
