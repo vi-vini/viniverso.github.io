@@ -15,6 +15,13 @@ html,body{margin:0;height:100%;background:#0e0202;color:#f3e7d8;overflow:hidden;
 #stage{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none;outline:none}
 #vstatus{position:absolute;left:24px;right:24px;top:50%;transform:translateY(-50%);text-align:center}
 #vstatus[hidden]{display:none}
+#semente{position:fixed;right:max(10px,env(safe-area-inset-right));top:50%;transform:translateY(-50%);display:flex;flex-direction:column;align-items:center;gap:8px;z-index:2;color:#f3e7d8;font:12px/1.2 system-ui,-apple-system,sans-serif;opacity:.85}
+#semente[hidden]{display:none}
+#semente .trilho{position:relative;width:44px;height:44vh;max-height:340px}
+#semente input{position:absolute;left:50%;top:50%;width:44vh;max-width:340px;height:44px;margin:0;transform:translate(-50%,-50%) rotate(-90deg);accent-color:#c89770;background:transparent;cursor:pointer;touch-action:none}
+#semente input:focus-visible{outline:2px solid #f3e7d8;outline-offset:2px}
+#semente b{font-weight:600;font-variant-numeric:tabular-nums}
+@media (prefers-reduced-motion:reduce){#semente{transition:none}}
 #vstatus button{display:block;margin:14px auto 0;padding:10px 16px;background:transparent;border:1px solid currentColor;color:inherit;font:inherit;cursor:pointer}
 </style>
 </head>
@@ -22,6 +29,7 @@ html,body{margin:0;height:100%;background:#0e0202;color:#f3e7d8;overflow:hidden;
 <main id="viewer" aria-label="Visualizador 3D da escultura de Pedro Poti com um cajueiro">
 <canvas id="stage" role="img" aria-label="Escultura de Pedro Poti, de pé, segurando uma lança. Arraste para girar."></canvas>
 <div id="vstatus" role="status" aria-live="polite">Carregando a escultura…</div>
+<div id="semente" hidden><label for="semente-r">semente</label><div class="trilho"><input id="semente-r" type="range" aria-label="Semente do cajueiro, de baixo para cima"></div><b id="semente-n" aria-live="polite">11</b></div>
 </main>
 <script type="module" src="pedro.js"></script>
 <noscript>Este visualizador precisa de JavaScript para mostrar a escultura em 3D.</noscript>

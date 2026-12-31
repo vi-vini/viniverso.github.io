@@ -12,7 +12,7 @@ const CFG={
  camera:{az:0,el:3,encher:[.05,.05],lados:.05},   // de frente; folga de 5% em cima, 5% embaixo e 5% de cada lado
  ps1:{hz:12,trem:.3,grade:1.5,rosto:{c:[-.045,1.45,.0],r:[.075,.1,.09]}},   // tremor PS1, só com ?tremor no endereço; o rosto (elipsoide no espaço do GLB) fica de fora
  fundo:0x0e0202,
- cajueiro:{glb:"modelos/cajueiro.glb",leve:"modelos/cajueiro-leve.glb",casca:"modelos/cajueiro-casca-relevo.jpg",folha:"modelos/cajueiro-folha-relevo.png",cascaM:0.8,cascaForca:1.1,folhaForca:0.9}};   // cajueiro já posicionado: tronco ~1,5 m atrás e 1,6 m à direita do próprio Pedro (esquerda da tela), cortado no chão (y=0)
+ cajueiro:{sementes:[11,23,37,53,71,89,101,137],inicial:11,glb:s=>`modelos/cajueiro-s${s}.glb`,leve:s=>`modelos/cajueiro-leve-s${s}.glb`,casca:"modelos/cajueiro-casca-relevo.jpg",folha:"modelos/cajueiro-folha-relevo.png",cascaM:0.8,cascaForca:1.1,folhaForca:0.9}};   // cajueiro já posicionado: tronco ~1,5 m atrás e 1,6 m à direita do próprio Pedro (esquerda da tela), cortado no chão (y=0)
 
 const $=s=>document.querySelector(s),canvas=$("#stage"),host=$("#viewer");
 const IOS=/iP(hone|ad|od)/.test(navigator.userAgent)||(navigator.platform==="MacIntel"&&navigator.maxTouchPoints>1);
@@ -148,28 +148,25 @@ async function init(){
   const p=malha.geometry.attributes.position;pts=[];for(let i=0;i<p.count;i++)pts.push(new THREE.Vector3().fromBufferAttribute(p,i).applyMatrix4(malha.matrixWorld));
   new THREE.Box3().setFromPoints(pts).getSize(dims);scene.add(root);await renderer.compileAsync(scene,camera);size();status("");
   cajueiro()}
- // o cajueiro carrega depois da escultura; se falhar, a escultura continua como está
- // relevo da casca: normal map projetado pela posição no mundo, de três lados (sem costura, contínuo nas emendas dos galhos)
- function cascaTriplanar(m,tx){const U={uCasca:{value:tx},uEsc:{value:CFG.cajueiro.cascaM},uForca:{value:CFG.cajueiro.cascaForca}};
-  m.onBeforeCompile=sh=>{Object.assign(sh.uniforms,U);
-   sh.vertexShader=sh.vertexShader.replace("#include <common>","#include <common>\nvarying vec3 vTriPos;varying vec3 vTriN;")
-    .replace("#include <project_vertex>","#include <project_vertex>\nvTriPos=(modelMatrix*vec4(transformed,1.0)).xyz;vTriN=normalize(mat3(modelMatrix)*objectNormal);");
-   sh.fragmentShader=sh.fragmentShader.replace("#include <common>","#include <common>\nuniform sampler2D uCasca;uniform float uEsc,uForca;varying vec3 vTriPos;varying vec3 vTriN;")
-    .replace("#include <normal_fragment_maps>",`{vec3 n=normalize(vTriN);vec3 b=pow(abs(n),vec3(4.0));b/=(b.x+b.y+b.z);vec3 p=vTriPos/uEsc;
- vec3 tx=texture2D(uCasca,p.zy).xyz*2.0-1.0,ty=texture2D(uCasca,p.xz).xyz*2.0-1.0,tz=texture2D(uCasca,p.xy).xyz*2.0-1.0;
- tx.xy*=uForca;ty.xy*=uForca;tz.xy*=uForca;
- vec3 nx=vec3(tx.xy+n.zy,abs(tx.z)*n.x),ny=vec3(ty.xy+n.xz,abs(ty.z)*n.y),nz=vec3(tz.xy+n.xy,abs(tz.z)*n.z);
- vec3 nw=normalize(nx.zyx*b.x+ny.xzy*b.y+nz.xyz*b.z);normal=normalize((viewMatrix*vec4(nw,0.0)).xyz);}`)};
-  m.customProgramCacheKey=()=>"cajueiro-casca-1"}
- // o cajueiro carrega depois da escultura; se falhar, a escultura continua como está
+ // o cajueiro carrega depois da escultura; se falhar, a escultura continua como está.
+ // Cada semente é um cajueiro gerado e posicionado antes (tronco à direita do Pedro, nada na frente do corpo); o controle vertical troca entre elas.
+ let texC=null,chao=null,arvore=null,pedido=0;const cache=new Map();
  async function cajueiro(){try{const C=CFG.cajueiro,tl=new THREE.TextureLoader();
-  const [gc,tc,tf]=await Promise.all([loader.loadAsync(leve?C.leve:C.glb),tl.loadAsync(C.casca),tl.loadAsync(C.folha)]),chao=[new THREE.Plane(new THREE.Vector3(0,1,0),0)];
-  for(const t of [tc,tf]){t.anisotropy=4;t.colorSpace=THREE.NoColorSpace}tc.wrapS=tc.wrapT=THREE.RepeatWrapping;
-  gc.scene.traverse(o=>{if(!o.isMesh)return;const m=plaBege(THREE);m.clippingPlanes=chao;
-   if(o.material.side===THREE.DoubleSide){m.side=THREE.DoubleSide;m.normalMap=tf;m.normalScale.set(C.folhaForca,C.folhaForca)}   // folhas: nervuras pelo UV de cada folha
-   else cascaTriplanar(m,tc);   // tronco, galhos e raízes
-   o.material=m});
-  scene.add(gc.scene);await renderer.compileAsync(scene,camera);request()}catch(e){console.error("cajueiro:",e)}}
+  const [tc,tf]=await Promise.all([tl.loadAsync(C.casca),tl.loadAsync(C.folha)]);chao=[new THREE.Plane(new THREE.Vector3(0,1,0),0)];
+  for(const t of [tc,tf]){t.anisotropy=4;t.colorSpace=THREE.NoColorSpace}tc.wrapS=tc.wrapT=THREE.RepeatWrapping;texC={tc,tf};
+  controleSemente();await semente(C.inicial)}catch(e){console.error("cajueiro:",e)}}
+ async function semente(s){const C=CFG.cajueiro,n=++pedido;const sl=document.getElementById("semente-n");if(sl)sl.textContent=s;
+  try{let g=cache.get(s);if(!g){g=(await loader.loadAsync(leve?C.leve(s):C.glb(s))).scene;
+    g.traverse(o=>{if(!o.isMesh)return;const m=plaBege(THREE);m.clippingPlanes=chao;
+     if(o.material.side===THREE.DoubleSide){m.side=THREE.DoubleSide;m.normalMap=texC.tf;m.normalScale.set(C.folhaForca,C.folhaForca)}   // folhas: nervuras pelo UV de cada folha
+     else cascaTriplanar(m,texC.tc);   // tronco, galhos e raízes
+     o.material=m});cache.set(s,g)}
+   if(n!==pedido)return;   // outra semente foi pedida enquanto esta carregava
+   if(arvore)scene.remove(arvore);arvore=g;scene.add(g);await renderer.compileAsync(scene,camera);request()}catch(e){console.error("cajueiro "+s+":",e)}}
+ // controle vertical, de baixo para cima, na lateral direita: cada posição é uma semente
+ function controleSemente(){const C=CFG.cajueiro,w=document.getElementById("semente");if(!w)return;const r=w.querySelector("input");
+  r.min=0;r.max=C.sementes.length-1;r.step=1;r.value=C.sementes.indexOf(C.inicial);w.hidden=false;let t=0;
+  r.addEventListener("input",()=>{const s=C.sementes[+r.value];document.getElementById("semente-n").textContent=s;clearTimeout(t);t=setTimeout(()=>semente(s),180)})}
  if(/[?&]teste/.test(location.search))window.__pedro={camera,controls,THREE,renderer,scene,PS,leve,get pts(){return pts},get mexeu(){return mexeu},request,recentra};   // testes locais
  return{mostra}}
 
