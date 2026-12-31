@@ -36,9 +36,9 @@ export const P = {
     { semente: 64, x: 1.7, z: -1.05, rot: 0.4, tam: 0.8 },
   ],
   // chão de areia seca em volta da Clara, em malha fina (mais densa perto dela) que o dedo cava e empurra
-  areia: { raio: 5, aneis: [72, 46], lados: [144, 92], potencia: 1.7, ondas: 0.006, cor: 0xd8c29a, pincel: 0.085, fundo: 0.03, borda: 1.8 },
-  // todo no vermelho do PLA da Clara (pla-vermelho do visualizador: 0xa60935); mais escuro que ela, para a figura se destacar da copa; frutos e sementes mais perto do tom dela
-  vermelho: 0xa60935, tom: { casca: 0.42, folha: 0.6, fruto: 0.95, dentro: 0.7, semente: 1.1, flor: 0.85 },
+  areia: { raio: 5, aneis: [72, 46], lados: [144, 92], potencia: 1.7, ondas: 0.006, cor: 0xb98a63, pincel: 0.085, fundo: 0.03, borda: 1.8 },
+  // tudo no PLA bege do visualizador (pla-bege: 0xc89770), a mesma paleta do Felipe e do Pedro (antes era o vermelho 0xa60935); mais escuro que ela, para a figura se destacar da copa; frutos e sementes mais perto do tom dela
+  vermelho: 0xc89770, tom: { casca: 0.42, folha: 0.6, fruto: 0.95, dentro: 0.7, semente: 1.1, flor: 0.85 },
 };
 
 // ── sorteio determinístico, uma semente derivada por nó ────────────────────────────────
@@ -509,6 +509,31 @@ export default function criar({ THREE, scene, root, camera, renderer, leve, imer
   somb.rotation.x = -Math.PI / 2; somb.position.set(0.12, 0.0005, 0.12); somb.scale.setScalar(P.forma.raioCopa * 2.3); somb.renderOrder = -1;   // a areia faz o chão: a sombra falsa da copa ficaria embaixo dela, então não entra
   const grupo = new THREE.Group(); grupo.name = "clara-urucum"; grupo.add(arv, ...fundos); scene.add(grupo);
   const A = areia(THREE, leve, U, env, envI); A.mesh.scale.setScalar(posicionar.ultimo.esc); A.mesh.position.set(cGLB.x, box.min.y, cGLB.z); grupo.add(A.mesh);
+  // folhas secas caídas na areia (instâncias de uma folha só): mais perto do urucum e em volta dos pés dela; acompanham a areia por baixo
+  {
+    const NU = 9, Lf = new THREE.BufferGeometry(), vs = [], ns = [], us = [], ix = [];
+    for (let a = 0; a <= NU; a++) { const u = a / NU, w = Math.pow(Math.sin(Math.PI * Math.min(1, u * 1.08 + 0.04)), 0.75) * (1 - 0.35 * u) * 0.5, x = u - 0.12 * Math.sin(Math.PI * u) * 0;
+      for (let k = 0; k < 3; k++) { const v = k / 2, z = (v - 0.5) * 2 * w, y = 0.06 * Math.abs(v - 0.5) * 2 * Math.sin(Math.PI * u) + 0.03 * u * u; vs.push(x, y, z); ns.push(0, 1, 0); us.push(u, 0.5 + (v - 0.5) * 2 * Math.max(w, 1e-3) / 0.5 * 0.5); } }
+    for (let a = 0; a < NU; a++) for (let k = 0; k < 2; k++) { const q = a * 3 + k, r = q + 3; ix.push(q, r, q + 1, q + 1, r, r + 1); }
+    Lf.setAttribute("position", new THREE.Float32BufferAttribute(vs, 3)); Lf.setAttribute("normal", new THREE.Float32BufferAttribute(ns, 3)); Lf.setAttribute("uv", new THREE.Float32BufferAttribute(us, 2)); Lf.setIndex(ix); Lf.computeVertexNormals();
+    const mF = new THREE.MeshStandardMaterial({ color: new THREE.Color(P.vermelho).multiplyScalar(P.tom.folha * 1.1), metalness: 0, envMap: env, envMapIntensity: envI, normalMap: T.folhaN, normalScale: new THREE.Vector2(0.8, 0.8), roughness: 0.6, side: THREE.DoubleSide }); patch(mF, U, false, true);   // sem a janela pontilhada: no chão na frente dela as folhas ficam
+    const N = leve ? 110 : 260, inst = new THREE.InstancedMesh(Lf, mF, N); inst.name = "urucum-folhas-chao";
+    const rf = rng(777), M = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), sv = new THREE.Vector3(), pv = new THREE.Vector3(), cc = new THREE.Color();
+    const lx = P.lugar.x, lz = P.lugar.z, rc = new THREE.Raycaster(), dn = new THREE.Vector3(0, -1, 0); A.mesh.updateMatrixWorld(true);
+    for (let i = 0; i < N; i++) {
+      let x, z; const t = rf();
+      if (t < 0.5) { const a = rf() * Math.PI * 2, r = Math.sqrt(rf()) * P.forma.raioCopa * 1.25; x = lx + Math.cos(a) * r; z = lz + Math.sin(a) * r; }   // embaixo da copa
+      else if (t < 0.78) { const a = rf() * Math.PI * 2, r = 0.42 + rf() * 0.75; x = Math.cos(a) * r; z = Math.sin(a) * r; }   // em volta dos pés da Clara, fora do pedestal
+      else { const a = rf() * Math.PI * 2, r = 0.6 + Math.pow(rf(), 0.7) * 3.2; x = Math.cos(a) * r; z = Math.sin(a) * r; }   // espalhadas pelo chão
+      if (Math.hypot(x, z) < 0.38) { const k = 0.38 / Math.max(1e-3, Math.hypot(x, z)); x *= k; z *= k; }
+      rc.set(pv.set(x, 2, z).applyMatrix4(A.mesh.matrixWorld), dn); const h = rc.intersectObject(A.mesh, false)[0];
+      const y = h ? A.mesh.worldToLocal(h.point.clone()).y : 0;
+      const sz = 0.09 + rf() * 0.07; e.set((rf() - 0.5) * 0.35, rf() * Math.PI * 2, (rf() - 0.5) * 0.35); q.setFromEuler(e);
+      M.compose(pv.set(x, y + 0.004, z), q, sv.set(sz, sz * (0.7 + rf() * 0.6), sz)); inst.setMatrixAt(i, M);
+      const sec = rf(); inst.setColorAt(i, cc.setRGB(0.85 + 0.25 * sec, 0.8 + 0.15 * sec, 0.72 + 0.1 * sec));
+    }
+    inst.instanceMatrix.needsUpdate = true; if (inst.instanceColor) inst.instanceColor.needsUpdate = true; inst.frustumCulled = false; A.mesh.add(inst); G.tri += N * NU * 4;
+  }
   const pos = () => { root.updateMatrixWorld(true); grupo.matrix.copy(root.matrixWorld); grupo.matrixAutoUpdate = false; grupo.matrixWorldNeedsUpdate = true; };
   pos();
   const raioGLB = Math.max(box.max.y - box.min.y, box.max.x - box.min.x) * 0.6;   // janela em volta da figura inteira, com folga

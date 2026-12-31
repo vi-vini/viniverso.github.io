@@ -400,13 +400,14 @@ $("#msg").onsubmit=e=>{e.preventDefault();window.open(`https://wa.me/${WA}?text=
 /* MODELS: um item por modelo 3D. glb = arquivo .glb publicado junto da página. Aqui ele leva o sufixo .wasm só porque a hospedagem de artefatos não serve .glb; num domínio próprio use .glb puro. Prefira arquivos comprimidos com meshopt. */
 const MODELS={
 "escultura-cav":{titulo:"Escultura anatômica",sub:"Modelo digital · polipintura do ZBrush",zoom:.86,glb:"modelos/escultura-cav.glb.wasm",leve:"modelos/escultura-cav-leve.glb.wasm",rt:true,pos:true,tom:"aces",sombra:true,bloom:[.15,.3,1.6],escalaImersa:1.95,camera:{az:-14,el:8,zoom:.86,mira:.50}},
-"clara-camarao":{titulo:"Clara Camarão",sub:"12 peças de impressão · PLA vermelho acetinado",glb:"modelos/clara-camarao.glb",
+"clara-camarao":{titulo:"Clara Camarão",sub:"12 peças de impressão",glb:"modelos/clara-camarao.glb",
  extra:[{glb:"modelos/clara-umbigo.glb",nome:"umbigo",junto:"saia"},{glb:"modelos/clara-pe-esquerdo.glb",nome:"pe-esquerdo",junto:"saia"}],   // a barriga com o umbigo e o pé esquerdo vieram à parte (já no espaço do GLB, na montagem completa)
  subir:{m:["tronco","BOLA-TRONCO","braco-direito","BOLA-BRACO1","mao-esquerda","BOLA-BRACO"],v:[.0030,.0190,.0111]},   // o GLB veio sem a barriga: tronco e braços sobem a altura dela para a barriga ficar entre o tronco e a saia
- material:"pla-vermelho",rt:true,escalaImersa:1.9,efeitos:"modelos/clara-urucum.js",   // pé de urucum procedural atrás dela (só a cena; o enquadramento continua só pela escultura)
+ material:"pla-bege",fundo:0x0e0202,montarAoAbrir:true,rt:true,escalaImersa:1.9,efeitos:"modelos/clara-urucum.js",   // mesma paleta do Felipe e do Pedro (PLA bege, fundo escuro); começa desmontada e se monta sozinha
+   // pé de urucum procedural atrás dela (só a cena; o enquadramento continua só pela escultura)
  camera:{az:0,el:3,encher:[.05,.05,.05]},girar:false,   // de frente, a escultura enche 90% da tela (5% de folga em cima, embaixo e dos lados); começa parada
  pecasMalhas:{elevacao:18,grupos:[{m:["tronco","BOLA-TRONCO"],v:[0,1,0],s:.055},{m:["braco-direito","BOLA-BRACO1"],v:[1,.3,0],s:.055},{m:["mao-esquerda","BOLA-BRACO"],v:[-1,.15,0],s:.06},{m:["umbigo"],v:[0,.2,1],s:.085},{m:["saia","pernbola-a"],v:[0,0,1],s:.05},{m:["pe-esquerdo"],v:[-.54,0,-.84],s:.045},{m:["pe-clara","BOLA-PE"],v:[0,0,-1],s:.045}]},   // tocar numa parte afasta ela (como as peças do Felipe); as esferas de encaixe ficam coladas na parte vizinha
- montagem:{passo:.60,dur:1.15,alcance:.30,altura:.21,incremento:.018,
+ montagem:{passo:.36,dur:.95,alcance:.30,altura:.21,incremento:.018,
   ordem:["pe-clara","BOLA-PE","saia","pernbola-a","pe-esquerdo","umbigo","BOLA-TRONCO","tronco","BOLA-BRACO1","braco-direito","BOLA-BRACO","mao-esquerda"],
   nomes:{"pe-clara":"pé e base","BOLA-PE":"encaixe do pé","saia":"saia e pernas","pernbola-a":"encaixe da perna","pe-esquerdo":"pé esquerdo","umbigo":"barriga e umbigo","BOLA-TRONCO":"encaixe do tronco","tronco":"tronco e cocar","BOLA-BRACO1":"encaixe do braço 1","braco-direito":"braço direito","BOLA-BRACO":"encaixe do braço 2","mao-esquerda":"braço esquerdo e arco"}}},
 "leviathan":{titulo:"Leviathan",pintura:true,ps1:{hz:12,trem:1.2,olhos:{parte:"cabeca-tentaculos",c:[[-0.1552,-0.8079,0.1687],[-0.0667,-0.7977,0.2076]],r:.0173,f:.025}},textura:{exp:-27,lum:-40,alt:-60,som:64,con:-32,bri:-21,pp:30,sat:-12,vib:4,cal:13,ton:2,nit:100,def:100},sub:"8 peças de impressão · pintura do ZBrush",camera:{az:0,el:0,alt:.96,larg:1.1,mira:.5,perto:.04},girar:true,semChao:true,fundo:0x000000,glb:"modelos/leviathan-pbr.glb.wasm",leve:"modelos/leviathan-pbr-1k.glb.wasm",pos:true,tom:"aces",sombra:true,luzChaveBake:.55,bloom:[.25,.3,1.3],
@@ -829,6 +830,8 @@ function peloCamada(root){const novos=[];root.traverse(o=>{const m=o.material;if
   n.onBeforeCompile=(sh,r)=>{pre.call(n,sh,r);sh.vertexShader=sh.vertexShader.replace("#include <begin_vertex>","#include <begin_vertex>\ntransformed+=objectNormal*"+d.toFixed(3)+";").replace("#include <uv_vertex>","#include <uv_vertex>\n#ifdef USE_MAP\nvMapUv.x+="+u.toFixed(2)+";\n#endif\n#ifdef USE_ALPHAMAP\nvAlphaMapUv.x+="+u.toFixed(2)+";\n#endif")};
   n.customProgramCacheKey=()=>m.customProgramCacheKey()+"|camada"+d;c.material=n;c.castShadow=false;o.parent.add(c);PELOS.push(c);mats.push(n)}}}
 function montInicia(){if(!mont)return;if(rtOn){rtOn=false;btnRT.setAttribute("aria-pressed","false");if(RT)RT.ready=false;rtUI()}fade.t=0;fade.on=true;fadeDefine(true);PS.uFade.value=0;request()}
+// começa desmontada: as peças entram uma a uma, voando para o lugar (cfg.montarAoAbrir); termina na pose de descanso, no mesmo enquadramento
+function montMontar(){if(!mont)return;if(rtOn){rtOn=false;btnRT.setAttribute("aria-pressed","false");if(RT)RT.ready=false;rtUI()}if(PC&&PC.malhas)for(const p of PC.pecas){p.aberta=false;p.val=p.de=p.para=0;p.t=1}mont.t=0;mont.ativo=true;montPose(mont);info();request()}
 function montFim(){if(!mont)return;mont.t=mont.fim;mont.ativo=false;montPose(mont);if(PC&&PC.malhas)for(const p of PC.pecas){p.aberta=false;p.val=p.de=p.para=0;p.t=1}info()}   // a pose de descanso da montagem fecha as peças da Clara
 btnDentro.onclick=async()=>{if(!dentroCfg||!holder)return;
  if(dentro&&dentro.ativo){dentro.para();dentroUI();info();request();return}
@@ -1186,7 +1189,7 @@ radius=.5*Math.hypot(sz.x,sz.y,sz.z)*k;tgt.set(0,sz.y*k/2,0);dims.set(Math.max(s
 trem=cfg.tremor||null;rtExtra=!!cfg.rtExtra;rtCfg=!!cfg.rt||rtExtra;btnRT.hidden=!rtCfg;host.classList.toggle("vrt-on",rtCfg);rtUI();
 if(cfg.rt||luzCfg)estudioLiga();
 if(cfg.semChao&&EST){EST.floor.visible=false;if(decal)decal.visible=false;scene.background=new THREE.Color(cfg.fundo??0x0e0202)}
-else{scene.environment=roomEnv;scene.environmentIntensity=cfg.ambiente??.7;scene.background=null;renderer.toneMappingExposure=cfg.exposicao??1;key.intensity=cfg.luzChave??.9;key.visible=true;shadow.visible=true;if(EST)EST.floor.visible=false}
+else{scene.environment=roomEnv;scene.environmentIntensity=cfg.ambiente??.7;scene.background=cfg.fundo!=null?new THREE.Color(cfg.fundo):null;renderer.toneMappingExposure=cfg.exposicao??1;key.intensity=cfg.luzChave??.9;key.visible=true;shadow.visible=true;if(EST)EST.floor.visible=false}
 if(cfg.efeitos){try{const md=await import(new URL(cfg.efeitos,location.href).href);if(meu!==seq)return;fx=md.default({THREE,scene,root,camera,renderer,key,leve:weak||IOS,controls})}catch(e){console.warn("efeitos:",e)}}
 mixer=cfg.idle?idleLiga(THREE,root,gltf.animations,h):null;
 if(mixer&&cfg.cauda){try{const md=await import(new URL("modelos/cauda.js",location.href).href);if(meu!==seq)return;mixer=caudaJunta(md.caudaLiga(THREE,root,cfg.cauda),mixer)}catch(e){console.warn("cauda:",e)}}
@@ -1209,7 +1212,7 @@ posOn=!!cfg.pos;posCfg=cfg;if(posOn)posPrepara().then(P=>{if(meu!==seq)return;co
 if(norm)normAplica();
 girarSempre=cfg.girar===true;if(cfg.girar===false){if(controls.autoRotate){setRot(false);rotParado=true}}else if(girarSempre){if(!controls.autoRotate)setRot(true)}else if(rotParado){rotParado=false;setRot(!calm)}   // o giro parado pelo Felipe volta no modelo seguinte
 size();frameCam();
-if(mont){montFim();if(document.body.dataset.expo==="1")montInicia()}   // começa montado; a montagem é o fade in pelo botão (na exposição, sozinha ao abrir)
+if(mont){montFim();if(document.body.dataset.expo==="1")montInicia();else if(cfg.montarAoAbrir)montMontar()}   // começa montado; a montagem é o fade in pelo botão (na exposição, sozinha ao abrir)
 info();
 if(rtCfg&&rtOn&&!(mont&&mont.ativo)){if(controls.autoRotate)setRot(false);rtLiga()}}
 // ── Felipe Camarão (cfg.pecas, cfg.ps1, camera.encher) ──────────────────────────────────────────────
