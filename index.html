@@ -415,7 +415,7 @@ const MODELS={
  material:"pla-bege",rt:true,escalaImersa:1.85,
  camera:{az:0,el:3,encher:[.01,.02]},girar:false,   // de frente, a escultura enche a altura da tela (1% de folga em cima, 2% embaixo); começa parada
  ps1:{hz:12,trem:.7,rosto:{c:[-0.06,2.285,-0.07],r:[.12,.14,.12]}},   // tremor PS1 contínuo; o rosto (elipsoide no espaço do GLB) fica de fora
- mangue:{glb:"modelos/felipe-manguezal.glb.wasm",leve:"modelos/felipe-manguezal-leve.glb.wasm"},   // manguezal de Rhizophora atrás e dos lados (mesmo gerador de /manguezal/), na cor da escultura; nada na frente dele nem onde as peças deslizam
+ mangue:{glb:"modelos/felipe-manguezal.glb.wasm",leve:"modelos/felipe-manguezal-leve.glb.wasm",ps1:true},   // manguezal de Rhizophora atrás e dos lados (mesmo gerador de /manguezal/), na cor da escultura; nada na frente dele nem onde as peças deslizam; ps1: o mangue treme junto com a figura (mesma grade e mesmo passo)
  pecas:{cortes:[1.4545,1.926],frase:{0:["ORÉ","RETAMA"],1:["KÓ"]},traducao:{0:["A NOSSA","TERRA"],1:["ESTA É"]},tinta:"#15171b",elevacao:40},   // 3 peças de impressão: cortes na cintura e no peito; "Kó oré retama" (esta é a nossa terra, oré = nós exclusivo) em cima, a tradução nas faces de baixo
  semChao:true,fundo:0x0e0202},   // sem chão, sem sombra no chão e fundo liso (sem linha do horizonte)
 "felipe-clara":{titulo:"Felipe e Clara Camarão",sub:"As Cartas · capa do TCC · PLA cor cobre",glb:"modelos/felipe-clara-pbr.glb.wasm",leve:"modelos/felipe-clara-pbr-1k.glb.wasm",
@@ -1153,11 +1153,13 @@ let seq=0,fx=null,trem=null;const trQ=new THREE.Quaternion(),trQ0=new THREE.Quat
 // manguezal em volta da escultura (cfg.mangue): GLB em metros, no mesmo espaço do GLB da figura. Fica fora do holder,
 // então não entra no enquadramento, no tremor PS1, no arame nem no painel de textura; só ganha a mesma escala e o mesmo deslocamento.
 let mangue=null;
+// tremor PS1 no mangue: o mesmo shader e os mesmos valores da figura (liga e desliga com o botão Tremor PS1); só o rosto, que é da figura, não vale aqui
+function ps1Mangue(m){ps1Patch(m);const f=m.onBeforeCompile,ch=m.customProgramCacheKey;m.onBeforeCompile=(sh,r)=>{f(sh,r);sh.uniforms.uFaceR={value:new THREE.Vector3()};sh.uniforms.uMask={value:0}};m.customProgramCacheKey=()=>ch()+"|mangue"}
 function mangueTira(){if(!mangue)return;scene.remove(mangue);mangue.traverse(o=>{if(o.isMesh){o.geometry.dispose();o.material.dispose()}});mangue=null}
 async function mangueCarrega(cfg,meu){const M=cfg.mangue;let g;try{g=await loader.loadAsync((weak||IOS)&&M.leve?M.leve:M.glb)}catch(e){console.warn("mangue:",e);return}
  if(meu!==seq||!holder){g.scene.traverse(o=>{if(o.isMesh){o.geometry.dispose();o.material.dispose()}});return}
  const grp=g.scene,k=holder.scale.x,r=holder.children[0];grp.scale.setScalar(k);grp.position.copy(r.position).multiplyScalar(k).add(holder.position);
- grp.traverse(o=>{if(!o.isMesh)return;o.geometry=floatGeo(THREE,o.geometry);const m=materialDe(THREE,cfg.material)||new THREE.MeshStandardMaterial({color:0xc89770,roughness:.5});m.vertexColors=true;m.side=o.material.side;o.material.dispose();o.material=m});
+ grp.traverse(o=>{if(!o.isMesh)return;o.geometry=floatGeo(THREE,o.geometry);const m=materialDe(THREE,cfg.material)||new THREE.MeshStandardMaterial({color:0xc89770,roughness:.5});m.vertexColors=true;m.side=o.material.side;if(M.ps1)ps1Mangue(m);o.material.dispose();o.material=m});
  grp.updateMatrixWorld(true);grp.traverse(o=>{o.matrixAutoUpdate=false});mangue=grp;scene.add(grp);if(rtOn&&RT&&RT.ready)rtLiga();request()}
 async function show(cfg){const meu=++seq;
 PC=null;clear();mont=null;if(vp){vp=null;controls.enabled=true;btnPecas.textContent="Ver peças"}
